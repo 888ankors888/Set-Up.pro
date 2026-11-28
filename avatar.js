@@ -109,7 +109,8 @@ function resultStep() {
   const c = view(`<h2>Готово</h2><p>Тема: ${THEMES.find(t => t[0] === theme)[2]}</p><div class="av-prev">${html(220, result)}</div><button class="av-btn" data-a="ok">Применить аватар</button><button class="av-btn ghost" data-a="again">Сделать заново</button><button class="av-btn ghost" data-a="back">Другая тема</button>`);
   c.onclick = e => { const a = e.target.closest('button')?.dataset.a; if (a === 'ok') { const im = new Image(); im.onload = () => { const cv = document.createElement('canvas'); cv.width = cv.height = 256; cv.getContext('2d').drawImage(im, 0, 0, 256, 256); apply(cv.toDataURL('image/jpeg', .85)); }; im.src = result; } else if (a === 'again') generate(); else if (a === 'back') themes(); };
 }
-function card() { return `<section class="card" id="av-card" style="display:flex;align-items:center;gap:14px"><button type="button" onclick="setupAvatar.open()" style="background:none;border:0;padding:0;cursor:pointer" aria-label="Сменить аватар">${html(72)}</button><div style="min-width:0"><h2 style="margin:0 0 4px">Мой аватар</h2><button class="btn s" onclick="setupAvatar.open()">${get() ? 'Сменить аватар' : 'Выбрать аватар'}</button></div></section>`; }
+function slot() { return `<button type="button" onclick="setupAvatar.open()" style="background:none;border:0;padding:0;cursor:pointer;flex:none" aria-label="${get() ? 'Сменить аватар' : 'Добавить аватар'}">${html(72)}</button>`; }
+function card() { if (window.setupAccount && window.setupAccount.ready()) return ''; return `<section class="card" id="av-card" style="display:flex;align-items:center;gap:14px"><button type="button" onclick="setupAvatar.open()" style="background:none;border:0;padding:0;cursor:pointer" aria-label="Сменить аватар">${html(72)}</button><div style="min-width:0"><h2 style="margin:0 0 4px">Мой аватар</h2><button class="btn s" onclick="setupAvatar.open()">${get() ? 'Сменить аватар' : 'Выбрать аватар'}</button></div></section>`; }
 const USER_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7"/></svg>';
 function goData() {
   const t = document.querySelector('[data-setup-destination="questionnaire"]');
@@ -123,7 +124,7 @@ function head() {
   b.innerHTML = v ? html(34, v) : '<span class="av" style="width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(10,28,21,.88);border:1.5px solid #b8ff2c;color:#b8ff2c">' + USER_ICON + '</span>';
 }
 function open() { desc = ''; photo = result = null; theme = ''; pick(); }
-window.setupAvatar = { open, card, html, refresh: head };
+window.setupAvatar = { open, card, slot, html, refresh: head };
 function wrap() {
   if (typeof window.foodGoalsPage === 'function' && !window.foodGoalsPage.__av) {
     const pg = window.foodGoalsPage; window.foodGoalsPage = function () { return card() + pg(); }; window.foodGoalsPage.__av = 1;
