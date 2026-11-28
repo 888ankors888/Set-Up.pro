@@ -38,7 +38,7 @@ function showModal() {
   if (modal) return;
   modal = document.createElement('div'); modal.className = 'fr-back';
   modal.innerHTML = `<div class="fr-card" role="dialog" aria-modal="true"><h2>Добро пожаловать в Set-Up</h2><p>Приложение работает по спортивным и нутриционным алгоритмам, а также включает много функций на основе ИИ.</p><p>Чтобы расчёты были точнее и персонально под вас, дополните информацию о себе в разделе «Мои данные». Пока используются примерные значения.</p><button class="fr-btn" data-fr="show">Показать, где это</button><button class="fr-btn ghost" data-fr="later">Позже</button></div>`;
-  modal.addEventListener('click', e => { const b = e.target.closest('[data-fr]'); if (!b) return; modal.remove(); modal = null; if (b.dataset.fr === 'show') { set('hint'); startHint(); } else set('done'); });
+  modal.addEventListener('click', e => { const b = e.target.closest('[data-fr]'); if (!b) return; modal.remove(); modal = null; if (b.dataset.fr === 'login') { set('done'); window.setupAccount.open('login'); return; } if (b.dataset.fr === 'show') { set('hint'); startHint(); } else set('done'); });
   document.body.append(modal);
 }
 function stopHint() { clearInterval(timer); timer = 0; if (tip) { tip.remove(); tip = null; } }
@@ -176,7 +176,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('.goals-save-all')) { try { localStorage.setup_data_saved = '1'; } catch (x) {} }
 }, true);
 function offer() {
-  ask('<h2>Анкета сохранена</h2><p>Теперь расчёты подстроены под вас. Хотите продолжить обучение? Коротко покажу каждый раздел и помогу сделать в нём первое действие.</p><button class="fr-btn" data-fr="go">Продолжить обучение</button><button class="fr-btn ghost" data-fr="no">Позже</button>', c => set(c === 'go' ? 'intro:sport' : 'done'));
+  ask('<h2>Анкета сохранена</h2><p>Теперь расчёты подстроены под вас. Хотите продолжить обучение? Коротко покажу каждый раздел и помогу сделать в нём первое действие.</p><button class="fr-btn" data-fr="go">Продолжить обучение</button><button class="fr-btn ghost" data-fr="no">Позже</button>' + (window.setupAccount && window.setupAccount.ready() && !window.setupAccount.logged() ? '<button class="fr-btn ghost" data-fr="acc">Создать аккаунт, чтобы не потерять данные</button>' : ''), c => { if (c === 'acc') { set('intro:sport'); window.setupAccount.open('register'); } else set(c === 'go' ? 'intro:sport' : 'done'); });
 }
 const INTRO = {
   sport: { ico: '💪', title: 'Спорт: тренировки по плану', text: 'Здесь вы планируете тренировки на любой день, повторяете их по циклу или по выбранным датам и отмечаете выполнение подходов. ИИ может собрать программу под вашу анкету и разобрать результат.', fact: 'Интересный факт: мышцам обычно нужно 48–72 часа на восстановление, поэтому приложение показывает нагрузку по группам мышц и подсказывает, что уже отдохнуло.', go: 'Показать: запланируйте тренировку' },

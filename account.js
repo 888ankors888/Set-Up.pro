@@ -1,0 +1,114 @@
+/* Аккаунт: регистрация (логин + пароль), вход с другого устройства, синхронизация данных. */
+(() => {
+'use strict';
+if (window.setupAccount) return;
+const API = 'https://food-pro-api.onrender.com';
+const AUTH = 'setup_auth', META = 'setup_sync_meta';
+const KEYS = ['nt1', 'sportHubFavs', 'setup_data_saved'];
+const LS = localStorage, rawSet = Storage.prototype.setItem;
+let ready = false, dirty = false, timer = 0, busy = false, dlg = null;
+const J = (k, d) => { try { return JSON.parse(LS.getItem(k)) || d; } catch (e) { return d; } };
+const auth = () => J(AUTH, null);
+const meta = () => J(META, { base: 0 });
+const setMeta = m => rawSet.call(LS, META, JSON.stringify(m));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function api(path, opt = {}) {
+  const a = auth(), h = { 'Content-Type': 'application/json' };
+  if (a && opt.auth !== false) h.Authorization = 'Bearer ' + a.token;
+  const r = await fetch(API + path, { method: opt.body ? 'POST' : (opt.method || 'GET'), headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined, keepalive: !!opt.keepalive });
+  let j = null; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) { const e = new Error((j && (typeof j.detail === 'string' ? j.detail : 'Проверьте введённые данные')) || 'Ошибка сервера'); e.status = r.status; e.body = j; throw e; }
+  return j;
+}
+function collect() { const o = {}; KEYS.forEach(k => { const v = LS.getItem(k); if (v != null) o[k] = v; }); return o; }
+function apply(data) { KEYS.forEach(k => { if (data && data[k] != null) rawSet.call(LS, k, data[k]); }); }
+async function push(keepalive) {
+  const a = auth(); if (!a || busy) return;
+  busy = true; clearTimeout(timer);
+  try {
+    const r = await api('/api/sync', { body: { data: collect(), base: meta().base }, keepalive });
+    setMeta({ base: r.updated_at }); dirty = false;
+  } catch (e) {
+    if (e.status === 401) { LS.removeItem(AUTH); }
+    else if (e.status === 409) { busy = false; await pull(true); }
+  } finally { busy = false; }
+}
+async function pull(force) {
+  const a = auth(); if (!a) return;
+  try {
+    const r = await api('/api/sync');
+    if (!r.data) { if (dirty || force) await push(); return; }
+    if (r.updated_at > meta().base && (!dirty || force)) {
+      const cur = LS.getItem('nt1'); if (cur && dirty) rawSet.call(LS, 'nt1_backup_local', cur);
+      apply(r.data); setMeta({ base: r.updated_at }); dirty = false;
+      location.reload();
+    }
+  } catch (e) { if (e.status === 401) LS.removeItem(AUTH); }
+}
+Storage.prototype.setItem = function (k, v) {
+  rawSet.call(this, k, v);
+  if (this === LS && KEYS.includes(k) && auth()) { dirty = true; clearTimeout(timer); timer = setTimeout(() => push(), 2000); }
+};
+addEventListener('pagehide', () => { if (dirty && auth()) push(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (dirty) push(true); } else pull(); });
+setInterval(() => { if (!document.hidden) pull(); }, 60000);
+
+const css = document.createElement('style');
+css.textContent = `.ac-back{position:fixed;inset:0;z-index:9500;background:rgba(2,9,7,.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:18px}
+.ac-card{width:100%;max-width:400px;background:#0c1d17;border:1px solid rgba(184,255,44,.35);border-radius:24px;padding:22px;color:#effff6;font-family:system-ui,-apple-system,sans-serif}
+.ac-card h2{margin:0 0 6px;font-size:22px}.ac-card p{margin:0 0 12px;font-size:14px;line-height:1.4;color:#c9ddd2}
+.ac-card input{width:100%;box-sizing:border-box;margin:0 0 10px;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:#08140f;color:#fff;font-size:16px}
+.ac-btn{display:block;width:100%;padding:13px;border-radius:14px;border:0;background:#b8ff2c;color:#000;font:700 15px system-ui;cursor:pointer;margin-top:4px}
+.ac-btn.ghost{background:transparent;color:#b8ff2c;border:1px solid rgba(184,255,44,.4)}
+.ac-err{color:#ff8a7a;font-size:13px;min-height:16px;margin:0 0 6px}`;
+document.head.append(css);
+
+function close() { if (dlg) { dlg.remove(); dlg = null; } }
+function open(mode, after) {
+  close();
+  dlg = document.createElement('div'); dlg.className = 'ac-back';
+  const reg = mode === 'register';
+  dlg.innerHTML = `<form class="ac-card"><h2>${reg ? 'Создать аккаунт' : 'Вход в аккаунт'}</h2><p>${reg ? 'Только логин и пароль. Данные сохранятся и будут доступны на любом устройстве.' : 'Введите логин и пароль, данные подтянутся на это устройство.'}</p><input name="l" autocomplete="username" autocapitalize="none" placeholder="Логин" required minlength="3" maxlength="40"><input name="p" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" placeholder="Пароль (от 6 символов)" required minlength="6" maxlength="128"><p class="ac-err" role="alert"></p><button class="ac-btn">${reg ? 'Зарегистрироваться' : 'Войти'}</button><button type="button" class="ac-btn ghost" data-sw>${reg ? 'У меня уже есть аккаунт' : 'Создать новый аккаунт'}</button><button type="button" class="ac-btn ghost" data-x>Закрыть</button></form>`;
+  const f = dlg.firstChild, err = f.querySelector('.ac-err');
+  f.querySelector('[data-x]').onclick = () => { close(); after && after(false); };
+  f.querySelector('[data-sw]').onclick = () => open(reg ? 'login' : 'register', after);
+  f.onsubmit = async e => {
+    e.preventDefault(); err.textContent = ''; const btn = f.querySelector('.ac-btn'); btn.disabled = true;
+    try {
+      const r = await api('/api/auth/' + mode, { body: { login: f.l.value.trim(), password: f.p.value }, auth: false });
+      rawSet.call(LS, AUTH, JSON.stringify({ token: r.token, login: r.login }));
+      setMeta({ base: 0 });
+      const s = await api('/api/sync');
+      close();
+      if (s.data && !reg) {
+        const cur = LS.getItem('nt1'); if (cur) rawSet.call(LS, 'nt1_backup_local', cur);
+        apply(s.data); setMeta({ base: s.updated_at }); rawSet.call(LS, 'setup_onboard', 'done');
+        location.reload();
+      } else {
+        dirty = true; await push();
+        if (typeof toast === 'function') toast(reg ? 'Аккаунт создан' : 'Вы вошли, данные сохранены в аккаунт');
+        after && after(true); if (typeof render === 'function') render();
+      }
+    } catch (x) { err.textContent = x.message === 'Failed to fetch' ? 'Нет связи с сервером' : x.message; btn.disabled = false; }
+  };
+  document.body.append(dlg);
+}
+async function logout() {
+  try { await push(); await api('/api/auth/logout', { body: {} }); } catch (e) {}
+  LS.removeItem(AUTH); LS.removeItem(META); if (typeof render === 'function') render();
+}
+function card() {
+  const a = auth();
+  return `<section class="card" id="ac-card"><h2>Аккаунт</h2>${a ? `<p class="mu">Вы вошли как <b>${esc(a.login)}</b>. Данные синхронизируются автоматически, на другом устройстве войдите с этим логином и паролем.</p><button class="btn s" onclick="setupAccount.logout()">Выйти</button>` : `<p class="mu">Создайте аккаунт, чтобы продолжить работу с другого устройства. Нужны только логин и пароль. Без аккаунта данные хранятся только в этом браузере.</p><div class="tools"><button class="btn s" onclick="setupAccount.open('register')">Создать аккаунт</button><button class="btn s" onclick="setupAccount.open('login')">Войти</button></div><p class="subtle">Почта не запрашивается, поэтому восстановить забытый пароль нельзя.</p>`}</section>`;
+}
+window.setupAccount = { open, logout, logged: () => !!auth(), ready: () => ready };
+fetch(API + '/api/auth/status').then(r => r.json()).then(s => {
+  ready = !!s.ready; if (!ready) return;
+  if (typeof profileView === 'function') {
+    const prev = profileView;
+    profileView = function () { return card() + prev(); };
+    if (typeof tab !== 'undefined' && tab === 'profile' && typeof render === 'function') render();
+  }
+  if (auth()) pull();
+}).catch(() => {});
+})();
