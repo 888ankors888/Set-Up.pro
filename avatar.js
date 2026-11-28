@@ -27,6 +27,7 @@ css.textContent = `.av-back{position:fixed;inset:0;z-index:9600;background:rgba(
 .av-prev{display:flex;justify-content:center;margin:6px 0 14px}.av-prev video{width:240px;height:240px;border-radius:50%;object-fit:cover;transform:scaleX(-1);border:2px solid #b8ff2c;background:#000}
 .av-err{color:#ff8a7a;font-size:13px;margin:6px 0 0;min-height:16px}
 .av-spin{width:40px;height:40px;border:4px solid rgba(184,255,44,.25);border-top-color:#b8ff2c;border-radius:50%;animation:avs 1s linear infinite;margin:20px auto}@keyframes avs{to{transform:rotate(360deg)}}
+html:root:root:root:root:root:root:root:root body .brand .setup-header-cap{margin-left:2px!important;margin-right:46px!important}
 .av-head{position:absolute;z-index:790;right:14px;top:calc(env(safe-area-inset-top,0px) + 12px);padding:0;border:0;background:none;cursor:pointer}`;
 document.head.append(css);
 
