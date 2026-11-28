@@ -4,7 +4,7 @@
 if (window.setupAccount) return;
 const API = 'https://food-pro-api.onrender.com';
 const AUTH = 'setup_auth', META = 'setup_sync_meta';
-const KEYS = ['nt1', 'sportHubFavs', 'setup_data_saved'];
+const KEYS = ['nt1', 'sportHubFavs', 'setup_data_saved', 'setup_avatar'];
 const LS = localStorage, rawSet = Storage.prototype.setItem;
 let ready = false, dirty = false, timer = 0, busy = false, dlg = null;
 const J = (k, d) => { try { return JSON.parse(LS.getItem(k)) || d; } catch (e) { return d; } };
