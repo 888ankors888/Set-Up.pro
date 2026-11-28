@@ -9,8 +9,11 @@ import json
 import os
 import re
 import secrets
+import smtplib
+import ssl
 import threading
 import time
+from email.message import EmailMessage
 
 from fastapi import HTTPException, Request
 from pydantic import BaseModel, Field
@@ -47,6 +50,9 @@ def _conn():
                 with c.cursor() as cur:
                     cur.execute('CREATE TABLE IF NOT EXISTS users (id BIGSERIAL PRIMARY KEY, login TEXT UNIQUE NOT NULL, pw_hash TEXT NOT NULL, created_at BIGINT NOT NULL)')
                     cur.execute('CREATE TABLE IF NOT EXISTS tokens (hash TEXT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires BIGINT NOT NULL)')
+                    cur.execute('ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT')
+                    cur.execute('ALTER TABLE users ADD COLUMN IF NOT EXISTS twofa BOOLEAN NOT NULL DEFAULT FALSE')
+                    cur.execute('CREATE TABLE IF NOT EXISTS codes (key TEXT PRIMARY KEY, user_id BIGINT NOT NULL, email TEXT NOT NULL, code_hash TEXT NOT NULL, expires BIGINT NOT NULL, attempts INT NOT NULL DEFAULT 0, created BIGINT NOT NULL)')
                     cur.execute('CREATE TABLE IF NOT EXISTS user_data (user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, data TEXT NOT NULL, updated_at BIGINT NOT NULL)')
                 c.commit()
                 _ready_schema = True
@@ -95,9 +101,89 @@ def _user_from(request: Request, cur):
     return row[0], row[1], th
 
 
+EMAIL_RE = re.compile(r'^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s.]{2,}$')
+
+
+def _mail_ready():
+    return bool(os.environ.get('SMTP_HOST') and os.environ.get('SMTP_USER') and os.environ.get('SMTP_PASSWORD'))
+
+
+def _send_code(email: str, code: str, what: str):
+    if not _mail_ready():
+        raise HTTPException(503, 'Отправка писем пока не настроена')
+    msg = EmailMessage()
+    msg['Subject'] = f'Set-Up: код {code}'
+    msg['From'] = os.environ.get('SMTP_FROM') or os.environ['SMTP_USER']
+    msg['To'] = email
+    msg.set_content(f'Ваш код для {what}: {code}\n\nОн действует 10 минут. Если это были не вы, просто проигнорируйте письмо.')
+    host, port = os.environ['SMTP_HOST'], int(os.environ.get('SMTP_PORT', '587'))
+    try:
+        if port == 465:
+            with smtplib.SMTP_SSL(host, port, timeout=15, context=ssl.create_default_context()) as sm:
+                sm.login(os.environ['SMTP_USER'], os.environ['SMTP_PASSWORD'])
+                sm.send_message(msg)
+        else:
+            with smtplib.SMTP(host, port, timeout=15) as sm:
+                sm.starttls(context=ssl.create_default_context())
+                sm.login(os.environ['SMTP_USER'], os.environ['SMTP_PASSWORD'])
+                sm.send_message(msg)
+    except Exception:
+        raise HTTPException(502, 'Не удалось отправить письмо, проверьте адрес и попробуйте позже') from None
+
+
+def _mask(email: str) -> str:
+    n, _, d = email.partition('@')
+    return (n[:1] + '***@' + d) if email else ''
+
+
+def _issue(cur, key: str, uid: int, email: str, what: str):
+    cur.execute('SELECT created FROM codes WHERE key=%s', (key,))
+    row = cur.fetchone()
+    if row and time.time() - row[0] < 30:
+        raise HTTPException(429, 'Код уже отправлен, повторить можно через 30 секунд')
+    code = '%06d' % secrets.randbelow(1_000_000)
+    now = int(time.time())
+    cur.execute('DELETE FROM codes WHERE key=%s', (key,))
+    cur.execute('INSERT INTO codes (key, user_id, email, code_hash, expires, attempts, created) VALUES (%s,%s,%s,%s,%s,0,%s)', (key, uid, email, hashlib.sha256((key + code).encode()).hexdigest(), now + 600, now))
+    _send_code(email, code, what)
+
+
+def _verify(cur, key: str, code: str):
+    cur.execute('SELECT user_id, email, code_hash, expires, attempts FROM codes WHERE key=%s FOR UPDATE', (key,))
+    row = cur.fetchone()
+    if not row or row[3] < time.time():
+        raise HTTPException(400, 'Код устарел, запросите новый')
+    if row[4] >= 5:
+        cur.execute('DELETE FROM codes WHERE key=%s', (key,))
+        raise HTTPException(429, 'Слишком много попыток, запросите новый код')
+    if not hmac.compare_digest(row[2], hashlib.sha256((key + code.strip()).encode()).hexdigest()):
+        cur.execute('UPDATE codes SET attempts=attempts+1 WHERE key=%s', (key,))
+        cur.connection.commit()
+        raise HTTPException(400, 'Неверный код')
+    cur.execute('DELETE FROM codes WHERE key=%s', (key,))
+    return row[0], row[1]
+
+
 class Creds(BaseModel):
     login: str = Field(min_length=3, max_length=40)
     password: str = Field(min_length=6, max_length=128)
+
+
+class EmailIn(BaseModel):
+    email: str = Field(min_length=5, max_length=320)
+
+
+class CodeIn(BaseModel):
+    code: str = Field(min_length=4, max_length=8)
+
+
+class Challenge(BaseModel):
+    challenge: str = Field(min_length=10, max_length=100)
+    code: str = Field(min_length=4, max_length=8)
+
+
+class PwIn(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
 
 
 class Push(BaseModel):
@@ -108,7 +194,7 @@ class Push(BaseModel):
 def install_auth_routes(app):
     @app.get('/api/auth/status')
     def status():
-        return {'ready': _enabled()}
+        return {'ready': _enabled(), 'twofa': _enabled() and _mail_ready()}
 
     @app.post('/api/auth/register')
     def register(body: Creds, request: Request):
@@ -130,12 +216,64 @@ def install_auth_routes(app):
         lg = body.login.strip()
         _throttle('l:' + (request.client.host if request.client else '?') + ':' + lg.lower())
         with _conn() as c, c.cursor() as cur:
-            cur.execute('SELECT id, login, pw_hash FROM users WHERE lower(login)=lower(%s)', (lg,))
+            cur.execute('SELECT id, login, pw_hash, twofa, email FROM users WHERE lower(login)=lower(%s)', (lg,))
             row = cur.fetchone()
             if not row or not _check_pw(body.password, row[2]):
                 raise HTTPException(401, 'Неверный логин или пароль')
+            if row[3] and row[4]:
+                ch = secrets.token_urlsafe(24)
+                _issue(cur, 'login:' + ch, row[0], row[4], 'входа в аккаунт')
+                return {'need_2fa': True, 'challenge': ch, 'email': _mask(row[4])}
             tok = _new_token(cur, row[0])
         return {'token': tok, 'login': row[1]}
+
+    @app.post('/api/auth/login/2fa')
+    def login_2fa(body: Challenge, request: Request):
+        _throttle('t:' + (request.client.host if request.client else '?'))
+        with _conn() as c, c.cursor() as cur:
+            uid, _ = _verify(cur, 'login:' + body.challenge, body.code)
+            cur.execute('SELECT login FROM users WHERE id=%s', (uid,))
+            lg = cur.fetchone()[0]
+            tok = _new_token(cur, uid)
+        return {'token': tok, 'login': lg}
+
+    @app.get('/api/auth/me')
+    def me(request: Request):
+        with _conn() as c, c.cursor() as cur:
+            uid, login, _ = _user_from(request, cur)
+            cur.execute('SELECT email, twofa FROM users WHERE id=%s', (uid,))
+            e, t = cur.fetchone()
+        return {'login': login, 'twofa': bool(t), 'email': _mask(e or '')}
+
+    @app.post('/api/auth/2fa/start')
+    def twofa_start(body: EmailIn, request: Request):
+        email = body.email.strip().lower()
+        if not EMAIL_RE.match(email):
+            raise HTTPException(422, 'Проверьте адрес почты')
+        with _conn() as c, c.cursor() as cur:
+            uid, _, _ = _user_from(request, cur)
+            _throttle('s:%d' % uid)
+            _issue(cur, 'enable:%d' % uid, uid, email, 'подтверждения почты')
+        return {'sent': True, 'email': _mask(email)}
+
+    @app.post('/api/auth/2fa/enable')
+    def twofa_enable(body: CodeIn, request: Request):
+        with _conn() as c, c.cursor() as cur:
+            uid, _, _ = _user_from(request, cur)
+            _, email = _verify(cur, 'enable:%d' % uid, body.code)
+            cur.execute('UPDATE users SET email=%s, twofa=TRUE WHERE id=%s', (email, uid))
+        return {'twofa': True, 'email': _mask(email)}
+
+    @app.post('/api/auth/2fa/disable')
+    def twofa_disable(body: PwIn, request: Request):
+        with _conn() as c, c.cursor() as cur:
+            uid, _, _ = _user_from(request, cur)
+            _throttle('d:%d' % uid)
+            cur.execute('SELECT pw_hash FROM users WHERE id=%s', (uid,))
+            if not _check_pw(body.password, cur.fetchone()[0]):
+                raise HTTPException(401, 'Неверный пароль')
+            cur.execute('UPDATE users SET twofa=FALSE WHERE id=%s', (uid,))
+        return {'twofa': False}
 
     @app.post('/api/auth/logout')
     def logout(request: Request):

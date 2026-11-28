@@ -6,7 +6,7 @@ const API = 'https://food-pro-api.onrender.com';
 const AUTH = 'setup_auth', META = 'setup_sync_meta';
 const KEYS = ['nt1', 'sportHubFavs', 'setup_data_saved', 'setup_avatar'];
 const LS = localStorage, rawSet = Storage.prototype.setItem;
-let ready = false, dirty = false, timer = 0, busy = false, dlg = null;
+let twofaOn = false, me = null, ready = false, dirty = false, timer = 0, busy = false, dlg = null;
 const J = (k, d) => { try { return JSON.parse(LS.getItem(k)) || d; } catch (e) { return d; } };
 const auth = () => J(AUTH, null);
 const meta = () => J(META, { base: 0 });
@@ -63,10 +63,45 @@ css.textContent = `.ac-back{position:fixed;inset:0;z-index:9500;background:rgba(
 .ac-err{color:#ff8a7a;font-size:13px;min-height:16px;margin:0 0 6px}`;
 document.head.append(css);
 
-async function doAuth(mode, login, password, after) {
+function modal(inner) {
+  return new Promise(res => {
+    const b = document.createElement('div'); b.className = 'ac-back'; b.style.zIndex = 9700; b.innerHTML = '<form class="ac-card">' + inner + '</form>'; document.body.append(b);
+    const f = b.firstChild; const done = v => { b.remove(); res(v); };
+    f.querySelectorAll('[data-x]').forEach(x => x.onclick = () => done(null));
+    f.onsubmit = async e => { e.preventDefault(); const err = f.querySelector('.ac-err'), btn = f.querySelector('.ac-btn'); err.textContent = ''; btn.disabled = true; try { const r = await f.__submit(f); done(r === undefined ? true : r); } catch (x) { err.textContent = x.message === 'Failed to fetch' ? 'Нет связи с сервером' : x.message; btn.disabled = false; } };
+    f.__open = true; b.__f = f; setTimeout(() => { const i = f.querySelector('input'); i && i.focus(); }, 50);
+    res.f = f; modal.last = f;
+  });
+}
+const ERR = '<p class="ac-err" role="alert"></p>';
+function askCode(r) {
+  const p = modal(`<h2>Код из письма</h2><p>Мы отправили код на ${esc(r.email)}. Он действует 10 минут.</p><input name="c" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Код" required>${ERR}<button class="ac-btn">Подтвердить</button><button type="button" class="ac-btn ghost" data-x>Отмена</button>`);
+  modal.last.__submit = f => api('/api/auth/login/2fa', { body: { challenge: r.challenge, code: f.c.value.trim() }, auth: false });
+  return p;
+}
+async function twofaDialog(prefill) {
+  let email = prefill;
+  if (!email) {
+    const p = modal(`<h2>Двойная защита входа</h2><p>Укажите почту: при входе мы будем присылать на неё код. Это необязательно, отключить можно в любой момент.</p><input name="e" type="email" autocomplete="email" placeholder="Почта" required>${ERR}<button class="ac-btn">Получить код</button><button type="button" class="ac-btn ghost" data-x>Не сейчас</button>`);
+    modal.last.__submit = async f => { const v = f.e.value.trim(); await api('/api/auth/2fa/start', { body: { email: v } }); return v; };
+    email = await p; if (!email || email === true) return false;
+  } else { try { await api('/api/auth/2fa/start', { body: { email } }); } catch (e) { if (typeof toast === 'function') toast(e.message); return false; } }
+  const p2 = modal(`<h2>Подтвердите почту</h2><p>Код отправлен на ${esc(email)}. Введите его, чтобы включить защиту.</p><input name="c" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Код" required>${ERR}<button class="ac-btn">Включить защиту</button><button type="button" class="ac-btn ghost" data-x>Отмена</button>`);
+  modal.last.__submit = f => api('/api/auth/2fa/enable', { body: { code: f.c.value.trim() } });
+  const ok = await p2; if (ok) { if (typeof toast === 'function') toast('Двойная защита включена'); await fetchMe(); }
+  return !!ok;
+}
+async function twofaOff() {
+  const p = modal(`<h2>Отключить двойную защиту</h2><p>Для подтверждения введите пароль.</p><input name="p" type="password" autocomplete="current-password" placeholder="Пароль" required>${ERR}<button class="ac-btn">Отключить</button><button type="button" class="ac-btn ghost" data-x>Отмена</button>`);
+  modal.last.__submit = f => api('/api/auth/2fa/disable', { body: { password: f.p.value } });
+  if (await p) { if (typeof toast === 'function') toast('Двойная защита отключена'); await fetchMe(); }
+}
+async function fetchMe() { if (!auth() || !twofaOn) { me = null; return; } try { me = await api('/api/auth/me'); } catch (e) { me = null; } if (typeof render === 'function') render(); }
+async function doAuth(mode, login, password, after, email) {
   const reg = mode === 'register';
   try {
-    const r = await api('/api/auth/' + mode, { body: { login: login.trim(), password }, auth: false });
+    let r = await api('/api/auth/' + mode, { body: { login: login.trim(), password }, auth: false });
+    if (r.need_2fa) { r = await askCode(r); if (!r) throw new Error('Вход отменён'); }
     rawSet.call(LS, AUTH, JSON.stringify({ token: r.token, login: r.login }));
     setMeta({ base: 0 });
     const s = await api('/api/sync');
@@ -79,13 +114,14 @@ async function doAuth(mode, login, password, after) {
       dirty = true; await push();
       if (typeof toast === 'function') toast(reg ? 'Аккаунт создан' : 'Вы вошли, данные сохранены в аккаунт');
       after && after(true); if (typeof render === 'function') render();
+      if (reg && email && twofaOn) twofaDialog(email.trim()); else fetchMe();
     }
   } catch (x) { throw new Error(x.message === 'Failed to fetch' ? 'Нет связи с сервером' : x.message); }
 }
 function inlineCard() {
   const a = auth(), sl = window.setupAvatar ? window.setupAvatar.slot() : '';
   if (a) return `<section class="card ac-top" id="ac-top"><div style="display:flex;align-items:center;gap:16px">${sl}<div style="min-width:0;font:800 30px/1.1 system-ui,-apple-system,sans-serif;letter-spacing:-.01em;overflow-wrap:anywhere"><span style="background:linear-gradient(100deg,#b8ff2c,#38e8ff);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 14px rgba(184,255,44,.35))">${esc(a.login)}</span></div><button type="button" onclick="setupAccount.logout()" aria-label="Выйти из аккаунта" title="Выйти из аккаунта" style="margin-left:auto;flex:none;width:42px;height:42px;border-radius:50%;border:1.5px solid rgba(184,255,44,.5);background:rgba(184,255,44,.08);color:#b8ff2c;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button></div></section>`;
-  return `<section class="card ac-top" id="ac-top"><div style="display:flex;align-items:center;gap:14px;margin-bottom:12px">${sl}<div style="min-width:0"><h2 style="margin:0 0 2px">Аккаунт</h2><p class="mu" data-t style="margin:0">Создайте аккаунт, чтобы продолжить работу с другого устройства. Нужны только логин и пароль.</p></div></div><form data-mode="register"><input name="l" autocomplete="username" autocapitalize="none" placeholder="Логин" required minlength="3" maxlength="40"><input name="p" type="password" autocomplete="new-password" placeholder="Пароль (от 6 символов)" required minlength="6" maxlength="128"><p class="ac-err" role="alert" style="color:#ff6b57;font-size:13px;min-height:16px;margin:4px 0"></p><button class="btn" data-go>Зарегистрироваться</button><button type="button" class="btn s" data-sw style="margin-top:8px">У меня уже есть аккаунт</button></form><p class="subtle">Почта не запрашивается, поэтому восстановить забытый пароль нельзя.</p></section>`;
+  return `<section class="card ac-top" id="ac-top"><div style="display:flex;align-items:center;gap:14px;margin-bottom:12px">${sl}<div style="min-width:0"><h2 style="margin:0 0 2px">Аккаунт</h2><p class="mu" data-t style="margin:0">Создайте аккаунт, чтобы продолжить работу с другого устройства. Нужны только логин и пароль.</p></div></div><form data-mode="register"><input name="l" autocomplete="username" autocapitalize="none" placeholder="Логин" required minlength="3" maxlength="40"><input name="p" type="password" autocomplete="new-password" placeholder="Пароль (от 6 символов)" required minlength="6" maxlength="128">${twofaOn ? `<label class="ac-2fa" style="display:flex;gap:8px;align-items:center;font-size:13px;margin:2px 0 8px"><input type="checkbox" data-2fa style="width:auto;margin:0"> Двойная защита входа кодом на почту (необязательно)</label><input name="e" type="email" autocomplete="email" placeholder="Почта для кодов" hidden>` : ''}<p class="ac-err" role="alert" style="color:#ff6b57;font-size:13px;min-height:16px;margin:4px 0"></p><button class="btn" data-go>Зарегистрироваться</button><button type="button" class="btn s" data-sw style="margin-top:8px">У меня уже есть аккаунт</button></form><p class="subtle">${twofaOn ? 'Почта нужна только для необязательной двойной защиты. Забытый пароль восстановить нельзя.' : 'Почта не запрашивается, поэтому восстановить забытый пароль нельзя.'}</p></section>`;
 }
 document.addEventListener('click', e => {
   const sw = e.target.closest('#ac-top [data-sw]'); if (!sw) return;
@@ -93,13 +129,18 @@ document.addEventListener('click', e => {
   f.dataset.mode = reg ? 'login' : 'register';
   f.querySelector('[data-go]').textContent = reg ? 'Войти' : 'Зарегистрироваться';
   sw.textContent = reg ? 'Создать новый аккаунт' : 'У меня уже есть аккаунт';
+  const cb = f.querySelector('[data-2fa]'); if (cb) { cb.closest('label').hidden = reg; f.e.hidden = reg || !cb.checked; f.e.required = !f.e.hidden; }
   f.p.autocomplete = reg ? 'current-password' : 'new-password';
   f.closest('section').querySelector('[data-t]').textContent = reg ? 'Введите логин и пароль, данные подтянутся на это устройство.' : 'Создайте аккаунт, чтобы продолжить работу с другого устройства. Нужны только логин и пароль.';
+});
+document.addEventListener('change', e => {
+  const c = e.target.closest('#ac-top [data-2fa]'); if (!c) return;
+  const f = c.closest('form'); f.e.hidden = !c.checked || f.dataset.mode !== 'register'; f.e.required = !f.e.hidden;
 });
 document.addEventListener('submit', async e => {
   const f = e.target.closest('#ac-top form'); if (!f) return;
   e.preventDefault(); const err = f.querySelector('.ac-err'), btn = f.querySelector('[data-go]'); err.textContent = ''; btn.disabled = true;
-  try { await doAuth(f.dataset.mode, f.l.value, f.p.value); } catch (x) { err.textContent = x.message; btn.disabled = false; }
+  try { await doAuth(f.dataset.mode, f.l.value, f.p.value, null, f.dataset.mode === 'register' && f.querySelector('[data-2fa]')?.checked ? f.e.value : ''); } catch (x) { err.textContent = x.message; btn.disabled = false; }
 }, true);
 function close() { if (dlg) { dlg.remove(); dlg = null; } }
 function open(mode, after) {
@@ -118,15 +159,15 @@ function open(mode, after) {
 }
 async function logout() {
   try { await push(); await api('/api/auth/logout', { body: {} }); } catch (e) {}
-  LS.removeItem(AUTH); LS.removeItem(META); if (typeof render === 'function') render();
+  LS.removeItem(AUTH); LS.removeItem(META); me = null; if (typeof render === 'function') render();
 }
 function card() {
   const a = auth();
-  return `<section class="card" id="ac-card"><h2>Аккаунт</h2>${a ? `<p class="mu">Вы вошли как <b>${esc(a.login)}</b>. Данные синхронизируются автоматически, на другом устройстве войдите с этим логином и паролем.</p><button class="btn s" onclick="setupAccount.logout()">Выйти</button>` : `<p class="mu">Создайте аккаунт, чтобы продолжить работу с другого устройства. Нужны только логин и пароль. Без аккаунта данные хранятся только в этом браузере.</p><div class="tools"><button class="btn s" onclick="setupAccount.open('register')">Создать аккаунт</button><button class="btn s" onclick="setupAccount.open('login')">Войти</button></div><p class="subtle">Почта не запрашивается, поэтому восстановить забытый пароль нельзя.</p>`}</section>`;
+  return `<section class="card" id="ac-card"><h2>Аккаунт</h2>${a ? `<p class="mu">Вы вошли как <b>${esc(a.login)}</b>. Данные синхронизируются автоматически, на другом устройстве войдите с этим логином и паролем.</p><button class="btn s" onclick="setupAccount.logout()">Выйти</button>${twofaOn ? (me ? (me.twofa ? `<p class="mu" style="margin-top:12px">Двойная защита включена: коды приходят на ${esc(me.email)}.</p><button class="btn s" onclick="setupAccount.twofaOff()">Отключить двойную защиту</button>` : `<p class="mu" style="margin-top:12px">Дополнительно можно включить вход по коду из письма. Это необязательно.</p><button class="btn s" onclick="setupAccount.twofa()">Включить двойную защиту</button>`) : '') : ''}` : `<p class="mu">Создайте аккаунт, чтобы продолжить работу с другого устройства. Нужны только логин и пароль. Без аккаунта данные хранятся только в этом браузере.</p><div class="tools"><button class="btn s" onclick="setupAccount.open('register')">Создать аккаунт</button><button class="btn s" onclick="setupAccount.open('login')">Войти</button></div><p class="subtle">Почта не запрашивается, поэтому восстановить забытый пароль нельзя.</p>`}</section>`;
 }
-window.setupAccount = { open, logout, logged: () => !!auth(), ready: () => ready };
+window.setupAccount = { open, logout, twofa: () => twofaDialog(''), twofaOff, logged: () => !!auth(), ready: () => ready };
 fetch(API + '/api/auth/status').then(r => r.json()).then(s => {
-  ready = !!s.ready; if (!ready) return;
+  ready = !!s.ready; twofaOn = !!s.twofa; if (!ready) return;
   if (typeof profileView === 'function') {
     const prev = profileView;
     profileView = function () { return card() + prev(); };
@@ -136,6 +177,6 @@ fetch(API + '/api/auth/status').then(r => r.json()).then(s => {
     window.foodGoalsPage = function () { return inlineCard() + pg(); };
     if (typeof tab !== 'undefined' && (tab === 'profile' || tab === 'goals') && typeof render === 'function') render();
   }
-  if (auth()) pull();
+  if (auth()) { pull(); fetchMe(); }
 }).catch(() => {});
 })();
