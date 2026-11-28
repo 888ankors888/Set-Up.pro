@@ -372,3 +372,5 @@ html:root:root:root body #nav:has(.setup-sphere-layer.is-on[data-sphere="sport"]
 html:root:root:root body #nav:has(.setup-sphere-layer.is-on[data-sphere="sport"]) .setup-nav-glow{background:radial-gradient(circle,rgba(56,232,255,.38) 0%,rgba(56,232,255,0) 70%)!important}
 html:root:root:root body #nav:has(.setup-sphere-layer.is-on[data-sphere="tracker"]) .setup-nav-orb{box-shadow:0 6px 16px rgba(0,0,0,.55),0 0 18px rgba(187,107,217,.55)!important}
 html:root:root:root body #nav:has(.setup-sphere-layer.is-on[data-sphere="tracker"]) .setup-nav-glow{background:radial-gradient(circle,rgba(187,107,217,.4) 0%,rgba(187,107,217,0) 70%)!important}
+
+html:root:root:root:root:root body #nav .setup-wordnav > button.setup-menu-trigger.on .setup-brand-icon{opacity:1!important;transform:none!important}

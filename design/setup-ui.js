@@ -1054,7 +1054,7 @@ function updateNotch(animated = true) {
 
   svgDoc.setAttribute('viewBox', `0 0 ${w} ${h}`);
 
-  let activeBtn = bar.querySelector('[data-setup-destination].on:not(.setup-menu-trigger)');
+  let activeBtn = bar.querySelector(':scope > [data-setup-destination].on:not(.setup-menu-trigger)');
   if (!activeBtn) {
     let saved = null;
     try {
@@ -1062,6 +1062,9 @@ function updateNotch(animated = true) {
     } catch (e) {}
     if (saved) {
       activeBtn = bar.querySelector(`:scope > [data-setup-destination="${saved}"]`);
+    }
+    if (!activeBtn && currentTab) {
+      activeBtn = bar.querySelector(`:scope > [data-setup-destination="${currentTab}"]`);
     }
     if (!activeBtn) {
       activeBtn = bar.querySelector(':scope > [data-setup-destination="eat"]');
