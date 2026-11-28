@@ -27,7 +27,9 @@ css.textContent = `
 .fr-coach .fr-skip{border:0;background:none;color:#8fb09e;font-size:12.5px;cursor:pointer;padding:6px 4px;white-space:nowrap}
 .fr-hl{outline:2px solid #b8ff2c!important;outline-offset:3px;border-radius:18px;box-shadow:0 0 0 6px rgba(184,255,44,.14),0 0 28px rgba(184,255,44,.45)!important;transition:box-shadow .3s}
 .fr-fact{font-size:13px;color:#9fd9b4;background:rgba(184,255,44,.08);border:1px solid rgba(184,255,44,.2);border-radius:14px;padding:10px 12px;margin:0 0 10px}
-.fr-help{position:absolute;z-index:800;left:14px;top:calc(env(safe-area-inset-top,0px) + 62px);width:34px;height:34px;border-radius:50%;border:1.5px solid rgba(184,255,44,.7);background:rgba(10,28,21,.82);color:#b8ff2c;font:800 18px/1 system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 0 14px rgba(184,255,44,.35);padding:0}
+.fr-help{position:absolute;z-index:800;left:14px;top:calc(env(safe-area-inset-top,0px) + 62px);max-width:150px;min-height:38px;border-radius:14px;border:1.5px solid #b8ff2c;background:rgba(10,28,21,.88);color:#b8ff2c;font:700 12.5px/1.15 system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;text-align:left;cursor:pointer;padding:6px 12px;animation:frglow 2.2s ease-in-out infinite}
+.fr-help small{font:600 11px/1.1 system-ui,-apple-system,sans-serif;color:#effff6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:126px}
+@keyframes frglow{0%,100%{box-shadow:0 0 8px rgba(184,255,44,.4),0 0 18px rgba(184,255,44,.2)}50%{box-shadow:0 0 14px rgba(184,255,44,.85),0 0 30px rgba(184,255,44,.45)}}
 @keyframes frpulse{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
 `;
 document.head.append(css);
@@ -202,8 +204,9 @@ function syncHelp() {
   const st = get(), n = (st === 'done' || st === '') ? pageTour() : null;
   const show = n && !pageDone(n) && !anyModal() && !(typeof editing !== 'undefined' && editing);
   if (!show) { if (helpBtn) { helpBtn.remove(); helpBtn = null; } return; }
+  if (helpBtn && helpBtn.dataset.n !== n) { helpBtn.remove(); helpBtn = null; }
   if (!helpBtn) {
-    helpBtn = document.createElement('button'); helpBtn.type = 'button'; helpBtn.className = 'fr-help'; helpBtn.textContent = '?'; helpBtn.setAttribute('aria-label', 'Обучение по этому разделу'); helpBtn.title = 'Обучение по этому разделу';
+    helpBtn = document.createElement('button'); helpBtn.type = 'button'; helpBtn.className = 'fr-help'; helpBtn.dataset.n = n; helpBtn.innerHTML = '<span>Пройти обучение</span><small>' + NAMES[n] + '</small>'; helpBtn.setAttribute('aria-label', 'Пройти обучение по разделу ' + NAMES[n]); 
     helpBtn.addEventListener('click', () => { const k = pageTour(); if (k) { snapFor = ''; setStep(k, 0, 'h'); } });
     document.body.append(helpBtn);
   }
