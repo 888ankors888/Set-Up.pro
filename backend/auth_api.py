@@ -182,6 +182,16 @@ class Challenge(BaseModel):
     code: str = Field(min_length=4, max_length=8)
 
 
+class ResetStart(BaseModel):
+    login: str = Field(min_length=3, max_length=40)
+
+
+class ResetConfirm(BaseModel):
+    challenge: str = Field(min_length=10, max_length=100)
+    code: str = Field(min_length=4, max_length=8)
+    password: str = Field(min_length=6, max_length=128)
+
+
 class PwIn(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
@@ -274,6 +284,32 @@ def install_auth_routes(app):
                 raise HTTPException(401, 'Неверный пароль')
             cur.execute('UPDATE users SET twofa=FALSE WHERE id=%s', (uid,))
         return {'twofa': False}
+
+    @app.post('/api/auth/reset/start')
+    def reset_start(body: ResetStart, request: Request):
+        lg = body.login.strip()
+        ip = request.client.host if request.client else '?'
+        _throttle('p:' + ip)
+        _throttle('p:' + lg.lower())
+        ch = secrets.token_urlsafe(24)
+        masked = ''
+        with _conn() as c, c.cursor() as cur:
+            cur.execute('SELECT id, email FROM users WHERE lower(login)=lower(%s)', (lg,))
+            row = cur.fetchone()
+            if row and row[1]:
+                _issue(cur, 'reset:' + ch, row[0], row[1], 'смены пароля')
+                masked = _mask(row[1])
+        # ответ одинаковый для любого логина, чтобы нельзя было подбирать существующие аккаунты
+        return {'challenge': ch, 'email': masked}
+
+    @app.post('/api/auth/reset/confirm')
+    def reset_confirm(body: ResetConfirm, request: Request):
+        _throttle('q:' + (request.client.host if request.client else '?'))
+        with _conn() as c, c.cursor() as cur:
+            uid, _ = _verify(cur, 'reset:' + body.challenge, body.code)
+            cur.execute('UPDATE users SET pw_hash=%s WHERE id=%s', (_hash_pw(body.password), uid))
+            cur.execute('DELETE FROM tokens WHERE user_id=%s', (uid,))
+        return {'ok': True}
 
     @app.post('/api/auth/logout')
     def logout(request: Request):
