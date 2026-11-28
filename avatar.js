@@ -27,8 +27,9 @@ css.textContent = `.av-back{position:fixed;inset:0;z-index:9600;background:rgba(
 .av-prev{display:flex;justify-content:center;margin:6px 0 14px}.av-prev video{width:240px;height:240px;border-radius:50%;object-fit:cover;transform:scaleX(-1);border:2px solid #b8ff2c;background:#000}
 .av-err{color:#ff8a7a;font-size:13px;margin:6px 0 0;min-height:16px}
 .av-spin{width:40px;height:40px;border:4px solid rgba(184,255,44,.25);border-top-color:#b8ff2c;border-radius:50%;animation:avs 1s linear infinite;margin:20px auto}@keyframes avs{to{transform:rotate(360deg)}}
-html:root:root:root:root:root:root:root:root body .brand .setup-header-cap{margin-left:2px!important;margin-right:46px!important}
-.av-head{position:absolute;z-index:790;right:14px;top:calc(env(safe-area-inset-top,0px) + 12px);padding:0;border:0;background:none;cursor:pointer}`;
+html:root:root:root:root:root:root:root:root body .brand .setup-header-cap{margin-left:2px!important;margin-right:43px!important}
+html:root:root:root:root:root:root:root:root body .setup-header-cap .eyebrow[data-ph=data]{color:#b8ff2c!important;border-color:#b8ff2c!important;background:linear-gradient(100deg,rgba(184,255,44,.2),rgba(184,255,44,.05))!important;text-shadow:0 0 6px rgba(184,255,44,.9),0 0 16px rgba(184,255,44,.6);box-shadow:0 0 14px rgba(184,255,44,.55),0 0 30px rgba(184,255,44,.25),inset 0 0 12px rgba(184,255,44,.18)!important;font-weight:800!important;letter-spacing:.14em!important;white-space:nowrap}
+.av-head{position:fixed;z-index:790;right:14px;top:calc(env(safe-area-inset-top,0px) + 9px);padding:0;border:0;background:none;cursor:pointer}`;
 document.head.append(css);
 
 let desc = '', box = null, photo = null /* dataURL 512 */, result = null, theme = '', stream = null;
@@ -112,7 +113,7 @@ function resultStep() {
 }
 function slot() { return `<button type="button" onclick="setupAvatar.open()" style="background:none;border:0;padding:0;cursor:pointer;flex:none" aria-label="${get() ? 'Сменить аватар' : 'Добавить аватар'}">${html(72)}</button>`; }
 function card() { if (window.setupAccount && window.setupAccount.ready()) return ''; return `<section class="card" id="av-card" style="display:flex;align-items:center;gap:14px"><button type="button" onclick="setupAvatar.open()" style="background:none;border:0;padding:0;cursor:pointer" aria-label="Сменить аватар">${html(72)}</button><div style="min-width:0"><h2 style="margin:0 0 4px">Мой аватар</h2><button class="btn s" onclick="setupAvatar.open()">${get() ? 'Сменить аватар' : 'Выбрать аватар'}</button></div></section>`; }
-const USER_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7"/></svg>';
+const USER_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7"/></svg>';
 function goData() {
   const t = document.querySelector('[data-setup-destination="questionnaire"]');
   if (t) { t.click(); return; }
@@ -122,13 +123,13 @@ function head() {
   let b = document.getElementById('av-head'); const v = get();
   if (!b) { b = document.createElement('button'); b.id = 'av-head'; b.className = 'av-head'; b.type = 'button'; b.setAttribute('aria-label', 'Аккаунт, Мои данные'); b.onclick = goData; document.body.append(b); }
   const sig = v || 'icon'; if (b.dataset.sig === sig) return; b.dataset.sig = sig;
-  b.innerHTML = v ? html(34, v) : '<span class="av" style="width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(10,28,21,.88);border:1.5px solid #b8ff2c;color:#b8ff2c">' + USER_ICON + '</span>';
+  b.innerHTML = v ? html(31, v) : '<span class="av" style="width:31px;height:31px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(10,28,21,.88);border:1.5px solid #b8ff2c;color:#b8ff2c">' + USER_ICON + '</span>';
 }
 function open() { desc = ''; photo = result = null; theme = ''; pick(); }
 window.setupAvatar = { open, card, slot, html, refresh: head };
 function wrap() {
   if (typeof window.foodGoalsPage === 'function' && !window.foodGoalsPage.__av) {
-    const pg = window.foodGoalsPage; window.foodGoalsPage = function () { return card() + pg(); }; window.foodGoalsPage.__av = 1;
+    const pg = window.foodGoalsPage; window.foodGoalsPage = function () { return '<header class="setup-page-heading"><div class="eyebrow" data-ph="data">Sport • Eat • Tracker</div></header>' + card() + pg(); }; window.foodGoalsPage.__av = 1;
     if (typeof tab !== 'undefined' && tab === 'goals' && typeof render === 'function') render();
   }
 }
