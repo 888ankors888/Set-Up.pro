@@ -110,11 +110,17 @@ function resultStep() {
   c.onclick = e => { const a = e.target.closest('button')?.dataset.a; if (a === 'ok') { const im = new Image(); im.onload = () => { const cv = document.createElement('canvas'); cv.width = cv.height = 256; cv.getContext('2d').drawImage(im, 0, 0, 256, 256); apply(cv.toDataURL('image/jpeg', .85)); }; im.src = result; } else if (a === 'again') generate(); else if (a === 'back') themes(); };
 }
 function card() { return `<section class="card" id="av-card" style="display:flex;align-items:center;gap:14px"><button type="button" onclick="setupAvatar.open()" style="background:none;border:0;padding:0;cursor:pointer" aria-label="Сменить аватар">${html(72)}</button><div style="min-width:0"><h2 style="margin:0 0 4px">Мой аватар</h2><button class="btn s" onclick="setupAvatar.open()">${get() ? 'Сменить аватар' : 'Выбрать аватар'}</button></div></section>`; }
+const USER_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7"/></svg>';
+function goData() {
+  const t = document.querySelector('[data-setup-destination="questionnaire"]');
+  if (t) { t.click(); return; }
+  if (typeof tab !== 'undefined' && typeof render === 'function') { try { editing = false; } catch (e) {} tab = 'goals'; render(); scrollTo(0, 0); }
+}
 function head() {
   let b = document.getElementById('av-head'); const v = get();
-  if (!v) { if (b) b.remove(); return; }
-  if (!b) { b = document.createElement('button'); b.id = 'av-head'; b.className = 'av-head'; b.type = 'button'; b.setAttribute('aria-label', 'Аватар'); b.onclick = () => { if (typeof tab !== 'undefined' && tab !== 'goals' && typeof render === 'function') { tab = 'goals'; render(); } open(); }; document.body.append(b); }
-  b.innerHTML = html(34, v);
+  if (!b) { b = document.createElement('button'); b.id = 'av-head'; b.className = 'av-head'; b.type = 'button'; b.setAttribute('aria-label', 'Аккаунт, Мои данные'); b.onclick = goData; document.body.append(b); }
+  const sig = v || 'icon'; if (b.dataset.sig === sig) return; b.dataset.sig = sig;
+  b.innerHTML = v ? html(34, v) : '<span class="av" style="width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(10,28,21,.88);border:1.5px solid #b8ff2c;color:#b8ff2c">' + USER_ICON + '</span>';
 }
 function open() { photo = result = null; theme = ''; pick(); }
 window.setupAvatar = { open, card, html, refresh: head };
