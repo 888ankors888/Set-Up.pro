@@ -30,7 +30,7 @@ css.textContent = `.av-back{position:fixed;inset:0;z-index:9600;background:rgba(
 .av-head{position:absolute;z-index:790;right:14px;top:calc(env(safe-area-inset-top,0px) + 12px);padding:0;border:0;background:none;cursor:pointer}`;
 document.head.append(css);
 
-let box = null, photo = null /* dataURL 512 */, result = null, theme = '', stream = null;
+let desc = '', box = null, photo = null /* dataURL 512 */, result = null, theme = '', stream = null;
 const close = () => { stopCam(); if (box) { box.remove(); box = null; } photo = result = null; theme = ''; head(); if (typeof render === 'function' && typeof tab !== 'undefined' && tab === 'goals' && !(typeof editing !== 'undefined' && editing)) render(); };
 function stopCam() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } }
 function view(inner) { if (!box) { box = document.createElement('div'); box.className = 'av-back'; box.addEventListener('click', e => { if (e.target === box) close(); }); document.body.append(box); } box.innerHTML = '<div class="av-card">' + inner + '</div>'; return box.firstChild; }
@@ -55,7 +55,7 @@ function load(src) {
   const url = src instanceof Blob ? URL.createObjectURL(src) : src, img = new Image();
   img.onload = () => {
     const sq = n => { const s = Math.min(img.width, img.height), cv = document.createElement('canvas'); cv.width = cv.height = n; cv.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, n, n); return cv; };
-    photo = sq(512).toDataURL('image/jpeg', .88); photo256 = sq(256).toDataURL('image/jpeg', .85);
+    desc = ''; photo = sq(512).toDataURL('image/jpeg', .85); photo256 = sq(256).toDataURL('image/jpeg', .85);
     if (src instanceof Blob) URL.revokeObjectURL(url); photoStep();
   };
   img.onerror = () => { if (typeof toast === 'function') toast('Не удалось открыть фото'); };
@@ -97,11 +97,11 @@ async function generate() {
   view('<h2>Рисуем аватар</h2><p>Обычно это занимает 20–60 секунд.</p><div class="av-spin"></div>');
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 150000), my = box;
   try {
-    const blob = await (await fetch(photo)).blob(), fd = new FormData(); fd.append('photo', blob, 'me.jpg'); fd.append('theme', theme);
+    const blob = await (await fetch(photo)).blob(), fd = new FormData(); fd.append('photo', blob, 'me.jpg'); fd.append('theme', theme); if (desc) fd.append('desc', desc);
     const r = await fetch(API + '/api/avatar/generate', { method: 'POST', body: fd, signal: ctl.signal }), j = await r.json().catch(() => null);
     if (box !== my) return;
     if (!r.ok) throw new Error(typeof j?.detail === 'string' ? j.detail : r.status === 429 ? 'Слишком много запросов, попробуйте позже' : 'Не удалось создать аватар, попробуйте ещё раз');
-    result = j.image; resultStep();
+    result = j.image; if (j.desc) desc = j.desc; resultStep();
   } catch (e) { if (box === my) themes(e.name === 'AbortError' ? 'Слишком долго, попробуйте ещё раз' : e.message === 'Failed to fetch' ? 'Нет связи с сервером' : e.message); }
   finally { clearTimeout(to); }
 }
@@ -122,7 +122,7 @@ function head() {
   const sig = v || 'icon'; if (b.dataset.sig === sig) return; b.dataset.sig = sig;
   b.innerHTML = v ? html(34, v) : '<span class="av" style="width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(10,28,21,.88);border:1.5px solid #b8ff2c;color:#b8ff2c">' + USER_ICON + '</span>';
 }
-function open() { photo = result = null; theme = ''; pick(); }
+function open() { desc = ''; photo = result = null; theme = ''; pick(); }
 window.setupAvatar = { open, card, html, refresh: head };
 function wrap() {
   if (typeof window.foodGoalsPage === 'function' && !window.foodGoalsPage.__av) {
