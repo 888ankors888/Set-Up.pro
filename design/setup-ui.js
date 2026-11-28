@@ -1085,6 +1085,7 @@ function updateNotch(animated = true) {
       const isDifferent = currentCx !== null && Math.abs(currentCx - cx) > 4;
 
       bar.style.setProperty('--orb-x', `${cx}px`);
+      bar.querySelectorAll(':scope > [data-setup-destination]').forEach(b => b.classList.toggle('orb-under', b === activeBtn));
       clearTimeout(notchTimer);
       setSphere(tabName);
 
