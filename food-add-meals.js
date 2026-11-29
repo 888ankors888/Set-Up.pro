@@ -1,7 +1,7 @@
 /* Meal buttons (Завтрак / Обед / Ужин / Перекус) above the search field of the add-food window */
 (() => {
 'use strict';
-if (!document.getElementById('food-persist-js')) { const s = document.createElement('script'); s.id = 'food-persist-js'; s.src = 'food-persist.js?v=2'; s.async = false; document.head.appendChild(s); }
+if (!document.getElementById('food-persist-js')) { const s = document.createElement('script'); s.id = 'food-persist-js'; s.src = 'food-persist.js?v=3'; s.async = false; document.head.appendChild(s); }
 if (!document.getElementById('food-catalog-extra-js')) { const s = document.createElement('script'); s.id = 'food-catalog-extra-js'; s.src = 'food-catalog-extra.js?v=1'; document.head.appendChild(s); }
 if (!document.getElementById('food-catalog-cuisines-js')) { const s = document.createElement('script'); s.id = 'food-catalog-cuisines-js'; s.src = 'food-catalog-cuisines.js?v=1'; document.head.appendChild(s); }
 if (!document.getElementById('food-catalog-uzbek-js')) { const s = document.createElement('script'); s.id = 'food-catalog-uzbek-js'; s.src = 'food-catalog-uzbek.js?v=1'; document.head.appendChild(s); }
