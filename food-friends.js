@@ -1,0 +1,391 @@
+/* «Мои друзья»: приглашения, права по разделам (питание, спорт, привычки, «Мои данные»), срок, просмотр и правка чужой страницы,
+   блокировка владельца на время правки другом, вопрос «Сохранить изменения?» при возврате на свою страницу.
+   Режим просмотра: данные владельца живут только в памяти страницы (подмена localStorage для данных разделов), синхронизация
+   вашего аккаунта на это время блокируется; перезагрузка страницы всегда возвращает на свою страницу. */
+(() => {
+'use strict';
+if (window.__foodFriends) return;
+window.__foodFriends = true;
+const API = 'https://food-pro-api.onrender.com';
+const LS = localStorage;
+const auth = () => { try { return JSON.parse(LS.getItem('setup_auth')); } catch (e) { return null; } };
+const say = m => { try { toast(m); } catch (e) {} };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const dword = n => { const a = Math.abs(n) % 100, b = a % 10; return a > 10 && a < 20 ? 'дней' : b === 1 ? 'день' : b > 1 && b < 5 ? 'дня' : 'дней'; };
+const SEC = [['food', 'Питание'], ['sport', 'Спорт'], ['habits', 'Привычки'], ['profile', 'Мои данные']];
+const LV = ['Нет', 'Чтение', 'Правка'];
+const secKey = k => {
+  const s = String(k).toLowerCase();
+  if (s === 'profile' || s === 'weights') return 'profile';
+  if (s.includes('habit')) return 'habits';
+  if (/sport|workout|training|exercise/.test(s)) return 'sport';
+  if (/entr|meal|diary|water|food|fav|nutri|recipe|deliv|groc|video|calor/.test(s)) return 'food';
+  return null;
+};
+const isData = k => /^(nt1|sportHubFavs|setup_data_saved)$/.test(k) || /^nt1_/.test(k) || secKey(k) !== null;
+
+async function req(path, body) {
+  const a = auth();
+  const r = await fetch(API + path, { method: body !== undefined ? 'POST' : 'GET', headers: Object.assign({ Authorization: 'Bearer ' + (a ? a.token : '') }, body !== undefined ? { 'Content-Type': 'application/json' } : {}), body: body !== undefined ? JSON.stringify(body) : undefined });
+  let j = null; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) { const e = new Error((j && typeof j.detail === 'string' && j.detail) || 'Ошибка сервера'); e.status = r.status; throw e; }
+  return j;
+}
+
+const css = document.createElement('style');
+css.id = 'food-friends-style';
+css.textContent = `
+.fd-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 10px}.fd-tabs button{padding:9px 4px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.04);color:inherit;font:700 12.5px system-ui,sans-serif;cursor:pointer}.fd-tabs button.on{background:#c6f85c;color:#0a1914;border-color:#c6f85c}.fd-tabs i{font-style:normal;color:#ff7a7a;margin-left:3px}.fd-tabs button.on i{color:#0a1914}
+.fd-item{padding:12px;border-radius:16px;background:linear-gradient(160deg,#16403a,#0e2822);border:1px solid rgba(178,232,207,.18);margin:8px 0}.fd-item b{font-size:16px}.fd-item small{display:block;color:#98b5aa;margin-top:2px;font-size:12.5px;line-height:1.4}.fd-item .st{float:right;font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:rgba(198,248,92,.14);color:#c6f85c}.fd-item .st.bad{background:rgba(255,122,122,.16);color:#ff8a7a}.fd-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.fd-acts button{flex:1;min-width:110px;min-height:40px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.05);color:#eef7f2;font:700 13px system-ui,sans-serif;cursor:pointer}.fd-acts button.pri{background:#c6f85c;color:#0a1914;border:0}.fd-acts button.bad{color:#ff8a7a}.fd-acts button:disabled{opacity:.5}
+.fd-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.fd-seg button{padding:9px 4px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.04);color:inherit;font:700 12.5px system-ui,sans-serif;cursor:pointer}.fd-seg button.on{background:#c6f85c;color:#0a1914;border-color:#c6f85c}.fd-row{margin:10px 0}.fd-row>b{display:block;margin:0 0 5px;font-size:13px}
+#fd-sheet input[type=text],#fd-sheet input[type=number]{display:block;width:100%;padding:12px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:#08140f;color:#fff;font-size:16px;margin:4px 0}.fd-unl{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:14px}.fd-unl input{width:auto!important;margin:0!important}
+.fd-note{padding:10px 12px;border-radius:14px;background:rgba(255,207,92,.1);border:1px solid rgba(255,207,92,.3);font-size:13px;margin:8px 0}
+#fd-bar{position:fixed;top:0;left:0;right:0;z-index:9000;display:flex;align-items:center;gap:10px;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;background:rgba(6,19,15,.94);border-bottom:1px solid rgba(56,232,255,.4);color:#eef7f2;font:14px system-ui,sans-serif;backdrop-filter:blur(10px)}#fd-bar .fd-t{flex:1;min-width:0}#fd-bar small{display:block;color:#98b5aa;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fd-av{flex:none;width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(184,255,44,.6);background:#123229;color:#b8ff2c;font:800 16px system-ui;cursor:pointer;padding:0;overflow:hidden;display:flex;align-items:center;justify-content:center}.fd-av img{width:100%;height:100%;object-fit:cover}
+#fd-menu{position:fixed;top:calc(52px + env(safe-area-inset-top));right:10px;z-index:9001;width:min(300px,calc(100vw - 20px));padding:14px;border-radius:18px;background:#0d2620;border:1px solid rgba(178,232,207,.25);color:#eef7f2;font:14px system-ui,sans-serif;box-shadow:0 18px 40px rgba(0,0,0,.6)}#fd-menu p{margin:0 0 10px;color:#bcd3c9;font-size:13px}#fd-menu button{display:block;width:100%;min-height:44px;border-radius:12px;border:0;background:linear-gradient(135deg,#dcff85,#b5ec3f);color:#0a1914;font:800 14px system-ui,sans-serif;cursor:pointer}
+#fd-strip{position:fixed;top:0;left:0;right:0;z-index:9000;display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;background:rgba(60,40,6,.95);border-bottom:1px solid rgba(255,207,92,.5);color:#ffe3a0;font:13px system-ui,sans-serif}#fd-strip span{flex:1}#fd-strip button{border:1px solid rgba(255,207,92,.5);background:transparent;color:#ffe3a0;border-radius:10px;padding:6px 10px;font:700 12px system-ui;cursor:pointer}
+body.fd-view,body.fd-lockbar{padding-top:calc(52px + env(safe-area-inset-top))!important}
+#fa-box.fd-dot .fa-gear{position:relative}#fa-box.fd-dot .fa-gear:not(.fr-share)::after{content:'';position:absolute;top:1px;right:1px;width:11px;height:11px;border-radius:50%;background:#ff5a5a;border:2px solid #0d2620}`;
+document.head.appendChild(css);
+
+function dlg(id) {
+  let d = document.getElementById(id);
+  if (d) return d;
+  const base = document.getElementById('food-plan-style');
+  if (base && !document.getElementById(id + '-style')) {
+    const s = document.createElement('style');
+    s.id = id + '-style';
+    s.textContent = base.textContent.replace(/#fp-sheet/g, '#' + id);
+    document.head.appendChild(s);
+  }
+  d = document.createElement('dialog');
+  d.id = id;
+  document.body.appendChild(d);
+  if (id === 'fd-sheet') d.addEventListener('click', e => { if (e.target === d) d.close(); });
+  return d;
+}
+const head = (title, sub, close) => '<div class="fp-grab"></div><div class="fp-head"><div><div class="fp-eye">Друзья</div><h3>' + esc(title) + '</h3>' + (sub ? '<div class="fp-sub">' + esc(sub) + '</div>' : '') + '</div>' + (close === false ? '' : '<button type="button" class="fp-x" data-fd="close" aria-label="Закрыть">✕</button>') + '</div>';
+
+function ask(title, text, buttons) {
+  return new Promise(res => {
+    const d = dlg('fd-modal');
+    d.innerHTML = head(title, '', false) + '<div class="fp-body"><p>' + esc(text) + '</p></div><div class="fp-bar">' + buttons.map(([k, t, c]) => '<button type="button" class="fp-btn ' + (c || '') + '" data-fd-ans="' + k + '">' + esc(t) + '</button>').join('') + '</div>';
+    d.oncancel = e => e.preventDefault();
+    d.onclick = e => { const b = e.target.closest('[data-fd-ans]'); if (!b) return; d.onclick = null; d.close(); res(b.dataset.fdAns); };
+    if (!d.open) d.showModal();
+  });
+}
+
+/* ---------- Друзья: списки и форма ---------- */
+let L = null, TAB = 'inv', F = null;
+async function load() { L = await req('/api/friends/list'); dot(); }
+function dot() { const n = L ? L.invites_in.length : 0; const b = document.getElementById('fa-box'); if (b) b.classList.toggle('fd-dot', n > 0); }
+const permSum = p => SEC.filter(([k]) => p[k] > 0).map(([k, n]) => n + ': ' + (p[k] === 2 ? 'правка' : 'чтение')).join(' · ') || '—';
+function expTxt(expires, days, pending) {
+  if (pending) return days ? 'на ' + days + ' ' + dword(days) + ' после принятия' : 'бессрочно';
+  if (!expires) return 'бессрочно';
+  const left = Math.ceil((expires - L.server_time) / 86400);
+  return left > 0 ? 'осталось ' + left + ' ' + dword(left) : 'срок истёк';
+}
+const REASON = { expired: 'Срок истёк', owner_not_pro: 'Приостановлен: у владельца нет Pro' };
+
+function tabHTML() {
+  if (TAB === 'inv') {
+    return L.invites_in.length ? L.invites_in.map(i => '<div class="fd-item"><b>@' + esc(i.login) + '</b><small>Хочет поделиться страницей. ' + esc(permSum(i.perms)) + '. Срок: ' + expTxt(null, i.days, true) + '.</small><div class="fd-acts"><button class="pri" data-fd="accept:' + i.id + '">Принять</button><button data-fd="decline:' + i.id + '">Отклонить</button></div></div>').join('') : '<p class="fp-sub">Новых приглашений нет.</p>';
+  }
+  if (TAB === 'share') {
+    const note = L.pro ? '' : '<div class="fd-note">Доступ друзьям выдаётся на тарифе Pro. Принимать чужие приглашения можно и на Free.<div class="fd-acts"><button class="pri" data-fd="pro">Узнать о Pro</button></div></div>';
+    const items = L.sharing.map(s => '<div class="fd-item"><span class="st' + (s.status === 'accepted' ? '' : ' bad') + '">' + (s.status === 'accepted' ? 'Активен' : 'Ожидает') + '</span><b>@' + esc(s.login) + '</b><small>' + esc(permSum(s.perms)) + '<br>Срок: ' + expTxt(s.expires, s.days, s.status === 'pending') + (s.session ? '<br>Сейчас в сессии: ' + (s.session.mode === 'edit' ? 'правка' : 'просмотр') : '') + '</small><div class="fd-acts"><button data-fd="edit:' + s.id + '">Изменить</button>' + (s.session ? '<button data-fd="kick:' + s.id + '">Закрыть сессию</button>' : '') + '<button class="bad" data-fd="revoke:' + s.id + '">' + (s.status === 'accepted' ? 'Закрыть доступ' : 'Отменить') + '</button></div></div>').join('');
+    return note + (items || (L.pro ? '<p class="fp-sub">Вы никому не дали доступ. Нажмите «Пригласить друга».</p>' : ''));
+  }
+  return L.shared.length ? L.shared.map(s => {
+    const canEdit = SEC.some(([k]) => s.perms[k] === 2);
+    const bad = !!s.reason;
+    return '<div class="fd-item"><span class="st' + (bad ? ' bad' : '') + '">' + (bad ? 'Недоступно' : 'Открыто') + '</span><b>@' + esc(s.login) + '</b><small>' + esc(permSum(s.perms)) + '<br>Срок: ' + expTxt(s.expires, s.days, false) + (bad ? '<br>' + esc(REASON[s.reason] || 'Доступ недоступен') : '') + (s.busy_by ? '<br>Сейчас работает @' + esc(s.busy_by) : '') + '</small><div class="fd-acts"><button class="pri" data-fd="view:' + s.id + '"' + (bad ? ' disabled' : '') + '>Смотреть</button>' + (canEdit ? '<button data-fd="editmode:' + s.id + '"' + (bad || s.busy_by ? ' disabled' : '') + '>Редактировать</button>' : '') + '<button class="bad" data-fd="revoke:' + s.id + '">Отказаться</button></div></div>';
+  }).join('') : '<p class="fp-sub">Никто пока не делится страницей с вами.</p>';
+}
+function showMain() {
+  const d = dlg('fd-sheet');
+  const cnt = { inv: L.invites_in.length, share: L.sharing.length, mine: L.shared.length };
+  d.innerHTML = head('Мои друзья', 'Доступ к страницам по приглашению') + '<div class="fp-body"><div class="fd-tabs">' +
+    [['inv', 'Приглашения'], ['share', 'Я делюсь'], ['mine', 'Со мной']].map(([k, n]) => '<button type="button" class="' + (TAB === k ? 'on' : '') + '" data-fd="tab:' + k + '">' + n + (k === 'inv' && cnt.inv ? '<i>' + cnt.inv + '</i>' : '') + '</button>').join('') + '</div>' + tabHTML() + '</div>' +
+    '<div class="fp-bar">' + (TAB === 'share' && L.pro ? '<button class="fp-btn pri" data-fd="new">Пригласить друга</button>' : '') + '<button class="fp-btn" data-fd="close">Закрыть</button></div>';
+  if (!d.open) d.showModal();
+}
+async function openMain(tab) {
+  if (!auth()) { say('Войдите в аккаунт'); return; }
+  ['fa-sheet', 'fp-sheet'].forEach(id => { const x = document.getElementById(id); if (x && x.open) x.close(); });
+  try { await load(); } catch (e) { say(e.message); return; }
+  if (tab) TAB = tab; else if (L.invites_in.length) TAB = 'inv'; else if (TAB === 'inv' && !L.invites_in.length) TAB = L.shared.length ? 'mine' : 'share';
+  showMain();
+}
+function showForm() {
+  const d = dlg('fd-sheet');
+  d.innerHTML = head(F.id ? 'Изменить доступ' : 'Пригласить друга', F.id ? '@' + F.login : '') + '<div class="fp-body">' +
+    (F.id ? '' : '<label class="fp-sub">Логин друга</label><input type="text" id="fd-login" autocapitalize="none" autocomplete="off" maxlength="40" placeholder="Логин" value="' + esc(F.login) + '">') +
+    SEC.map(([k, n]) => '<div class="fd-row"><b>' + n + '</b><div class="fd-seg">' + LV.map((t, i) => '<button type="button" class="' + (F.perms[k] === i ? 'on' : '') + '" data-fd="perm:' + k + ':' + i + '">' + t + '</button>').join('') + '</div></div>').join('') +
+    '<div class="fd-row"><b>Срок доступа</b><label class="fd-unl"><input type="checkbox" id="fd-unl" data-fd="unl"' + (F.unl ? ' checked' : '') + '> Бессрочно</label>' + (F.unl ? '' : '<input type="number" id="fd-days" min="1" max="3650" placeholder="Дней" value="' + esc(F.days) + '">') + '</div>' +
+    '<p class="fp-sub">Друг может быть на любом тарифе. Срок считается с момента принятия приглашения. Пока друг редактирует вашу страницу, вы не сможете вносить данные. Правка «Мои данные» изменит ваши нормы КБЖУ.</p></div>' +
+    '<div class="fp-bar"><button class="fp-btn pri" data-fd="send">' + (F.id ? 'Сохранить' : 'Отправить приглашение') + '</button><button class="fp-btn" data-fd="back2">Назад</button></div>';
+  if (!d.open) d.showModal();
+}
+function readForm() {
+  const l = document.getElementById('fd-login'); if (l) F.login = l.value.trim();
+  const dd = document.getElementById('fd-days'); if (dd) F.days = dd.value;
+}
+
+/* ---------- Режим чужой страницы ---------- */
+let VM = null, ROLOCK = null, LOCK_OPEN = false, saved = null, pingT = 0, lastToast = 0, lastRestore = 0;
+const canon = s => { try { const o = JSON.parse(s); if (o && o.foodPrefs) delete o.foodPrefs.t; return JSON.stringify(o); } catch (e) { return String(s); } };
+const norm = s => { try { return JSON.stringify(JSON.parse(s)); } catch (e) { return s; } };
+function isDirty() {
+  if (!VM) return false;
+  const ks = new Set([...Object.keys(VM.data), ...Object.keys(VM.orig)]);
+  for (const k of ks) { const a = VM.data[k], b = VM.orig[k]; if (a === b) continue; if (k === 'nt1' && a != null && b != null && canon(a) === canon(b)) continue; return true; }
+  return false;
+}
+function vmKeys() {
+  const out = Object.keys(VM.data), n = saved.len.get.call(LS);
+  for (let i = 0; i < n; i++) { const k = saved.key.call(LS, i); if (k && !isData(k)) out.push(k); }
+  return out;
+}
+function restoreFrom(str) { try { S = JSON.parse(str); if (typeof render === 'function') render(); } catch (e) {} }
+function toastOnce(m) { if (Date.now() - lastToast > 3000) { lastToast = Date.now(); say(m); } }
+function onWrite(k, v) {
+  if (ROLOCK && !VM) {
+    const cur = saved.get.call(LS, k);
+    if (k === 'nt1' && cur != null && canon(cur) === canon(v)) return;
+    toastOnce('Сейчас в аккаунте работает @' + ROLOCK.login + ': вносить данные нельзя');
+    if (Date.now() - lastRestore > 1500) { lastRestore = Date.now(); if (k === 'nt1' && cur) restoreFrom(cur); showLock(); }
+    return;
+  }
+  if (!VM) return;
+  if (VM.ro) {
+    if (k === 'nt1' && canon(v) === canon(VM.orig.nt1 || '')) return;
+    toastOnce('Режим просмотра: изменения недоступны');
+    if (Date.now() - lastRestore > 1500) { lastRestore = Date.now(); restoreFrom(VM.orig.nt1); }
+    return;
+  }
+  VM.data[k] = k === 'nt1' ? norm(v) : v;
+}
+function onRemove(k) {
+  if (ROLOCK && !VM) return;
+  if (!VM || VM.ro) return;
+  delete VM.data[k];
+}
+function installGuard() {
+  if (saved) return;
+  const SP = Storage.prototype;
+  saved = { get: SP.getItem, set: SP.setItem, rem: SP.removeItem, key: SP.key, len: Object.getOwnPropertyDescriptor(SP, 'length') };
+  SP.getItem = function (k) { if (this === LS && VM && isData(String(k))) return Object.prototype.hasOwnProperty.call(VM.data, k) ? VM.data[k] : null; return saved.get.call(this, k); };
+  SP.setItem = function (k, v) { if (this === LS && (VM || ROLOCK) && isData(String(k))) return onWrite(String(k), String(v)); return saved.set.call(this, k, v); };
+  SP.removeItem = function (k) { if (this === LS && (VM || ROLOCK) && isData(String(k))) return onRemove(String(k)); return saved.rem.call(this, k); };
+  SP.key = function (i) { if (this === LS && VM) { const ks = vmKeys(); return i < ks.length ? ks[i] : null; } return saved.key.call(this, i); };
+  Object.defineProperty(SP, 'length', { configurable: true, get() { if (this === LS && VM) return vmKeys().length; return saved.len.get.call(this); } });
+}
+const rf = window.fetch.bind(window);
+window.fetch = function (u, o) {
+  const url = typeof u === 'string' ? u : (u && u.url) || '';
+  if (VM && /\/api\/sync(\?|$)/.test(url)) {
+    let base = 0; try { base = JSON.parse(LS.getItem('setup_sync_meta')).base || 0; } catch (e) {}
+    return Promise.resolve(new Response(JSON.stringify({ login: '', data: null, updated_at: base }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+  }
+  return rf(u, o);
+};
+
+async function openFriend(id, mode) {
+  if (VM) { say('Сначала вернитесь на свою страницу'); return; }
+  let r;
+  try { r = await req('/api/friends/open', { id, mode }); } catch (e) { say(e.message); return; }
+  installGuard();
+  const data = {};
+  Object.keys(r.data).forEach(k => { data[k] = k === 'nt1' ? norm(r.data[k]) : r.data[k]; });
+  VM = { id, owner: r.owner, mode: r.mode, ro: r.mode !== 'edit', perms: r.perms, data, orig: Object.assign({}, data), version: r.version, ownS: S };
+  try { S = JSON.parse(data.nt1); } catch (e) { VM = null; say('Не удалось открыть страницу'); return; }
+  document.body.classList.add('fd-view');
+  const sh = document.getElementById('fd-sheet'); if (sh && sh.open) sh.close();
+  bar();
+  clearInterval(pingT);
+  pingT = setInterval(ping, 20000);
+  try { if (typeof render === 'function') render(); window.scrollTo(0, 0); } catch (e) {}
+}
+function avatarHTML() {
+  let v = null; try { v = LS.getItem('setup_avatar'); } catch (e) {}
+  let src = '';
+  if (v) { if (/^(data:|https?:)/.test(v)) src = v; else { try { const m = JSON.stringify(JSON.parse(v)).match(/"((?:data:|https?:)[^"]+)"/); if (m) src = m[1]; } catch (e) {} } }
+  if (src) return '<img src="' + esc(src) + '" alt="">';
+  const a = auth();
+  return esc(((a && a.login) || '?').slice(0, 1).toUpperCase());
+}
+function bar() {
+  let b = document.getElementById('fd-bar');
+  if (!VM) { if (b) b.remove(); const m = document.getElementById('fd-menu'); if (m) m.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'fd-bar'; document.body.appendChild(b); }
+  const secs = SEC.filter(([k]) => VM.perms[k] > 0).map(([k, n]) => n + (VM.perms[k] === 2 && !VM.ro ? ' ✎' : '')).join(', ');
+  b.innerHTML = '<div class="fd-t"><b>@' + esc(VM.owner.login) + '</b><small>' + (VM.ro ? 'Просмотр' : 'Редактирование') + ' · ' + esc(secs) + '</small></div><button type="button" class="fd-av" data-fd="avatar" aria-label="Меню">' + avatarHTML() + '</button>';
+}
+function toggleMenu() {
+  let m = document.getElementById('fd-menu');
+  if (m) { m.remove(); return; }
+  if (!VM) return;
+  m = document.createElement('div'); m.id = 'fd-menu';
+  m.innerHTML = '<p>Вы на странице <b>@' + esc(VM.owner.login) + '</b> (' + (VM.ro ? 'просмотр' : 'редактирование') + ')</p><button type="button" data-fd="back">Вернуться на мою страницу</button>';
+  document.body.appendChild(m);
+}
+const CLOSED = { owner: 'Владелец закрыл сессию. Несохранённые изменения не сохранены.', expired: 'Срок доступа истёк.', owner_not_pro: 'Доступ приостановлен: у владельца нет тарифа Pro.', other: 'Страницу открыл другой друг для правки.', timeout: 'Сессия завершена: долго не было связи.', revoked: 'Доступ закрыт.', friend: 'Сессия завершена.' };
+async function ping() {
+  if (!VM) return;
+  try {
+    const r = await req('/api/friends/ping', { id: VM.id });
+    if (r.closed) { await forceExit(CLOSED[r.by] || 'Сессия завершена.'); return; }
+    if (r.perms) { VM.perms = r.perms; bar(); }
+  } catch (e) { if (e.status === 401) forceExit('Вы вышли из аккаунта.'); }
+}
+async function forceExit(msg) {
+  if (!VM) return;
+  const m = document.getElementById('fd-menu'); if (m) m.remove();
+  await ask('Сессия завершена', msg, [['ok', 'Понятно', 'pri']]);
+  await leave(false);
+}
+async function saveVM() {
+  try { await req('/api/friends/save', { id: VM.id, base: VM.version, data: VM.data }); return true; } catch (e) { return e.message || 'Ошибка'; }
+}
+async function back() {
+  if (!VM) return;
+  const m = document.getElementById('fd-menu'); if (m) m.remove();
+  if (!VM.ro && isDirty()) {
+    let msg = 'Вы внесли изменения на странице @' + VM.owner.login + '.';
+    for (;;) {
+      const ch = await ask('Сохранить изменения перед выходом?', msg, [['save', 'Сохранить', 'pri'], ['discard', 'Оставить как было', ''], ['stay', 'Остаться', '']]);
+      if (ch === 'stay') return;
+      if (ch === 'discard') break;
+      const r = await saveVM();
+      if (r === true) { say('Изменения сохранены'); break; }
+      msg = 'Не удалось сохранить: ' + r;
+    }
+  }
+  await leave(true);
+}
+async function leave(notify) {
+  if (!VM) return;
+  clearInterval(pingT);
+  const id = VM.id, own = VM.ownS;
+  if (notify) { try { await req('/api/friends/close', { id }); } catch (e) {} }
+  VM = null;
+  S = own;
+  document.body.classList.remove('fd-view');
+  bar();
+  try { if (typeof render === 'function') render(); window.scrollTo(0, 0); } catch (e) {}
+}
+
+/* ---------- Блокировка владельца ---------- */
+function strip() {
+  let s = document.getElementById('fd-strip');
+  const show = ROLOCK && !LOCK_OPEN && !VM;
+  document.body.classList.toggle('fd-lockbar', !!show);
+  if (!show) { if (s) s.remove(); return; }
+  if (!s) { s = document.createElement('div'); s.id = 'fd-strip'; document.body.appendChild(s); }
+  const t = '<span>Сейчас в аккаунте работает @' + esc(ROLOCK.login) + ' — только чтение</span><button type="button" data-fd="lockopen">Подробнее</button>';
+  if (s.innerHTML !== t) s.innerHTML = t;
+}
+function showLock() {
+  if (!ROLOCK || LOCK_OPEN || VM) return;
+  LOCK_OPEN = true; strip();
+  const d = dlg('fd-modal');
+  d.innerHTML = head('Страница занята', '', false) + '<div class="fp-body"><p>В данный момент в вашем аккаунте работает <b>@' + esc(ROLOCK.login) + '</b>. Пока он не закончит, вносить данные нельзя.</p></div><div class="fp-bar"><button type="button" class="fp-btn pri" data-fd="lkick">Закрыть сессию</button><button type="button" class="fp-btn" data-fd="lwait">Не мешать работать</button></div>';
+  d.oncancel = e => e.preventDefault();
+  if (!d.open) d.showModal();
+}
+function hideLock() { LOCK_OPEN = false; const d = document.getElementById('fd-modal'); if (d && d.open && /Страница занята/.test(d.textContent)) d.close(); strip(); }
+async function pollLock() {
+  if (!auth() || VM) return;
+  try {
+    const r = await req('/api/friends/lock');
+    if (r.locked) {
+      const fresh = !ROLOCK || ROLOCK.access_id !== r.access_id;
+      installGuard();
+      ROLOCK = { access_id: r.access_id, login: r.login };
+      if (fresh) { LOCK_OPEN = false; showLock(); } else strip();
+    } else if (ROLOCK) {
+      ROLOCK = null; hideLock();
+      say('@' + 'friend'.length && 'Друг закончил работу, страница обновляется');
+      setTimeout(() => location.reload(), 900);
+    }
+  } catch (e) {}
+}
+setInterval(pollLock, 20000);
+setTimeout(pollLock, 4000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pollLock(); });
+
+/* ---------- Действия ---------- */
+async function act(a) {
+  const [name, p1, p2] = a.split(':');
+  try {
+    if (name === 'close') { const d = document.getElementById('fd-sheet'); if (d) d.close(); }
+    else if (name === 'open') await openMain();
+    else if (name === 'tab') { TAB = p1; showMain(); }
+    else if (name === 'pro') { const d = document.getElementById('fd-sheet'); if (d) d.close(); if (window.FoodPlan && window.FoodPlan.open) window.FoodPlan.open(); }
+    else if (name === 'new') { F = { id: null, login: '', unl: true, days: '30', perms: { food: 1, sport: 1, habits: 1, profile: 0 } }; showForm(); }
+    else if (name === 'edit') { const s = L.sharing.find(x => String(x.id) === p1); if (!s) return; F = { id: s.id, login: s.login, unl: !s.days, days: String(s.days || 30), perms: Object.assign({}, s.perms) }; showForm(); }
+    else if (name === 'perm') { readForm(); F.perms[p1] = parseInt(p2, 10); showForm(); }
+    else if (name === 'unl') { readForm(); F.unl = document.getElementById('fd-unl').checked; showForm(); }
+    else if (name === 'back2') { await load(); showMain(); }
+    else if (name === 'send') {
+      readForm();
+      const days = F.unl ? null : parseInt(F.days, 10);
+      if (!F.unl && !(days >= 1)) { say('Укажите число дней или выберите «Бессрочно»'); return; }
+      if (!F.id && F.login.length < 3) { say('Введите логин друга'); return; }
+      if (F.id) await req('/api/friends/update', { id: F.id, perms: F.perms, days });
+      else await req('/api/friends/invite', { login: F.login, perms: F.perms, days });
+      say(F.id ? 'Доступ обновлён' : 'Приглашение отправлено. Если такой пользователь существует, он увидит его');
+      TAB = 'share'; await load(); showMain();
+    }
+    else if (name === 'accept' || name === 'decline') { await req('/api/friends/respond', { id: parseInt(p1, 10), accept: name === 'accept' }); say(name === 'accept' ? 'Приглашение принято' : 'Приглашение отклонено'); if (name === 'accept') TAB = 'mine'; await load(); showMain(); }
+    else if (name === 'revoke') { const ok = await ask('Закрыть доступ?', 'Доступ будет закрыт, текущая сессия (если есть) завершится.', [['y', 'Закрыть', 'pri'], ['n', 'Отмена', '']]); if (ok === 'y') { await req('/api/friends/revoke', { id: parseInt(p1, 10) }); await load(); } showMain(); }
+    else if (name === 'kick') { await req('/api/friends/kick', { id: parseInt(p1, 10) }); say('Сессия друга закрыта'); await load(); showMain(); }
+    else if (name === 'view') await openFriend(parseInt(p1, 10), 'read');
+    else if (name === 'editmode') await openFriend(parseInt(p1, 10), 'edit');
+    else if (name === 'avatar') toggleMenu();
+    else if (name === 'back') await back();
+    else if (name === 'lockopen') { LOCK_OPEN = false; showLock(); }
+    else if (name === 'lwait') { const d = document.getElementById('fd-modal'); if (d) d.close(); LOCK_OPEN = false; strip(); }
+    else if (name === 'lkick') { if (ROLOCK) { await req('/api/friends/kick', { id: ROLOCK.access_id }); ROLOCK = null; say('Сессия закрыта, можно работать'); } hideLock(); }
+  } catch (e) {
+    say(e.message);
+    if (name === 'send' || name === 'accept' || name === 'decline' || name === 'revoke' || name === 'kick') { try { await load(); showMain(); } catch (x) {} }
+  }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-fd]');
+  if (b) { e.preventDefault(); e.stopImmediatePropagation(); act(b.dataset.fd); return; }
+  const m = document.getElementById('fd-menu');
+  if (m && !m.contains(e.target)) m.remove();
+}, true);
+
+/* ---------- Встраивание в интерфейс ---------- */
+const PRO_LINE = 'Доступ друзьям к вашей странице: питание, спорт, привычки и «Мои данные» — чтение или правка, срок по вашему выбору';
+function patch() {
+  if (VM) { bar(); }
+  const m = document.getElementById('fa-sheet');
+  if (m && m.open && auth() && !VM) {
+    const out = m.querySelector('[data-fa="logout"]');
+    if (out && !m.querySelector('[data-fd="open"]')) {
+      const b = document.createElement('button');
+      b.className = 'fa-item'; b.dataset.fd = 'open';
+      b.textContent = 'Мои друзья' + (L && L.invites_in.length ? ' (' + L.invites_in.length + ')' : '');
+      out.before(b);
+    }
+  }
+  const p = document.getElementById('fp-sheet');
+  if (p && p.open) p.querySelectorAll('.fp-list.pro').forEach(ul => { if (!ul.querySelector('[data-fd-li]')) { const li = document.createElement('li'); li.dataset.fdLi = '1'; li.textContent = PRO_LINE; ul.appendChild(li); } });
+  if (L) dot();
+}
+let raf = 0;
+const sched = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; try { patch(); } catch (e) {} }); };
+new MutationObserver(sched).observe(document.body, { childList: true, subtree: true });
+setInterval(sched, 1500);
+sched();
+async function refreshBadge() { if (!auth() || VM) return; try { await load(); } catch (e) {} }
+setInterval(refreshBadge, 60000);
+setTimeout(refreshBadge, 3000);
+window.FoodFriends = { open: openMain };
+})();
