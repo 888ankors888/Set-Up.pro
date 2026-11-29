@@ -1,7 +1,7 @@
 /* «Совместный доступ»: две вкладки («Я открыл доступ», «Мне открыли доступ»), уровни по разделам (питание, спорт, привычки, «Мои данные»):
-   Скрыть (0) — раздел другу недоступен (при попытке открыть показывается окно с доступными разделами),
+   Скрыть (0) — раздел другу недоступен (в меню отмечен крестиком, при нажатии — окно с доступными разделами),
    Только чтение (1) — можно смотреть, но не менять, Полный доступ (2) — весь функционал раздела.
-   Друг нажимает «Войти в аккаунт» (режим правки, если есть хотя бы один раздел с полным доступом) или «Отвязаться».
+   Вход открывает первый доступный раздел (Питание → Спорт → Привычки → Мои данные), при выходе друг попадает в «Мои данные» своего аккаунта.
    Данные владельца живут только в памяти страницы (подмена localStorage), синхронизация вашего аккаунта на это время блокируется. */
 (() => {
 'use strict';
@@ -14,6 +14,7 @@ const say = m => { try { toast(m); } catch (e) {} };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dword = n => { const a = Math.abs(n) % 100, b = a % 10; return a > 10 && a < 20 ? 'дней' : b === 1 ? 'день' : b > 1 && b < 5 ? 'дня' : 'дней'; };
 const SEC = [['food', 'Питание'], ['sport', 'Спорт'], ['habits', 'Привычки'], ['profile', 'Мои данные']];
+const ORDER = SEC.map(x => x[0]);
 const LV = ['Скрыть', 'Только чтение', 'Полный доступ'];
 const NAV_RE = { food: /питан/i, sport: /трен|спорт/i, habits: /привыч/i, profile: /данн|цел/i };
 const NOEDIT = 'У вас нет доступа для внесения корректировок в данном блоке, для вас открыто только чтение.';
@@ -54,10 +55,11 @@ css.textContent = `
 .fd-err{min-height:18px;margin:4px 0 0;font-size:13px;line-height:1.35;color:#ff8a7a}
 .fd-note{padding:10px 12px;border-radius:14px;background:rgba(255,207,92,.1);border:1px solid rgba(255,207,92,.3);font-size:13px;margin:8px 0}
 #fd-modal .fp-bar{flex-direction:column;align-items:stretch}#fd-modal .fp-bar .fp-btn{width:100%}
-#fd-bar{position:fixed;top:0;left:0;right:0;z-index:9000;display:flex;align-items:center;gap:8px;min-height:34px;box-sizing:border-box;padding:calc(3px + env(safe-area-inset-top)) 10px 3px;background:rgba(10,24,20,.9);border-bottom:1px solid rgba(178,232,207,.14);color:#9db8ad;font:12px system-ui,sans-serif;backdrop-filter:blur(8px)}#fd-bar .fd-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fd-bar b{color:#d4e6dd;font-weight:700}#fd-bar .fd-tm{font-variant-numeric:tabular-nums;color:#7f9b90;margin-left:6px}#fd-bar .fd-end{flex:none;border:1px solid rgba(178,232,207,.22);background:transparent;color:#b9d0c6;border-radius:9px;padding:4px 9px;font:600 11.5px system-ui,sans-serif;cursor:pointer}.fd-av{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid rgba(178,232,207,.35);background:#123229;color:#b9d0c6;font:700 12px system-ui;cursor:pointer;padding:0;overflow:hidden;display:flex;align-items:center;justify-content:center}.fd-av img{width:100%;height:100%;object-fit:cover}
+#fd-bar{position:fixed;top:0;left:0;right:0;z-index:9000;display:flex;align-items:center;gap:8px;min-height:34px;box-sizing:border-box;padding:calc(3px + env(safe-area-inset-top)) 10px 3px;background:rgba(10,24,20,.9);border-bottom:1px solid rgba(178,232,207,.14);color:#9db8ad;font:12px system-ui,sans-serif;backdrop-filter:blur(8px)}#fd-bar .fd-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fd-bar b{color:#d4e6dd;font-weight:700}#fd-bar .fd-tm{font-variant-numeric:tabular-nums;color:#7f9b90;margin-left:6px}#fd-bar .fd-lv{flex:none;padding:2px 8px;border-radius:99px;border:1px solid rgba(178,232,207,.28);color:#c6dccf;font-size:11px;white-space:nowrap}#fd-bar .fd-end{flex:none;border:1px solid rgba(178,232,207,.22);background:transparent;color:#b9d0c6;border-radius:9px;padding:4px 9px;font:600 11.5px system-ui,sans-serif;cursor:pointer}.fd-av{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid rgba(178,232,207,.35);background:#123229;color:#b9d0c6;font:700 12px system-ui;cursor:pointer;padding:0;overflow:hidden;display:flex;align-items:center;justify-content:center}.fd-av img{width:100%;height:100%;object-fit:cover}
 #fd-menu{position:fixed;top:calc(40px + env(safe-area-inset-top));right:10px;z-index:9001;width:min(300px,calc(100vw - 20px));padding:14px;border-radius:18px;background:#0d2620;border:1px solid rgba(178,232,207,.25);color:#eef7f2;font:14px system-ui,sans-serif;box-shadow:0 18px 40px rgba(0,0,0,.6)}#fd-menu p{margin:0 0 10px;color:#bcd3c9;font-size:13px}#fd-menu button{display:block;width:100%;min-height:44px;border-radius:12px;border:0;background:linear-gradient(135deg,#dcff85,#b5ec3f);color:#0a1914;font:800 14px system-ui,sans-serif;cursor:pointer}
 #fd-strip{position:fixed;top:0;left:0;right:0;z-index:9000;display:flex;align-items:center;gap:8px;min-height:34px;box-sizing:border-box;padding:calc(3px + env(safe-area-inset-top)) 10px 3px;background:rgba(40,30,10,.9);border-bottom:1px solid rgba(255,207,92,.25);color:#e6cf9c;font:12px system-ui,sans-serif}#fd-strip span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fd-strip button{border:1px solid rgba(255,207,92,.3);background:transparent;color:#e6cf9c;border-radius:9px;padding:4px 9px;font:600 11.5px system-ui,sans-serif;cursor:pointer}
 body.fd-view,body.fd-lockbar{padding-top:calc(36px + env(safe-area-inset-top))!important}
+body #nav button.fd-hid{position:relative;opacity:.55}body #nav button .fd-x{position:absolute;top:4px;right:6px;width:17px;height:17px;border-radius:50%;background:#ff5a5a;color:#fff;font:800 10px/17px system-ui,sans-serif;font-style:normal;text-align:center;box-shadow:0 0 0 2px rgba(0,0,0,.25)}
 #fa-box.fd-dot .fa-gear{position:relative}#fa-box.fd-dot .fa-gear:not(.fr-share)::after{content:'';position:absolute;top:1px;right:1px;width:11px;height:11px;border-radius:50%;background:#ff5a5a;border:2px solid #0d2620}`;
 document.head.appendChild(css);
 
@@ -166,7 +168,6 @@ function vmKeys() {
 }
 function restoreFrom(str) { try { S = JSON.parse(str); if (typeof render === 'function') render(); } catch (e) {} }
 function toastOnce(m) { if (Date.now() - lastToast > 3000) { lastToast = Date.now(); say(m); } }
-/* возвращает раздел, в который запись запрещена (уровень ниже «Полный доступ») */
 function blockedSec(k, v) {
   if (k === 'nt1') {
     let a, b;
@@ -204,20 +205,22 @@ function onRemove(k) {
   if (VM.ro || blockedSec(k, '')) { toastOnce(NOEDIT); return; }
   delete VM.data[k];
 }
-/* скрытый раздел: окно с доступными разделами и кнопками перехода */
+/* переход в раздел через кнопку нижнего меню; возвращает true, если кнопка найдена */
+function navTo(sec, silent) {
+  const b = Array.from(document.querySelectorAll('#nav button')).find(x => NAV_RE[sec].test(x.textContent.replace(/✕/g, '')));
+  if (b) { b.click(); return true; }
+  if (!silent) say('Откройте нужный раздел из меню');
+  return false;
+}
 async function showHidden() {
   if (!VM || VM.hiddenOpen) return;
   VM.hiddenOpen = true;
   const avail = SEC.filter(([k]) => VM.perms[k] > 0);
-  const btns = avail.map(([k, n], i) => ['go:' + k, 'Перейти в раздел «' + n + '» · ' + lvTxt(VM.perms[k]), i === 0 ? 'pri' : '']);
+  const btns = avail.map(([k, n], i) => ['go:' + k, 'Перейти в раздел «' + n + '» · ' + (VM.ro && VM.perms[k] === 2 ? lvTxt(1) : lvTxt(VM.perms[k])), i === 0 ? 'pri' : '']);
   btns.push(['x', 'Закрыть', '']);
   const ans = await ask('Раздел скрыт', 'Ваш друг предпочёл скрыть данный раздел.' + (avail.length ? ' Для вас доступны:' : ' Других доступных разделов нет.'), btns);
   if (VM) VM.hiddenOpen = false;
   if (ans && ans.indexOf('go:') === 0) navTo(ans.slice(3));
-}
-function navTo(sec) {
-  const b = Array.from(document.querySelectorAll('#nav button')).find(x => NAV_RE[sec].test(x.textContent));
-  if (b) b.click(); else say('Откройте нужный раздел из меню');
 }
 function guardTab() {
   if (!VM) return;
@@ -225,7 +228,7 @@ function guardTab() {
   const sec = tabSec(t);
   if (sec && VM.perms[sec] === 0) {
     try { tab = VM.lastTab || 'home'; } catch (e) {}
-    showHidden();
+    if (!VM.quiet) showHidden();
   } else VM.lastTab = t;
 }
 function installGuard() {
@@ -264,7 +267,7 @@ async function openFriend(id, mode) {
   installGuard();
   const data = {};
   Object.keys(r.data).forEach(k => { data[k] = k === 'nt1' ? norm(r.data[k]) : r.data[k]; });
-  VM = { id, owner: r.owner, mode: r.mode, ro: r.mode !== 'edit', perms: r.perms, data, orig: Object.assign({}, data), version: r.version, ownS: S, t0: Date.now(), lastTab: 'home' };
+  VM = { id, owner: r.owner, mode: r.mode, ro: r.mode !== 'edit', perms: r.perms, data, orig: Object.assign({}, data), version: r.version, ownS: S, t0: Date.now(), lastTab: 'home', quiet: true };
   try { S = JSON.parse(data.nt1); } catch (e) { VM = null; say('Не удалось открыть страницу'); return; }
   document.body.classList.add('fd-view');
   const sh = document.getElementById('fd-sheet'); if (sh && sh.open) sh.close();
@@ -273,6 +276,9 @@ async function openFriend(id, mode) {
   pingT = setInterval(ping, 20000);
   tickT = setInterval(tick, 1000);
   try { if (typeof render === 'function') render(); window.scrollTo(0, 0); } catch (e) {}
+  /* посадка: первый доступный раздел в порядке Питание → Спорт → Привычки → Мои данные */
+  const first = ORDER.find(k => VM.perms[k] > 0);
+  setTimeout(() => { if (!VM) return; if (first) navTo(first, true); setTimeout(() => { if (VM) VM.quiet = false; }, 400); }, 80);
 }
 function avatarHTML() {
   let v = null; try { v = LS.getItem('setup_avatar'); } catch (e) {}
@@ -288,18 +294,45 @@ function elapsed() {
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
 }
 function tick() { const t = document.getElementById('fd-tm'); if (t) t.textContent = elapsed(); }
+/* уровень доступа текущего раздела (если раздел не определён — наивысший из выданных) */
+function levelLabel() {
+  let t; try { t = tab; } catch (e) {}
+  const sec = tabSec(t);
+  let lv = sec && VM.perms[sec] > 0 ? VM.perms[sec] : Math.max.apply(null, ORDER.map(k => VM.perms[k]));
+  if (VM.ro && lv === 2) lv = 1;
+  const txt = lvTxt(lv);
+  return (sec && VM.perms[sec] > 0 ? '' : 'макс.: ') + (sec && VM.perms[sec] > 0 ? txt.charAt(0).toUpperCase() + txt.slice(1) : txt);
+}
 function bar() {
   let b = document.getElementById('fd-bar');
   if (!VM) { if (b) b.remove(); const m = document.getElementById('fd-menu'); if (m) m.remove(); return; }
   if (!b) { b = document.createElement('div'); b.id = 'fd-bar'; document.body.appendChild(b); }
-  const html = '<div class="fd-t">Сейчас вы в окне: <b>@' + esc(VM.owner.login) + '</b> · ' + (VM.ro ? 'только чтение' : 'редактирование') + '<span class="fd-tm" id="fd-tm">' + elapsed() + '</span></div><button type="button" class="fd-end" data-fd="back">Завершить сессию</button><button type="button" class="fd-av" data-fd="avatar" aria-label="Меню">' + avatarHTML() + '</button>';
-  if (b.dataset.h !== html.replace(/id="fd-tm">[^<]*/, '')) { b.dataset.h = html.replace(/id="fd-tm">[^<]*/, ''); b.innerHTML = html; }
+  const html = '<div class="fd-t">Сейчас вы в окне: <b>@' + esc(VM.owner.login) + '</b><span class="fd-tm" id="fd-tm">' + elapsed() + '</span></div><span class="fd-lv">' + esc(levelLabel()) + '</span><button type="button" class="fd-end" data-fd="back">Завершить сессию</button><button type="button" class="fd-av" data-fd="avatar" aria-label="Меню">' + avatarHTML() + '</button>';
+  const key = html.replace(/id="fd-tm">[^<]*/, '');
+  if (b.dataset.h !== key) { b.dataset.h = key; b.innerHTML = html; }
+}
+/* крестик на кнопках меню скрытых разделов */
+function markNav() {
+  const nav = document.getElementById('nav');
+  if (!nav) return;
+  nav.querySelectorAll('button').forEach(b => {
+    let hid = false;
+    if (VM) {
+      const label = b.textContent.replace(/✕/g, '');
+      const sec = ORDER.find(k => NAV_RE[k].test(label));
+      hid = !!(sec && VM.perms[sec] === 0);
+    }
+    b.classList.toggle('fd-hid', hid);
+    const x = b.querySelector(':scope>.fd-x');
+    if (hid && !x) { const i = document.createElement('i'); i.className = 'fd-x'; i.textContent = '✕'; b.appendChild(i); }
+    else if (!hid && x) x.remove();
+  });
 }
 function toggleMenu() {
   let m = document.getElementById('fd-menu');
   if (m) { m.remove(); return; }
   if (!VM) return;
-  const secs = SEC.filter(([k]) => VM.perms[k] > 0).map(([k, n]) => n + ' (' + (VM.ro ? 'только чтение' : lvTxt(VM.perms[k])) + ')').join(', ');
+  const secs = SEC.filter(([k]) => VM.perms[k] > 0).map(([k, n]) => n + ' (' + (VM.ro ? lvTxt(1) : lvTxt(VM.perms[k])) + ')').join(', ');
   m = document.createElement('div'); m.id = 'fd-menu';
   m.innerHTML = '<p>Вы на странице <b>@' + esc(VM.owner.login) + '</b>. Доступно: ' + esc(secs) + '</p><button type="button" data-fd="back">Вернуться на мою страницу</button>';
   document.body.appendChild(m);
@@ -310,7 +343,7 @@ async function ping() {
   try {
     const r = await req('/api/friends/ping', { id: VM.id });
     if (r.closed) { await forceExit(CLOSED[r.by] || 'Сессия завершена.'); return; }
-    if (r.perms) { VM.perms = r.perms; bar(); }
+    if (r.perms) { VM.perms = r.perms; bar(); markNav(); }
   } catch (e) { if (e.status === 401) forceExit('Вы вышли из аккаунта.'); }
 }
 async function forceExit(msg) {
@@ -346,8 +379,10 @@ async function leave(notify) {
   VM = null;
   S = own;
   document.body.classList.remove('fd-view');
-  bar();
+  bar(); markNav();
   try { if (typeof render === 'function') render(); window.scrollTo(0, 0); } catch (e) {}
+  /* после завершения сессии — «Мои данные» в своём аккаунте */
+  setTimeout(() => { if (!navTo('profile', true)) { try { tab = 'goals'; if (typeof render === 'function') render(); } catch (e) {} } }, 80);
 }
 
 /* ---------- Блокировка владельца ---------- */
@@ -436,6 +471,9 @@ async function act(a) {
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-fd]');
   if (b) { e.preventDefault(); e.stopImmediatePropagation(); act(b.dataset.fd); return; }
+  /* нажатие на скрытый раздел в меню — сразу окно с доступными разделами */
+  const nb = VM && e.target.closest && e.target.closest('#nav button');
+  if (nb && nb.classList.contains('fd-hid')) { e.preventDefault(); e.stopImmediatePropagation(); showHidden(); return; }
   const m = document.getElementById('fd-menu');
   if (m && !m.contains(e.target)) m.remove();
 }, true);
@@ -444,6 +482,7 @@ document.addEventListener('click', e => {
 const PRO_LINE = 'Совместный доступ к вашей странице: питание, спорт, привычки и «Мои данные» — скрыть, только чтение или полный доступ, срок по вашему выбору';
 function patch() {
   if (VM) { bar(); }
+  markNav();
   const m = document.getElementById('fa-sheet');
   if (m && m.open && auth() && !VM) {
     const out = m.querySelector('[data-fa="logout"]');
