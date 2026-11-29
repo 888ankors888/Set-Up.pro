@@ -486,3 +486,11 @@ def install_friends_routes(app):
             cur.execute('UPDATE friend_sessions SET last_seen=%s WHERE access_id=%s', (now, row[0]))
             _log(cur, row[0], row[1], uid, 'save')
         return {'ok': True, 'updated_at': ms}
+
+    # группы контактов и мини-чат живут в отдельном модуле; ошибка там не должна ронять остальной API
+    try:
+        from social_api import install_social_routes
+        install_social_routes(app)
+    except Exception:
+        import logging
+        logging.getLogger('uvicorn.error').exception('social routes failed')
