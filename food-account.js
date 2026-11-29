@@ -1,4 +1,4 @@
-/* Блок аккаунта вверху страницы «О вас»:
+/* Блок аккаунта внутри блока «О вас» (#goals-questionnaire-about), самым первым элементом, ниже — анкета:
    • без входа: поля Имя / Логин / Пароль, кнопка «Войти» и текст-ссылка «Создать новый аккаунт» (логин, пароль, выбор тарифа);
    • после входа: аватар, имя, статус тарифа и иконка настроек (изменить данные, сменить тариф, выйти).
    Реальный вход и регистрация делаются штатным кодом account.js (синхронизация, 2FA): наш блок заполняет его скрытую форму. */
@@ -22,6 +22,7 @@ css.id = 'food-account-style';
 css.textContent = `
 #ac-top,#ac-card{display:none!important}
 .fa-box{position:relative}
+.fa-in{margin:0 0 18px;padding:0 0 18px;border-bottom:1px solid rgba(178,232,207,.2)}
 .fa-h{margin:0 0 4px;font-size:20px}
 .fa-p{margin:0 0 12px;font-size:13.5px}
 .fa-box input[data-fa-in]{display:block;width:100%;margin:0 0 10px}
@@ -37,7 +38,6 @@ css.textContent = `
 .fa-gear svg{width:20px;height:20px}
 #fa-sheet .fa-item{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 8px;padding:14px;border-radius:16px;border:1px solid rgba(178,232,207,.16);background:linear-gradient(160deg,#16403a,#0e2822);color:#eef7f2;font:700 15px system-ui,sans-serif;text-align:left;cursor:pointer}
 #fa-sheet .fa-item.bad{color:#ff8a7a}
-#fa-sheet .fa-item i{flex:none;width:20px;height:20px;background:currentColor;opacity:.9}
 #fa-sheet input{display:block;width:100%;margin:8px 0;padding:12px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:#08140f;color:#fff;font-size:16px}
 `;
 document.head.appendChild(css);
@@ -84,16 +84,26 @@ function userHTML(a) {
 let lastKey = '';
 function ensure() {
   const top = document.getElementById('ac-top');
+  const about = document.getElementById('goals-questionnaire-about');
   let box = document.getElementById('fa-box');
   if (!top) { if (box) box.remove(); lastKey = ''; return; }
   const a = auth(), P = plan();
-  const key = [a ? a.login : '', st.mode, st.err, st.busy, P && P.tier, P && P.days_left, LS.getItem(NAME), a ? '' : LS.getItem('setup_guest_adds'), LS.getItem('setup_pref_plan'), window.setupAvatar ? 1 : 0].join('|');
-  if (box && box.nextElementSibling === top && key === lastKey) return;
-  if (box && box.nextElementSibling !== top) { box.remove(); box = null; }
+  const inside = !!about;
+  const key = [inside, a ? a.login : '', st.mode, st.err, st.busy, P && P.tier, P && P.days_left, LS.getItem(NAME), a ? '' : LS.getItem('setup_guest_adds'), LS.getItem('setup_pref_plan'), window.setupAvatar ? 1 : 0].join('|');
+  const placed = box && (inside ? (box.parentElement === about && about.firstElementChild === box) : box.nextElementSibling === top);
+  if (placed && key === lastKey) return;
   const tmp = document.createElement('div');
   tmp.innerHTML = a ? userHTML(a) : guestHTML();
-  const nb = tmp.firstElementChild;
-  if (box) box.replaceWith(nb); else top.before(nb);
+  let nb = tmp.firstElementChild;
+  if (inside) {
+    const d = document.createElement('div');
+    d.id = 'fa-box';
+    d.className = 'fa-box fa-in';
+    while (nb.firstChild) d.appendChild(nb.firstChild);
+    nb = d;
+  }
+  if (box) box.remove();
+  if (inside) about.prepend(nb); else top.before(nb);
   lastKey = key;
 }
 let raf = 0;
