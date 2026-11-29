@@ -1,4 +1,4 @@
-/* «Совместный доступ»: две вкладки («Могут зайти ко мне», «Войти в другой аккаунт»), уровни по разделам (питание, спорт, привычки, «Мои данные»):
+/* «Совместный доступ»: две вкладки («Доступ ко мне», «Войти в другой аккаунт») с иконками, уровни по разделам (питание, спорт, привычки, «Мои данные»):
    Скрыть (0) — раздел другу недоступен (в меню отмечен крестиком, при нажатии — окно с доступными разделами),
    Только чтение (1) — можно смотреть, но не менять, Полный доступ (2) — весь функционал раздела.
    Вход открывает первый доступный раздел (Питание → Спорт → Привычки → Мои данные), при выходе друг попадает в «Мои данные» своего аккаунта.
@@ -18,6 +18,10 @@ const ORDER = SEC.map(x => x[0]);
 const LV = ['Скрыть', 'Только чтение', 'Полный доступ'];
 const NAV_RE = { food: /питан/i, sport: /трен|спорт/i, habits: /привыч/i, profile: /данн|цел/i };
 const NOEDIT = 'У вас нет доступа для внесения корректировок в данном блоке, для вас открыто только чтение.';
+const TAB_ICON = {
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="15" cy="8" r="3.2"/><path d="M9 20v-1a6 6 0 0 1 12 0v1"/><path d="M2 12h6M5.5 9l2.5 3-2.5 3"/></svg>',
+  mine: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5"/><path d="M4 12h10M10.5 8l3.5 4-3.5 4"/></svg>'
+};
 const secKey = k => {
   const s = String(k).toLowerCase();
   if (s === 'profile' || s === 'weights') return 'profile';
@@ -48,7 +52,7 @@ async function req(path, body) {
 const css = document.createElement('style');
 css.id = 'food-friends-style';
 css.textContent = `
-.fd-tabs{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:4px 0 10px}.fd-tabs button{min-height:42px;padding:6px 8px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.04);color:inherit;font:700 12.5px/1.15 system-ui,sans-serif;cursor:pointer;overflow-wrap:anywhere}.fd-tabs button.on{background:#c6f85c;color:#0a1914;border-color:#c6f85c}.fd-tabs i{font-style:normal;color:#ff7a7a;margin-left:4px}.fd-tabs button.on i{color:#0a1914}
+.fd-tabs{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:4px 0 10px}.fd-tabs button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:6px 8px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.04);color:inherit;font:700 12.5px/1.15 system-ui,sans-serif;cursor:pointer;overflow-wrap:anywhere}.fd-tabs button svg{flex:none;width:18px;height:18px}.fd-tabs button.on{background:#c6f85c;color:#0a1914;border-color:#c6f85c}.fd-tabs i{font-style:normal;color:#ff7a7a;margin-left:2px}.fd-tabs button.on i{color:#0a1914}
 .fd-item{padding:12px;border-radius:16px;background:linear-gradient(160deg,#16403a,#0e2822);border:1px solid rgba(178,232,207,.18);margin:8px 0}.fd-item b{font-size:16px}.fd-item small{display:block;color:#98b5aa;margin-top:2px;font-size:12.5px;line-height:1.4}.fd-item .st{float:right;max-width:55%;text-align:right;font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:rgba(198,248,92,.14);color:#c6f85c}.fd-item .st.bad{background:rgba(255,207,92,.16);color:#ffcf5c}.fd-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.fd-acts button{flex:1;min-width:110px;min-height:40px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.05);color:#eef7f2;font:700 13px system-ui,sans-serif;cursor:pointer}.fd-acts button.pri{background:#c6f85c;color:#0a1914;border:0}.fd-acts button.bad{color:#ff8a7a}.fd-acts button:disabled{opacity:.5}
 .fd-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.fd-seg button{padding:9px 3px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.04);color:inherit;font:700 11.5px/1.15 system-ui,sans-serif;cursor:pointer}.fd-seg button.on{background:#c6f85c;color:#0a1914;border-color:#c6f85c}.fd-row{margin:10px 0}.fd-row>b{display:block;margin:0 0 5px;font-size:13px}
 #fd-sheet input[type=text],#fd-sheet input[type=number]{display:block;width:100%;padding:12px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:#08140f;color:#fff;font-size:16px;margin:4px 0}.fd-unl{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:14px}.fd-unl input{width:auto!important;margin:0!important}
@@ -124,7 +128,7 @@ function showMain() {
   const d = dlg('fd-sheet');
   const cnt = { mine: L.invites_in.length };
   d.innerHTML = head('Совместный доступ', 'Доступ к страницам по приглашению') + '<div class="fp-body"><div class="fd-tabs">' +
-    [['share', 'Могут зайти ко мне'], ['mine', 'Войти в другой аккаунт']].map(([k, n]) => '<button type="button" class="' + (TAB === k ? 'on' : '') + '" data-fd="tab:' + k + '">' + n + (cnt[k] ? '<i>' + cnt[k] + '</i>' : '') + '</button>').join('') + '</div>' + tabHTML() + '</div>' +
+    [['share', 'Доступ ко мне'], ['mine', 'Войти в другой аккаунт']].map(([k, n]) => '<button type="button" class="' + (TAB === k ? 'on' : '') + '" data-fd="tab:' + k + '">' + TAB_ICON[k] + '<span>' + n + '</span>' + (cnt[k] ? '<i>' + cnt[k] + '</i>' : '') + '</button>').join('') + '</div>' + tabHTML() + '</div>' +
     '<div class="fp-bar">' + (TAB === 'share' && L.pro ? '<button class="fp-btn pri" data-fd="new">Открыть доступ</button>' : '') + '<button class="fp-btn" data-fd="close">Закрыть</button></div>';
   if (!d.open) d.showModal();
 }
@@ -205,7 +209,6 @@ function onRemove(k) {
   if (VM.ro || blockedSec(k, '')) { toastOnce(NOEDIT); return; }
   delete VM.data[k];
 }
-/* переход в раздел через кнопку нижнего меню; возвращает true, если кнопка найдена */
 function navTo(sec, silent) {
   const b = Array.from(document.querySelectorAll('#nav button')).find(x => NAV_RE[sec].test(x.textContent.replace(/✕/g, '')));
   if (b) { b.click(); return true; }
@@ -276,7 +279,6 @@ async function openFriend(id, mode) {
   pingT = setInterval(ping, 20000);
   tickT = setInterval(tick, 1000);
   try { if (typeof render === 'function') render(); window.scrollTo(0, 0); } catch (e) {}
-  /* посадка: первый доступный раздел в порядке Питание → Спорт → Привычки → Мои данные */
   const first = ORDER.find(k => VM.perms[k] > 0);
   setTimeout(() => { if (!VM) return; if (first) navTo(first, true); setTimeout(() => { if (VM) VM.quiet = false; }, 400); }, 80);
 }
@@ -294,7 +296,6 @@ function elapsed() {
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
 }
 function tick() { const t = document.getElementById('fd-tm'); if (t) t.textContent = elapsed(); }
-/* уровень доступа текущего раздела (если раздел не определён — наивысший из выданных) */
 function levelLabel() {
   let t; try { t = tab; } catch (e) {}
   const sec = tabSec(t);
@@ -311,7 +312,6 @@ function bar() {
   const key = html.replace(/id="fd-tm">[^<]*/, '');
   if (b.dataset.h !== key) { b.dataset.h = key; b.innerHTML = html; }
 }
-/* крестик на кнопках меню скрытых разделов */
 function markNav() {
   const nav = document.getElementById('nav');
   if (!nav) return;
@@ -381,7 +381,6 @@ async function leave(notify) {
   document.body.classList.remove('fd-view');
   bar(); markNav();
   try { if (typeof render === 'function') render(); window.scrollTo(0, 0); } catch (e) {}
-  /* после завершения сессии — «Мои данные» в своём аккаунте */
   setTimeout(() => { if (!navTo('profile', true)) { try { tab = 'goals'; if (typeof render === 'function') render(); } catch (e) {} } }, 80);
 }
 
@@ -471,7 +470,6 @@ async function act(a) {
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-fd]');
   if (b) { e.preventDefault(); e.stopImmediatePropagation(); act(b.dataset.fd); return; }
-  /* нажатие на скрытый раздел в меню — сразу окно с доступными разделами */
   const nb = VM && e.target.closest && e.target.closest('#nav button');
   if (nb && nb.classList.contains('fd-hid')) { e.preventDefault(); e.stopImmediatePropagation(); showHidden(); return; }
   const m = document.getElementById('fd-menu');
