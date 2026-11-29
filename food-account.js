@@ -1,19 +1,18 @@
 /* Блок аккаунта внутри блока «О вас» (#goals-questionnaire-about), самым первым элементом, ниже — анкета:
-   • без входа: поля Имя / Логин / Пароль, кнопка «Войти» и текст-ссылка «Создать новый аккаунт» (логин, пароль, выбор тарифа);
-   • после входа: аватар, имя, статус тарифа и иконка настроек (изменить данные, сменить тариф, выйти).
-   Реальный вход и регистрация делаются штатным кодом account.js (синхронизация, 2FA): наш блок заполняет его скрытую форму. */
+   • без входа: поля Логин (всегда с автоматическим «@» в начале) и Пароль, кнопка «Войти» и текст-ссылка «Создать новый аккаунт» (логин, пароль, выбор тарифа);
+   • после входа: аватар, @логин, статус тарифа и иконка настроек (сменить тариф, выйти).
+   Имя не используется: повсюду только логин. Реальный вход и регистрация делаются штатным кодом account.js (синхронизация, 2FA): наш блок заполняет его скрытую форму. */
 (() => {
 'use strict';
 if (window.__foodAccountUi) return;
 window.__foodAccountUi = true;
 const API = 'https://food-pro-api.onrender.com';
 const LS = localStorage, SS = sessionStorage;
-const NAME = 'setup_display_name';
 const auth = () => { try { return JSON.parse(LS.getItem('setup_auth')); } catch (e) { return null; } };
 const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const plan = () => { try { const o = JSON.parse(SS.getItem('setup_plan_cache') || 'null'); return o && o.d ? o.d : null; } catch (e) { return null; } };
 const dword = n => { const a = Math.abs(n) % 100, b = a % 10; return a > 10 && a < 20 ? 'дней' : b === 1 ? 'день' : b > 1 && b < 5 ? 'дня' : 'дней'; };
-const st = { mode: 'login', name: LS.getItem(NAME) || '', login: '', pass: '', err: '', busy: false };
+const st = { mode: 'login', login: '', pass: '', err: '', busy: false };
 let twofaAvail = false;
 fetch(API + '/api/auth/status').then(r => r.json()).then(s => { twofaAvail = !!s.twofa; }).catch(() => {});
 
@@ -66,8 +65,7 @@ function guestHTML() {
   const reg = st.mode === 'register';
   const left = Math.max(0, 30 - (parseInt(LS.getItem('setup_guest_adds') || '0', 10) || 0));
   return '<section class="card fa-box" id="fa-box"><h2 class="fa-h">' + (reg ? 'Создать аккаунт' : 'Вход в аккаунт') + '</h2><p class="mu fa-p">' + (reg ? 'Придумайте логин и пароль и выберите тариф.' : 'Войдите, чтобы данные сохранялись и были доступны на любом устройстве.') + '</p>' +
-    '<input data-fa-in="name" placeholder="Имя" autocomplete="name" maxlength="40" value="' + E(st.name) + '">' +
-    '<input data-fa-in="login" placeholder="Логин" autocomplete="username" autocapitalize="none" maxlength="40" value="' + E(st.login) + '">' +
+    '<input data-fa-in="login" placeholder="@Логин" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="41" value="' + (st.login ? '@' + E(st.login) : '') + '">' +
     '<input data-fa-in="pass" type="password" placeholder="Пароль (от 6 символов)" autocomplete="' + (reg ? 'new-password' : 'current-password') + '" maxlength="128" value="' + E(st.pass) + '">' +
     (reg ? pickHTML() : '') +
     '<p class="fa-err" role="alert">' + E(st.err) + '</p>' +
@@ -77,8 +75,7 @@ function guestHTML() {
 }
 function userHTML(a) {
   const slot = window.setupAvatar && window.setupAvatar.slot ? window.setupAvatar.slot() : '';
-  const nm = (LS.getItem(NAME) || '').trim();
-  return '<section class="card fa-box" id="fa-box"><div class="fa-top">' + slot + '<div class="fa-who"><span class="fa-name">' + E(nm || a.login) + '</span>' + badge() + (nm ? '<span class="fa-sub">@' + E(a.login) + '</span>' : '') + '</div><button type="button" class="fa-gear" data-fa="menu" aria-label="Настройки">' + GEAR + '</button></div></section>';
+  return '<section class="card fa-box" id="fa-box"><div class="fa-top">' + slot + '<div class="fa-who"><span class="fa-name">@' + E(a.login) + '</span>' + badge() + '</div><button type="button" class="fa-gear" data-fa="menu" aria-label="Настройки">' + GEAR + '</button></div></section>';
 }
 
 let lastKey = '';
@@ -89,7 +86,7 @@ function ensure() {
   if (!top) { if (box) box.remove(); lastKey = ''; return; }
   const a = auth(), P = plan();
   const inside = !!about;
-  const key = [inside, a ? a.login : '', st.mode, st.err, st.busy, P && P.tier, P && P.days_left, LS.getItem(NAME), a ? '' : LS.getItem('setup_guest_adds'), LS.getItem('setup_pref_plan'), window.setupAvatar ? 1 : 0].join('|');
+  const key = [inside, a ? a.login : '', st.mode, st.err, st.busy, P && P.tier, P && P.days_left, a ? '' : LS.getItem('setup_guest_adds'), LS.getItem('setup_pref_plan'), window.setupAvatar ? 1 : 0].join('|');
   const placed = box && (inside ? (box.parentElement === about && about.firstElementChild === box) : box.nextElementSibling === top);
   if (placed && key === lastKey) return;
   const tmp = document.createElement('div');
@@ -124,7 +121,6 @@ function submit() {
   if (p.length < 6) { st.err = 'Пароль: минимум 6 символов'; sched(); return; }
   const f = document.querySelector('#ac-top form');
   if (!f) { st.err = 'Форма входа недоступна, обновите страницу'; sched(); return; }
-  if (st.name.trim()) LS.setItem(NAME, st.name.trim());
   if (st.mode === 'register') LS.setItem('setup_pick_pending', '1');
   const er = f.querySelector('.ac-err');
   if (er) er.textContent = '';
@@ -163,23 +159,38 @@ function screen(name) {
   const a = auth();
   if (!a) return;
   sheet();
-  const nm = (LS.getItem(NAME) || '').trim();
   if (name === 'menu') {
-    sh.innerHTML = head('Аккаунт', nm || a.login, '@' + a.login) + '<div class="fp-body">' +
-      '<button class="fa-item" data-fa="edit">Изменить данные</button>' +
+    sh.innerHTML = head('Аккаунт', '@' + a.login, '') + '<div class="fp-body">' +
       '<button class="fa-item" data-fa="plan">Сменить тариф</button>' +
       (twofaAvail && window.setupAccount && window.setupAccount.twofa ? '<button class="fa-item" data-fa="twofa">Двойная защита входа</button>' : '') +
       '<button class="fa-item bad" data-fa="logout">Выйти из аккаунта</button></div><div class="fp-bar"></div>';
-  } else if (name === 'edit') {
-    sh.innerHTML = head('Аккаунт', 'Изменить данные', 'Логин: ' + a.login) + '<div class="fp-body"><label class="fp-sub">Имя</label><input id="fa-edit-name" maxlength="40" value="' + E(nm) + '" placeholder="Как к вам обращаться"><p class="fp-sub">Аватар меняется нажатием на круг с фото. Логин не меняется. Смена пароля доступна только через «Забыли пароль» при привязанной почте.</p></div><div class="fp-bar"><button class="fp-btn pri" data-fa="save">Сохранить</button><button class="fp-btn" data-fa="menu">Назад</button></div>';
   }
   if (!sh.open) sh.showModal();
 }
 
+function fixLogin(t) {
+  let v = t.value.replace(/\s/g, '');
+  if (v.charAt(0) === '@') v = v.slice(1);
+  st.login = v;
+  const out = '@' + v;
+  if (t.value !== out) {
+    const pos = Math.min(Math.max(1, t.selectionStart || out.length), out.length);
+    t.value = out;
+    try { t.setSelectionRange(pos, pos); } catch (e) {}
+  }
+}
+document.addEventListener('focusin', e => {
+  const t = e.target;
+  if (t && t.dataset && t.dataset.faIn === 'login' && !t.value) { t.value = '@'; try { t.setSelectionRange(1, 1); } catch (x) {} }
+});
+document.addEventListener('focusout', e => {
+  const t = e.target;
+  if (t && t.dataset && t.dataset.faIn === 'login' && t.value === '@') t.value = '';
+});
 document.addEventListener('input', e => {
   const t = e.target;
   if (!t || !t.dataset || !t.dataset.faIn) return;
-  st[t.dataset.faIn] = t.value;
+  if (t.dataset.faIn === 'login') fixLogin(t); else st[t.dataset.faIn] = t.value;
   if (st.err) { st.err = ''; const p = document.querySelector('#fa-box .fa-err'); if (p) p.textContent = ''; }
 });
 document.addEventListener('keydown', e => {
@@ -194,9 +205,7 @@ document.addEventListener('click', e => {
   if (a === 'submit') submit();
   else if (a === 'register' || a === 'login') { st.mode = a; st.err = ''; sched(); }
   else if (a === 'menu') screen('menu');
-  else if (a === 'edit') screen('edit');
   else if (a === 'close') sh && sh.close();
-  else if (a === 'save') { const v = (document.getElementById('fa-edit-name').value || '').trim(); LS.setItem(NAME, v); st.name = v; sched(); screen('menu'); }
   else if (a === 'plan') { sh.close(); if (window.FoodPlan && window.FoodPlan.open) window.FoodPlan.open(); }
   else if (a === 'twofa') { sh.close(); window.setupAccount.twofa(); }
   else if (a === 'logout') { sh.close(); if (window.setupAccount) window.setupAccount.logout(); }
