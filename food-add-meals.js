@@ -6,6 +6,7 @@ if (!document.getElementById('food-catalog-cuisines-js')) { const s = document.c
 if (!document.getElementById('food-catalog-uzbek-js')) { const s = document.createElement('script'); s.id = 'food-catalog-uzbek-js'; s.src = 'food-catalog-uzbek.js?v=1'; document.head.appendChild(s); }
 if (!document.getElementById('food-categories-ui-js')) { const s = document.createElement('script'); s.id = 'food-categories-ui-js'; s.src = 'food-categories-ui.js?v=2'; document.head.appendChild(s); }
 if (!document.getElementById('food-marquee-js')) { const s = document.createElement('script'); s.id = 'food-marquee-js'; s.src = 'food-marquee.js?v=1'; document.head.appendChild(s); }
+if (!document.getElementById('food-recipe-ui-js')) { const s = document.createElement('script'); s.id = 'food-recipe-ui-js'; s.src = 'food-recipe-ui.js?v=1'; document.head.appendChild(s); }
 /* Поднимает окно над экранной клавиатурой, чтобы был виден список найденных блюд */
 (() => {
   const vv = window.visualViewport;
