@@ -61,8 +61,8 @@ css.textContent = `
 .fd-u{display:inline-block;min-width:18px;margin-left:6px;padding:1px 6px;border-radius:99px;background:#ff5a5a;color:#fff;font:800 11px/16px system-ui,sans-serif;font-style:normal}
 .fd-acts button.fd-ic{flex:none;min-width:44px;width:44px;padding:0;display:flex;align-items:center;justify-content:center;position:relative}.fd-ic svg{width:20px;height:20px}.fd-ic .fd-u{position:absolute;top:-6px;right:-6px;margin:0}
 .fd-acts button.fd-edit{display:flex;align-items:center;justify-content:center;gap:6px}.fd-edit svg{width:16px;height:16px;flex:none}
-.fd-addg{margin-left:8px;padding:2px 9px;border-radius:99px;border:1px solid rgba(198,248,92,.5);background:rgba(198,248,92,.08);color:#c6f85c;font:700 12px system-ui,sans-serif;cursor:pointer;vertical-align:middle}
-.fd-ghead{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:12px 0 4px;padding:2px 2px}.fd-gt{display:flex;align-items:center;gap:6px;padding:6px 4px;border:0;background:none;color:inherit;cursor:pointer;font:inherit;min-width:0}.fd-gt b{font-size:15px;overflow-wrap:anywhere;text-align:left}.fd-chev{flex:none;width:18px;height:18px;color:#c6f85c;transition:transform .2s}.fd-ghead.open .fd-chev{transform:rotate(180deg)}.fd-gc{margin-left:auto;min-width:24px;padding:2px 8px;border-radius:99px;background:rgba(198,248,92,.14);color:#c6f85c;font:800 12px/18px system-ui,sans-serif;text-align:center}.fd-gi{flex:none;width:32px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid rgba(178,232,207,.25);background:transparent;color:#c6dccf;cursor:pointer}.fd-gi svg{width:16px;height:16px}.fd-gi.bad{color:#ff8a7a}.fd-gact{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.fd-gact button:not(.fd-gi){padding:6px 12px;border-radius:9px;border:1px solid rgba(178,232,207,.25);background:transparent;color:#c6dccf;font:600 12px system-ui,sans-serif;cursor:pointer}.fd-ghead.plain{opacity:.8}.fd-gempty{margin:4px 2px 8px}
+.fd-sw{position:relative;overflow:hidden;border-radius:16px;margin:8px 0;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.fd-sw .fd-item{margin:0;transition:transform .2s}.fd-sw.sw-open .fd-item{transform:translateX(-60px)}.fd-swb{position:absolute;right:4px;top:50%;margin-top:-22px;width:44px;height:44px;border-radius:50%;border:0;background:#c6f85c;color:#0a1914;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s;cursor:pointer;padding:0}.fd-swb svg{width:20px;height:20px}.fd-sw.sw-open .fd-swb{opacity:1;pointer-events:auto}.fd-dragging{opacity:.35}.fd-ghost{position:fixed!important;z-index:99999;margin:0!important;opacity:.92;pointer-events:none;box-shadow:0 14px 30px rgba(0,0,0,.55);transform:scale(1.02)}.fd-ghost .fd-swb{display:none}.fd-ghead.drop{background:rgba(198,248,92,.18);outline:1px dashed #c6f85c;border-radius:12px}
+.fd-ghead{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:12px 0 4px;padding:2px 2px}.fd-gt{display:flex;align-items:center;gap:6px;padding:6px 4px;border:0;background:none;color:inherit;cursor:pointer;font:inherit;min-width:0}.fd-gt b,.fd-ghead.plain b{font-size:15px;overflow-wrap:anywhere;text-align:left}.fd-ghead.plain b{padding:6px 4px;opacity:.8}.fd-chev{flex:none;width:18px;height:18px;color:#c6f85c;transition:transform .2s}.fd-ghead.open .fd-chev{transform:rotate(180deg)}.fd-gc{margin-left:auto;min-width:24px;padding:2px 8px;border-radius:99px;background:rgba(198,248,92,.14);color:#c6f85c;font:800 12px/18px system-ui,sans-serif;text-align:center}.fd-gi{flex:none;width:32px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid rgba(178,232,207,.25);background:transparent;color:#c6dccf;cursor:pointer}.fd-gi svg{width:16px;height:16px}.fd-gi.bad{color:#ff8a7a}.fd-gact{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.fd-gact button:not(.fd-gi){padding:6px 12px;border-radius:9px;border:1px solid rgba(178,232,207,.25);background:transparent;color:#c6dccf;font:600 12px system-ui,sans-serif;cursor:pointer}.fd-gempty{margin:4px 2px 8px}
 .fd-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.fd-seg button{padding:9px 3px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.04);color:inherit;font:700 11.5px/1.15 system-ui,sans-serif;cursor:pointer}.fd-seg button.on{background:#c6f85c;color:#0a1914;border-color:#c6f85c}.fd-row{margin:10px 0}.fd-row>b{display:block;margin:0 0 5px;font-size:13px}
 #fd-sheet input[type=text],#fd-sheet input[type=number],#fd-modal input[type=text]{display:block;width:100%;padding:12px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:#08140f;color:#fff;font-size:16px;margin:4px 0}.fd-unl{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:14px}.fd-unl input{width:auto!important;margin:0!important}
 .fd-err{min-height:18px;margin:4px 0 0;font-size:13px;line-height:1.35;color:#ff8a7a}
@@ -150,19 +150,21 @@ const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const GOPEN = new Set();
 let GMENU = null;
 const note = t => t ? '<small>' + t + '</small>' : '';
+const sw = (id, kind, inner) => G ? '<div class="fd-sw" data-aid="' + id + '" data-kind="' + kind + '"><button type="button" class="fd-swb" data-fd="gset:' + id + ':' + kind + '" aria-label="Переместить в группу">' + PENCIL + '</button>' + inner + '</div>' : inner;
 const chatBtn = (login, ok) => (T && ok) ? '<button type="button" class="fd-ic" aria-label="Написать" title="Написать" data-fd="chat:' + encodeURIComponent(login) + '">' + CHAT + (unreadOf(login) ? '<i class="fd-u">' + unreadOf(login) + '</i>' : '') + '</button>' : '';
-const addGrp = (id, kind) => G ? '<button type="button" class="fd-addg" data-fd="gset:' + id + ':' + kind + '">+Группа</button>' : '';
-function shareItem(s) {
+const shareItem = s => sw(s.id, 'share', shareCard(s));
+const sharedItem = s => sw(s.id, 'mine', sharedCard(s));
+function shareCard(s) {
   const pend = s.status === 'pending';
-  return '<div class="fd-item"><span class="st' + (pend ? ' bad' : '') + '">' + (pend ? 'Ожидает ответа' : 'Активен') + '</span><b>@' + esc(s.login) + '</b>' + addGrp(s.id, 'share') + note(s.session ? 'Сейчас в сессии: ' + (s.session.mode === 'edit' ? 'редактирование' : 'просмотр') : '') + '<div class="fd-acts"><button type="button" class="fd-edit" data-fd="edit:' + s.id + '">' + PENCIL + '<span>Доступ</span></button>' + chatBtn(s.login, !pend) + (s.session ? '<button data-fd="kick:' + s.id + '">Закрыть сессию</button>' : '') + '<button class="bad" data-fd="revoke:' + s.id + '">' + (pend ? 'Отменить приглашение' : 'Закрыть доступ') + '</button></div></div>';
+  return '<div class="fd-item"><span class="st' + (pend ? ' bad' : '') + '">' + (pend ? 'Ожидает ответа' : 'Активен') + '</span><b>@' + esc(s.login) + '</b>' + note(s.session ? 'Сейчас в сессии: ' + (s.session.mode === 'edit' ? 'редактирование' : 'просмотр') : '') + '<div class="fd-acts"><button type="button" class="fd-edit" data-fd="edit:' + s.id + '">' + PENCIL + '<span>Доступ</span></button>' + chatBtn(s.login, !pend) + (s.session ? '<button data-fd="kick:' + s.id + '">Закрыть сессию</button>' : '') + '<button class="bad" data-fd="revoke:' + s.id + '">' + (pend ? 'Отменить приглашение' : 'Закрыть доступ') + '</button></div></div>';
 }
-function sharedItem(s) {
+function sharedCard(s) {
   const bad = !!s.reason;
-  return '<div class="fd-item"><span class="st' + (bad ? ' bad' : '') + '">' + (bad ? 'Недоступно' : 'Открыто') + '</span><b>@' + esc(s.login) + '</b>' + addGrp(s.id, 'mine') + note([bad ? esc(REASON[s.reason] || 'Доступ недоступен') : '', s.busy_by ? 'Сейчас работает @' + esc(s.busy_by) : ''].filter(Boolean).join('<br>')) + '<div class="fd-acts"><button class="pri" data-fd="enter:' + s.id + '"' + (bad ? ' disabled' : '') + '>Войти в аккаунт</button>' + chatBtn(s.login, true) + '<button class="bad" data-fd="unlink:' + s.id + '">Отвязаться</button></div></div>';
+  return '<div class="fd-item"><span class="st' + (bad ? ' bad' : '') + '">' + (bad ? 'Недоступно' : 'Открыто') + '</span><b>@' + esc(s.login) + '</b>' + note([bad ? esc(REASON[s.reason] || 'Доступ недоступен') : '', s.busy_by ? 'Сейчас работает @' + esc(s.busy_by) : ''].filter(Boolean).join('<br>')) + '<div class="fd-acts"><button class="pri" data-fd="enter:' + s.id + '"' + (bad ? ' disabled' : '') + '>Войти в аккаунт</button>' + chatBtn(s.login, true) + '<button class="bad" data-fd="unlink:' + s.id + '">Отвязаться</button></div></div>';
 }
 function groupHead(g, n, kind) {
   const open = GOPEN.has(g.id);
-  return '<div class="fd-ghead' + (open ? ' open' : '') + '"><button type="button" class="fd-gt" data-fd="gtog:' + g.id + '" aria-expanded="' + open + '"><b>' + esc(g.name) + '</b>' + CHEV + '</button>' + (open ? '<button type="button" class="fd-gi" data-fd="gmenu:' + g.id + '" aria-label="Изменить группу">' + PENCIL + '</button>' : '') + '<span class="fd-gc" title="Участников">' + n + '</span>' + (open && GMENU === g.id ? '<div class="fd-gact">' + (kind === 'share' ? '<button type="button" data-fd="gperm:' + g.id + '">Права группы</button>' : '') + '<button type="button" data-fd="grename:' + g.id + '">Название</button><button type="button" class="fd-gi bad" data-fd="gdel:' + g.id + '" aria-label="Удалить группу">' + TRASH + '</button></div>' : '') + '</div>';
+  return '<div class="fd-ghead' + (open ? ' open' : '') + '" data-gid="' + g.id + '" data-kind="' + kind + '"><button type="button" class="fd-gt" data-fd="gtog:' + g.id + '" aria-expanded="' + open + '"><b>' + esc(g.name) + '</b>' + CHEV + '</button>' + (open ? '<button type="button" class="fd-gi" data-fd="gmenu:' + g.id + '" aria-label="Изменить группу">' + PENCIL + '</button>' : '') + '<span class="fd-gc" title="Участников">' + n + '</span>' + (open && GMENU === g.id ? '<div class="fd-gact">' + (kind === 'share' ? '<button type="button" data-fd="gperm:' + g.id + '">Права группы</button>' : '') + '<button type="button" data-fd="grename:' + g.id + '">Название</button><button type="button" class="fd-gi bad" data-fd="gdel:' + g.id + '" aria-label="Удалить группу">' + TRASH + '</button></div>' : '') + '</div>';
 }
 function grouped(kind, list, render) {
   if (!G) return list.map(render).join('');
@@ -172,10 +174,10 @@ function grouped(kind, list, render) {
   groups.forEach(g => {
     const mem = list.filter(x => g.members.indexOf(x.id) >= 0);
     mem.forEach(x => used.add(x.id));
-    out += groupHead(g, mem.length, kind) + (!GOPEN.has(g.id) ? '' : mem.length ? mem.map(render).join('') : '<p class="fp-sub fd-gempty">В группе пока никого. Нажмите «+Группа» у логина нужного человека.</p>');
+    out += groupHead(g, mem.length, kind) + (!GOPEN.has(g.id) ? '' : mem.length ? mem.map(render).join('') : '<p class="fp-sub fd-gempty">В группе пока никого. Перетащите сюда контакт или сдвиньте его влево.</p>');
   });
   const rest = list.filter(x => !used.has(x.id));
-  if (rest.length) out += (groups.length ? '<div class="fd-ghead plain"><b>Без группы</b><span>' + rest.length + '</span></div>' : '') + rest.map(render).join('');
+  if (groups.length || rest.length) out += (groups.length ? '<div class="fd-ghead plain" data-gid="0" data-kind="' + kind + '"><b>Без группы</b><span class="fd-gc">' + rest.length + '</span></div>' : '') + rest.map(render).join('');
   return out;
 }
 
@@ -571,6 +573,77 @@ setInterval(pollLock, 20000);
 setTimeout(pollLock, 4000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pollLock(); });
 
+/* ---------- Перетаскивание и свайп контактов ---------- */
+let DR = null, SWP = null, MS = null, lpT = 0, SUPP = 0;
+function swClose(except) { document.querySelectorAll('.fd-sw.sw-open').forEach(x => { if (x !== except) x.classList.remove('sw-open'); }); }
+function dragStart(el, x, y) {
+  swClose();
+  const r = el.getBoundingClientRect();
+  const ghost = el.cloneNode(true);
+  ghost.classList.remove('sw-open'); ghost.classList.add('fd-ghost');
+  ghost.style.width = r.width + 'px'; ghost.style.left = r.left + 'px'; ghost.style.top = r.top + 'px';
+  (document.getElementById('fd-sheet') || document.body).appendChild(ghost);
+  el.classList.add('fd-dragging');
+  DR = { el, ghost, dx: x - r.left, dy: y - r.top, aid: parseInt(el.dataset.aid, 10), kind: el.dataset.kind, over: null };
+  try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
+}
+function dragMove(x, y) {
+  DR.ghost.style.left = (x - DR.dx) + 'px'; DR.ghost.style.top = (y - DR.dy) + 'px';
+  const t = document.elementFromPoint(x, y), h = t && t.closest ? t.closest('.fd-ghead[data-gid]') : null;
+  const ok = h && h.dataset.kind === DR.kind ? h : null;
+  if (DR.over !== ok) { if (DR.over) DR.over.classList.remove('drop'); DR.over = ok; if (ok) ok.classList.add('drop'); }
+  const sh = document.getElementById('fd-sheet');
+  if (sh) { const r = sh.getBoundingClientRect(); if (y < r.top + 70) sh.scrollTop -= 12; else if (y > r.bottom - 70) sh.scrollTop += 12; }
+}
+async function dragEnd(cancel) {
+  const d = DR; DR = null; if (!d) return;
+  SUPP = Date.now();
+  d.ghost.remove(); d.el.classList.remove('fd-dragging'); if (d.over) d.over.classList.remove('drop');
+  if (cancel || !d.over) return;
+  const gid = parseInt(d.over.dataset.gid, 10) || 0;
+  try {
+    await req('/api/friends/groups/assign', { access_id: d.aid, group_id: gid || null });
+    if (gid) GOPEN.add(gid);
+    await load(); showMain();
+  } catch (e) { say(e.message); }
+}
+document.addEventListener('touchstart', e => {
+  const el = e.target.closest && e.target.closest('.fd-sw');
+  if (!el || e.touches.length !== 1 || DR || e.target.closest('.fd-swb')) return;
+  const t = e.touches[0];
+  SWP = { el, x: t.clientX, y: t.clientY, mode: '', dx: 0 };
+  clearTimeout(lpT);
+  lpT = setTimeout(() => { if (SWP && !SWP.mode) { SWP.mode = 'drag'; dragStart(el, SWP.x, SWP.y); } }, 450);
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (!SWP) return;
+  const t = e.touches[0], dx = t.clientX - SWP.x, dy = t.clientY - SWP.y;
+  if (SWP.mode === 'drag') { if (e.cancelable) e.preventDefault(); dragMove(t.clientX, t.clientY); return; }
+  if (!SWP.mode && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) { clearTimeout(lpT); SWP.mode = Math.abs(dx) > Math.abs(dy) ? 'swipe' : 'scroll'; }
+  if (SWP.mode === 'swipe') { if (e.cancelable) e.preventDefault(); SWP.dx = dx; }
+}, { passive: false });
+document.addEventListener('touchend', () => {
+  clearTimeout(lpT);
+  const s = SWP; SWP = null;
+  if (!s) return;
+  if (s.mode === 'drag') dragEnd(false);
+  else if (s.mode === 'swipe') {
+    SUPP = Date.now();
+    if (s.dx < -40) { swClose(s.el); s.el.classList.add('sw-open'); } else if (s.dx > 40) s.el.classList.remove('sw-open');
+  }
+}, true);
+document.addEventListener('touchcancel', () => { clearTimeout(lpT); const s = SWP; SWP = null; if (s && s.mode === 'drag') dragEnd(true); }, true);
+document.addEventListener('mousedown', e => {
+  const el = e.target.closest && e.target.closest('.fd-sw');
+  if (!el || e.button !== 0 || e.target.closest('button,input,a')) return;
+  MS = { el, x: e.clientX, y: e.clientY };
+}, true);
+document.addEventListener('mousemove', e => {
+  if (DR) { dragMove(e.clientX, e.clientY); return; }
+  if (MS && Math.hypot(e.clientX - MS.x, e.clientY - MS.y) > 6) { dragStart(MS.el, MS.x, MS.y); dragMove(e.clientX, e.clientY); }
+}, true);
+document.addEventListener('mouseup', () => { MS = null; if (DR) dragEnd(false); }, true);
+
 /* ---------- Действия ---------- */
 async function act(a) {
   const [name, p1, p2] = a.split(':');
@@ -638,7 +711,7 @@ async function act(a) {
     else if (name === 'gperm') {
       const g = G && G.find(x => String(x.id) === p1); if (!g) return;
       const mem = L.sharing.filter(x => g.members.indexOf(x.id) >= 0);
-      if (!mem.length) { say('В группе пока никого: добавьте людей кнопкой «+Группа»'); return; }
+      if (!mem.length) { say('В группе пока никого: перетащите контакты в группу или сдвиньте контакт влево'); return; }
       F = { id: null, gid: g.id, gname: g.name, unl: !mem[0].days, days: String(mem[0].days || 30), perms: Object.assign({}, mem[0].perms) };
       showForm();
     }
@@ -656,6 +729,7 @@ async function act(a) {
   }
 }
 document.addEventListener('click', e => {
+  if (Date.now() - SUPP < 500) { e.preventDefault(); e.stopImmediatePropagation(); return; }
   const b = e.target.closest && e.target.closest('[data-fd]');
   if (b) { e.preventDefault(); e.stopImmediatePropagation(); act(b.dataset.fd); return; }
   const nb = VM && e.target.closest && e.target.closest('#nav button');
