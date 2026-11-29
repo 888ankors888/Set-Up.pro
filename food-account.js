@@ -1,6 +1,7 @@
 /* Блок аккаунта внутри блока «О вас» (#goals-questionnaire-about), самым первым элементом, ниже — анкета:
    • без входа: поля Логин (всегда с автоматическим «@» в начале) и Пароль, кнопка «Войти» и текст-ссылка «Создать новый аккаунт» (логин, пароль, выбор тарифа);
-   • после входа: аватар, @логин и иконка настроек (сменить тариф, выйти). Значок статуса тарифа вынесен в строку заголовка «Мои данные», справа.
+   • после входа: аватар и @логин; при нажатии на логин — меню «Изменить аккаунт» (сменить тариф, двойная защита) и «Выйти из аккаунта».
+   Кнопки «Поделиться» и «Совместный доступ» добавляются справа из food-referral-ui.js. Значок статуса тарифа вынесен в строку заголовка «Мои данные», справа.
    Имя не используется: повсюду только логин. Реальный вход и регистрация делаются штатным кодом account.js (синхронизация, 2FA): наш блок заполняет его скрытую форму. */
 (() => {
 'use strict';
@@ -31,7 +32,7 @@ css.textContent = `
 .fa-box .subtle{text-align:center;margin:10px 0 0}
 .fa-top{display:flex;align-items:center;gap:16px}
 .fa-who{flex:1;min-width:0}
-.fa-name{font:800 28px/1.15 system-ui,-apple-system,sans-serif;letter-spacing:-.01em;overflow-wrap:anywhere;background:linear-gradient(100deg,#b8ff2c,#38e8ff);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 14px rgba(184,255,44,.3))}
+.fa-name{display:inline-block;max-width:100%;cursor:pointer;-webkit-tap-highlight-color:transparent;font:800 28px/1.15 system-ui,-apple-system,sans-serif;letter-spacing:-.01em;overflow-wrap:anywhere;background:linear-gradient(100deg,#b8ff2c,#38e8ff);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 14px rgba(184,255,44,.3))}
 .fa-sub{display:block;margin-top:2px;font-size:12px;color:#98b5aa}
 .fa-titlerow{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .fa-titlerow>h1{flex:1 1 auto;min-width:0;margin:0!important}
@@ -62,7 +63,6 @@ function badge() {
   const small = t === 'pro' && P.days_left != null ? '<small>' + P.days_left + ' ' + dword(P.days_left) + '</small>' : '';
   return '<button type="button" class="fp-badge ' + t + '" data-fp-open="1" aria-label="Мой тариф">' + ICON[k] + (k === 'free' ? 'Free' : k === 'pro' ? 'Pro' : 'Admin') + small + '</button>';
 }
-const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 
 function guestHTML() {
   const reg = st.mode === 'register';
@@ -78,7 +78,7 @@ function guestHTML() {
 }
 function userHTML(a) {
   const slot = window.setupAvatar && window.setupAvatar.slot ? window.setupAvatar.slot() : '';
-  return '<section class="card fa-box" id="fa-box"><div class="fa-top">' + slot + '<div class="fa-who"><span class="fa-name">@' + E(a.login) + '</span></div><button type="button" class="fa-gear" data-fa="menu" aria-label="Настройки">' + GEAR + '</button></div></section>';
+  return '<section class="card fa-box" id="fa-box"><div class="fa-top">' + slot + '<div class="fa-who"><span class="fa-name" role="button" tabindex="0" data-fa="menu" aria-label="Меню аккаунта">@' + E(a.login) + '</span></div></div></section>';
 }
 
 let lastKey = '';
@@ -181,15 +181,20 @@ function sheet() {
   return sh;
 }
 const head = (eye, title, sub) => '<div class="fp-grab"></div><div class="fp-head"><div><div class="fp-eye">' + eye + '</div><h3>' + E(title) + '</h3>' + (sub ? '<div class="fp-sub">' + E(sub) + '</div>' : '') + '</div><button type="button" class="fp-x" data-fa="close" aria-label="Закрыть">✕</button></div>';
+/* два экрана: меню логина («Изменить аккаунт» / «Выйти») и настройки аккаунта */
 function screen(name) {
   const a = auth();
   if (!a) return;
   sheet();
   if (name === 'menu') {
     sh.innerHTML = head('Аккаунт', '@' + a.login, '') + '<div class="fp-body">' +
+      '<button class="fa-item" data-fa="settings">Изменить аккаунт</button>' +
+      '<button class="fa-item bad" data-fa="signout">Выйти из аккаунта</button></div><div class="fp-bar"></div>';
+  } else if (name === 'settings') {
+    sh.innerHTML = head('Изменить аккаунт', '@' + a.login, '') + '<div class="fp-body">' +
       '<button class="fa-item" data-fa="plan">Сменить тариф</button>' +
       (twofaAvail && window.setupAccount && window.setupAccount.twofa ? '<button class="fa-item" data-fa="twofa">Двойная защита входа</button>' : '') +
-      '<button class="fa-item bad" data-fa="logout">Выйти из аккаунта</button></div><div class="fp-bar"></div>';
+      '<p class="fp-sub">Логин менять нельзя. Смена пароля доступна через «Забыли пароль» при привязанной почте.</p></div><div class="fp-bar"><button class="fp-btn" data-fa="menu">Назад</button></div>';
   }
   if (!sh.open) sh.showModal();
 }
@@ -222,7 +227,7 @@ document.addEventListener('input', e => {
 document.addEventListener('keydown', e => {
   const t = e.target;
   if (e.key === 'Enter' && t && t.dataset && t.dataset.faIn) { e.preventDefault(); submit(); }
-  if ((e.key === 'Enter' || e.key === ' ') && t && t.dataset && (t.dataset.fa === 'register' || t.dataset.fa === 'login') && t.tagName === 'A') { e.preventDefault(); t.click(); }
+  if ((e.key === 'Enter' || e.key === ' ') && t && t.dataset && (t.dataset.fa === 'register' || t.dataset.fa === 'login' || t.dataset.fa === 'menu') && (t.tagName === 'A' || t.getAttribute('role') === 'button')) { e.preventDefault(); t.click(); }
 });
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-fa]');
@@ -231,9 +236,10 @@ document.addEventListener('click', e => {
   if (a === 'submit') submit();
   else if (a === 'register' || a === 'login') { st.mode = a; st.err = ''; sched(); }
   else if (a === 'menu') screen('menu');
+  else if (a === 'settings') screen('settings');
   else if (a === 'close') sh && sh.close();
   else if (a === 'plan') { sh.close(); if (window.FoodPlan && window.FoodPlan.open) window.FoodPlan.open(); }
   else if (a === 'twofa') { sh.close(); window.setupAccount.twofa(); }
-  else if (a === 'logout') { sh.close(); if (window.setupAccount) window.setupAccount.logout(); }
+  else if (a === 'signout') { sh.close(); if (window.setupAccount) window.setupAccount.logout(); }
 });
 })();
