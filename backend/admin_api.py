@@ -4,7 +4,8 @@
 пароль нигде не хранится в коде: это обычный пароль аккаунта.
 Подарочный Pro: для аккаунтов, созданных до GIFT_CUTOFF, — 30 дней (как обещали), для новых — GIFT_DAYS (14) дней.
 Если при регистрации выбран Free — тариф Free без подарка, а GIFT_DAYS дней Pro доступны один раз позже
-(/api/plan/gift). Промокоды (/api/promo/redeem) добавляют дни Pro поверх текущего срока и не тратят подарок.
+(/api/plan/gift). Промокоды (/api/promo/redeem) добавляют дни Pro поверх текущего срока и не тратят подарок;
+/api/promo/check — публичная проверка кода до регистрации (ограничена по частоте).
 """
 import json
 import os
@@ -29,6 +30,7 @@ PROMO_RE = re.compile(r'^[A-ZА-ЯЁ0-9_\-]{2,32}$')
 _lock = threading.Lock()
 _ready = False
 _cache = {}
+_chk = {}
 ENTRY_KEYS = re.compile(r'entr|meal|diary', re.I)
 
 
@@ -267,6 +269,20 @@ def _grant(cur, uid, created, days, label, now):
     return until
 
 
+def _promo_state(cur, code, now):
+    """Возвращает число дней промокода или поднимает HTTPException."""
+    cur.execute('SELECT days, max_uses, used, valid_until, active FROM promo_codes WHERE code=%s', (code,))
+    p = cur.fetchone()
+    if not p or not p[4]:
+        raise HTTPException(404, 'Промокод не найден')
+    days, max_uses, used, valid_until, _a = p
+    if valid_until and valid_until < now:
+        raise HTTPException(410, 'Срок действия промокода истёк')
+    if max_uses and used >= max_uses:
+        raise HTTPException(409, 'Промокод больше не действует')
+    return days
+
+
 def install_admin_routes(app):
     @app.get('/api/admin/me')
     def admin_me(request: Request):
@@ -340,6 +356,23 @@ def install_admin_routes(app):
             tags = (tags + [TAG_USED])[-10:]
             cur.execute('UPDATE admin_meta SET status=%s, plan=%s, paid_until=%s, tags=%s, updated_at=%s WHERE user_id=%s', ('trial', GIFT_PLAN, until, json.dumps(tags, ensure_ascii=False), now, uid))
         return {'ok': True, 'paid_until': until, 'days': GIFT_DAYS}
+
+    @app.get('/api/promo/check')
+    def promo_check(request: Request, code: str = ''):
+        now = int(time.time())
+        ip = (request.headers.get('x-forwarded-for') or (request.client.host if request.client else '?')).split(',')[0].strip()
+        if len(_chk) > 5000:
+            _chk.clear()
+        hist = [t for t in _chk.get(ip, []) if t > now - 60]
+        if len(hist) >= 15:
+            raise HTTPException(429, 'Слишком много попыток, подождите минуту')
+        hist.append(now)
+        _chk[ip] = hist
+        norm = _promo_code(code)
+        with A._conn() as c, c.cursor() as cur:
+            _schema(cur)
+            days = _promo_state(cur, norm, now)
+        return {'ok': True, 'code': norm, 'days': days}
 
     @app.post('/api/promo/redeem')
     def promo_redeem(body: RedeemIn, request: Request):
