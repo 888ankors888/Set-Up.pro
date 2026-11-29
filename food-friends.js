@@ -40,10 +40,10 @@ css.textContent = `
 .fd-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.fd-seg button{padding:9px 4px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.04);color:inherit;font:700 12.5px system-ui,sans-serif;cursor:pointer}.fd-seg button.on{background:#c6f85c;color:#0a1914;border-color:#c6f85c}.fd-row{margin:10px 0}.fd-row>b{display:block;margin:0 0 5px;font-size:13px}
 #fd-sheet input[type=text],#fd-sheet input[type=number]{display:block;width:100%;padding:12px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:#08140f;color:#fff;font-size:16px;margin:4px 0}.fd-unl{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:14px}.fd-unl input{width:auto!important;margin:0!important}
 .fd-note{padding:10px 12px;border-radius:14px;background:rgba(255,207,92,.1);border:1px solid rgba(255,207,92,.3);font-size:13px;margin:8px 0}
-#fd-bar{position:fixed;top:0;left:0;right:0;z-index:9000;display:flex;align-items:center;gap:10px;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;background:rgba(6,19,15,.94);border-bottom:1px solid rgba(56,232,255,.4);color:#eef7f2;font:14px system-ui,sans-serif;backdrop-filter:blur(10px)}#fd-bar .fd-t{flex:1;min-width:0}#fd-bar small{display:block;color:#98b5aa;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fd-av{flex:none;width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(184,255,44,.6);background:#123229;color:#b8ff2c;font:800 16px system-ui;cursor:pointer;padding:0;overflow:hidden;display:flex;align-items:center;justify-content:center}.fd-av img{width:100%;height:100%;object-fit:cover}
-#fd-menu{position:fixed;top:calc(52px + env(safe-area-inset-top));right:10px;z-index:9001;width:min(300px,calc(100vw - 20px));padding:14px;border-radius:18px;background:#0d2620;border:1px solid rgba(178,232,207,.25);color:#eef7f2;font:14px system-ui,sans-serif;box-shadow:0 18px 40px rgba(0,0,0,.6)}#fd-menu p{margin:0 0 10px;color:#bcd3c9;font-size:13px}#fd-menu button{display:block;width:100%;min-height:44px;border-radius:12px;border:0;background:linear-gradient(135deg,#dcff85,#b5ec3f);color:#0a1914;font:800 14px system-ui,sans-serif;cursor:pointer}
-#fd-strip{position:fixed;top:0;left:0;right:0;z-index:9000;display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;background:rgba(60,40,6,.95);border-bottom:1px solid rgba(255,207,92,.5);color:#ffe3a0;font:13px system-ui,sans-serif}#fd-strip span{flex:1}#fd-strip button{border:1px solid rgba(255,207,92,.5);background:transparent;color:#ffe3a0;border-radius:10px;padding:6px 10px;font:700 12px system-ui;cursor:pointer}
-body.fd-view,body.fd-lockbar{padding-top:calc(52px + env(safe-area-inset-top))!important}
+#fd-bar{position:fixed;top:0;left:0;right:0;z-index:9000;display:flex;align-items:center;gap:8px;min-height:34px;box-sizing:border-box;padding:calc(3px + env(safe-area-inset-top)) 10px 3px;background:rgba(10,24,20,.9);border-bottom:1px solid rgba(178,232,207,.14);color:#9db8ad;font:12px system-ui,sans-serif;backdrop-filter:blur(8px)}#fd-bar .fd-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fd-bar b{color:#d4e6dd;font-weight:700}#fd-bar .fd-tm{font-variant-numeric:tabular-nums;color:#7f9b90;margin-left:6px}#fd-bar .fd-end{flex:none;border:1px solid rgba(178,232,207,.22);background:transparent;color:#b9d0c6;border-radius:9px;padding:4px 9px;font:600 11.5px system-ui,sans-serif;cursor:pointer}.fd-av{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid rgba(178,232,207,.35);background:#123229;color:#b9d0c6;font:700 12px system-ui;cursor:pointer;padding:0;overflow:hidden;display:flex;align-items:center;justify-content:center}.fd-av img{width:100%;height:100%;object-fit:cover}
+#fd-menu{position:fixed;top:calc(40px + env(safe-area-inset-top));right:10px;z-index:9001;width:min(300px,calc(100vw - 20px));padding:14px;border-radius:18px;background:#0d2620;border:1px solid rgba(178,232,207,.25);color:#eef7f2;font:14px system-ui,sans-serif;box-shadow:0 18px 40px rgba(0,0,0,.6)}#fd-menu p{margin:0 0 10px;color:#bcd3c9;font-size:13px}#fd-menu button{display:block;width:100%;min-height:44px;border-radius:12px;border:0;background:linear-gradient(135deg,#dcff85,#b5ec3f);color:#0a1914;font:800 14px system-ui,sans-serif;cursor:pointer}
+#fd-strip{position:fixed;top:0;left:0;right:0;z-index:9000;display:flex;align-items:center;gap:8px;min-height:34px;box-sizing:border-box;padding:calc(3px + env(safe-area-inset-top)) 10px 3px;background:rgba(40,30,10,.9);border-bottom:1px solid rgba(255,207,92,.25);color:#e6cf9c;font:12px system-ui,sans-serif}#fd-strip span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fd-strip button{border:1px solid rgba(255,207,92,.3);background:transparent;color:#e6cf9c;border-radius:9px;padding:4px 9px;font:600 11.5px system-ui,sans-serif;cursor:pointer}
+body.fd-view,body.fd-lockbar{padding-top:calc(36px + env(safe-area-inset-top))!important}
 #fa-box.fd-dot .fa-gear{position:relative}#fa-box.fd-dot .fa-gear:not(.fr-share)::after{content:'';position:absolute;top:1px;right:1px;width:11px;height:11px;border-radius:50%;background:#ff5a5a;border:2px solid #0d2620}`;
 document.head.appendChild(css);
 
@@ -140,7 +140,7 @@ function readForm() {
 }
 
 /* ---------- Режим чужой страницы ---------- */
-let VM = null, ROLOCK = null, LOCK_OPEN = false, saved = null, pingT = 0, lastToast = 0, lastRestore = 0;
+let VM = null, ROLOCK = null, LOCK_OPEN = false, saved = null, pingT = 0, tickT = 0, lastToast = 0, lastRestore = 0;
 const canon = s => { try { const o = JSON.parse(s); if (o && o.foodPrefs) delete o.foodPrefs.t; return JSON.stringify(o); } catch (e) { return String(s); } };
 const norm = s => { try { return JSON.stringify(JSON.parse(s)); } catch (e) { return s; } };
 function isDirty() {
@@ -205,13 +205,14 @@ async function openFriend(id, mode) {
   installGuard();
   const data = {};
   Object.keys(r.data).forEach(k => { data[k] = k === 'nt1' ? norm(r.data[k]) : r.data[k]; });
-  VM = { id, owner: r.owner, mode: r.mode, ro: r.mode !== 'edit', perms: r.perms, data, orig: Object.assign({}, data), version: r.version, ownS: S };
+  VM = { id, owner: r.owner, mode: r.mode, ro: r.mode !== 'edit', perms: r.perms, data, orig: Object.assign({}, data), version: r.version, ownS: S, t0: Date.now() };
   try { S = JSON.parse(data.nt1); } catch (e) { VM = null; say('Не удалось открыть страницу'); return; }
   document.body.classList.add('fd-view');
   const sh = document.getElementById('fd-sheet'); if (sh && sh.open) sh.close();
   bar();
-  clearInterval(pingT);
+  clearInterval(pingT); clearInterval(tickT);
   pingT = setInterval(ping, 20000);
+  tickT = setInterval(tick, 1000);
   try { if (typeof render === 'function') render(); window.scrollTo(0, 0); } catch (e) {}
 }
 function avatarHTML() {
@@ -222,19 +223,26 @@ function avatarHTML() {
   const a = auth();
   return esc(((a && a.login) || '?').slice(0, 1).toUpperCase());
 }
+function elapsed() {
+  if (!VM) return '0:00';
+  const s = Math.max(0, Math.floor((Date.now() - VM.t0) / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
+}
+function tick() { const t = document.getElementById('fd-tm'); if (t) t.textContent = elapsed(); }
 function bar() {
   let b = document.getElementById('fd-bar');
   if (!VM) { if (b) b.remove(); const m = document.getElementById('fd-menu'); if (m) m.remove(); return; }
   if (!b) { b = document.createElement('div'); b.id = 'fd-bar'; document.body.appendChild(b); }
-  const secs = SEC.filter(([k]) => VM.perms[k] > 0).map(([k, n]) => n + (VM.perms[k] === 2 && !VM.ro ? ' ✎' : '')).join(', ');
-  b.innerHTML = '<div class="fd-t"><b>@' + esc(VM.owner.login) + '</b><small>' + (VM.ro ? 'Просмотр' : 'Редактирование') + ' · ' + esc(secs) + '</small></div><button type="button" class="fd-av" data-fd="avatar" aria-label="Меню">' + avatarHTML() + '</button>';
+  const html = '<div class="fd-t">Сейчас вы в окне: <b>@' + esc(VM.owner.login) + '</b> · ' + (VM.ro ? 'просмотр' : 'редактирование') + '<span class="fd-tm" id="fd-tm">' + elapsed() + '</span></div><button type="button" class="fd-end" data-fd="back">Завершить сессию</button><button type="button" class="fd-av" data-fd="avatar" aria-label="Меню">' + avatarHTML() + '</button>';
+  if (b.dataset.h !== html.replace(/id="fd-tm">[^<]*/, '')) { b.dataset.h = html.replace(/id="fd-tm">[^<]*/, ''); b.innerHTML = html; }
 }
 function toggleMenu() {
   let m = document.getElementById('fd-menu');
   if (m) { m.remove(); return; }
   if (!VM) return;
+  const secs = SEC.filter(([k]) => VM.perms[k] > 0).map(([k, n]) => n + (VM.perms[k] === 2 && !VM.ro ? ' (правка)' : ' (чтение)')).join(', ');
   m = document.createElement('div'); m.id = 'fd-menu';
-  m.innerHTML = '<p>Вы на странице <b>@' + esc(VM.owner.login) + '</b> (' + (VM.ro ? 'просмотр' : 'редактирование') + ')</p><button type="button" data-fd="back">Вернуться на мою страницу</button>';
+  m.innerHTML = '<p>Вы на странице <b>@' + esc(VM.owner.login) + '</b>. Доступно: ' + esc(secs) + '</p><button type="button" data-fd="back">Вернуться на мою страницу</button>';
   document.body.appendChild(m);
 }
 const CLOSED = { owner: 'Владелец закрыл сессию. Несохранённые изменения не сохранены.', expired: 'Срок доступа истёк.', owner_not_pro: 'Доступ приостановлен: у владельца нет тарифа Pro.', other: 'Страницу открыл другой друг для правки.', timeout: 'Сессия завершена: долго не было связи.', revoked: 'Доступ закрыт.', friend: 'Сессия завершена.' };
@@ -273,7 +281,7 @@ async function back() {
 }
 async function leave(notify) {
   if (!VM) return;
-  clearInterval(pingT);
+  clearInterval(pingT); clearInterval(tickT);
   const id = VM.id, own = VM.ownS;
   if (notify) { try { await req('/api/friends/close', { id }); } catch (e) {} }
   VM = null;
