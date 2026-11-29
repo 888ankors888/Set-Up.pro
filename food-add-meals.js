@@ -10,6 +10,7 @@ if (!document.getElementById('food-recipe-ui-js')) { const s = document.createEl
 if (!document.getElementById('food-ui-polish-js')) { const s = document.createElement('script'); s.id = 'food-ui-polish-js'; s.src = 'food-ui-polish.js?v=3'; document.head.appendChild(s); }
 if (!document.getElementById('food-delivery-js')) { const s = document.createElement('script'); s.id = 'food-delivery-js'; s.src = 'food-delivery.js?v=1'; document.head.appendChild(s); }
 if (!document.getElementById('food-grocery-js')) { const s = document.createElement('script'); s.id = 'food-grocery-js'; s.src = 'food-grocery.js?v=1'; document.head.appendChild(s); }
+if (!document.getElementById('food-quickmenu-js')) { const s = document.createElement('script'); s.id = 'food-quickmenu-js'; s.src = 'food-quickmenu.js?v=1'; document.head.appendChild(s); }
 /* Поднимает окно над экранной клавиатурой, чтобы был виден список найденных блюд */
 (() => {
   const vv = window.visualViewport;
