@@ -32,6 +32,12 @@ DRAW = ('Нарисуй квадратный портрет-аватар (гол
 
 
 def install_avatar_routes(app):
+    try:
+        from admin_api import install_admin_routes
+        install_admin_routes(app)
+    except Exception:
+        logging.getLogger('uvicorn.error').exception('admin_api disabled')
+
     from main import client, check_quota, safe_error, slots
 
     @app.post('/api/avatar/generate')
