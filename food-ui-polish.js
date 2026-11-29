@@ -1,4 +1,4 @@
-/* Оформление кнопок карточки блюда и экрана рецепта в стиле приложения: тёмно-зелёное стекло, салатовый акцент, SVG-иконки. Только CSS, логика не меняется. */
+/* Оформление кнопок карточки блюда и экрана рецепта: один ряд («Добавить» с текстом + иконки рецепта, избранного, заказа), SVG-иконки, стекло. */
 (() => {
 'use strict';
 if (document.getElementById('food-ui-polish-style')) return;
@@ -33,8 +33,14 @@ body .fr-btn.pri{font-size:15px!important;line-height:1.2;min-height:56px;border
 body .fr-btn.pri::before{color:#0a1914;--i:${I.plus}}
 body .fr-btn.pri::after{content:none}
 body .fr-btn.pri:hover{box-shadow:0 16px 34px -10px rgba(198,248,92,.8),inset 0 1px 0 rgba(255,255,255,.6)}
-#food-add-dialog .fr-actions{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;width:100%;max-width:100%;margin:12px 0 0;padding:0;box-sizing:border-box}
-#food-add-dialog .fr-sched{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-width:0;padding:9px 14px;border-radius:999px;background:rgba(198,248,92,.08);border:1px solid rgba(198,248,92,.22);color:#b9d1c6;font-size:12px;line-height:1.3;text-align:center;box-sizing:border-box}
+/* один ряд в карточке */
+#food-add-dialog .fr-actions{display:none!important}
+#food-add-dialog .fr-row{display:flex;align-items:stretch;gap:10px;width:100%;margin:12px 0 0;box-sizing:border-box}
+#food-add-dialog .fr-row>.fam-primary{flex:1 1 auto;width:auto;min-width:0;min-height:56px;margin:0;font-size:15px;font-weight:800}
+body #food-add-dialog .fr-row .fr-btn.ic{flex:none;width:56px;min-width:56px;height:56px;min-height:56px;padding:0!important;border-radius:18px;gap:0}
+body #food-add-dialog .fr-row .fr-btn.ic::after{content:none}
+body #food-add-dialog .fr-row .fr-btn.ic::before{width:23px;height:23px}
+#food-add-dialog .fr-sched{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-width:0;margin:12px 0 0;padding:9px 14px;border-radius:999px;background:rgba(198,248,92,.08);border:1px solid rgba(198,248,92,.22);color:#b9d1c6;font-size:12px;line-height:1.3;text-align:center;box-sizing:border-box}
 #food-add-dialog .fr-sched::before{content:'';width:15px;height:15px;flex:none;background:#c6f85c;-webkit-mask:${I.clock} center/contain no-repeat;mask:${I.clock} center/contain no-repeat}
 #food-add-dialog .fr-sched b{color:#c6f85c}
 #fr-recipe{border-radius:30px;border:1px solid rgba(178,232,207,.22);background:radial-gradient(120% 50% at 50% -8%,rgba(198,248,92,.14),transparent 62%),linear-gradient(180deg,#0d2620 0%,#081713 100%);box-shadow:0 34px 80px -14px rgba(0,0,0,.92),0 0 44px -16px rgba(198,248,92,.3)}
@@ -58,4 +64,41 @@ body .fr-btn.pri:hover{box-shadow:0 16px 34px -10px rgba(198,248,92,.8),inset 0 
 @media(prefers-reduced-motion:reduce){body .fr-btn{transition:none}}
 `;
 document.head.appendChild(css);
+
+const TITLES = { fav: 'В избранное', recipe: 'Рецепт', eda: 'Заказать' };
+const ORDER = { recipe: 0, fav: 1, eda: 2 };
+function restructure() {
+  const d = document.getElementById('food-add-dialog');
+  if (!d) return;
+  const primary = Array.from(d.querySelectorAll('.fam-primary')).find(b => /^Добавить в/.test(b.textContent.trim()));
+  const acts = Array.from(d.querySelectorAll('.fr-actions'));
+  let row = d.querySelector('.fr-row');
+  if (!primary) { if (row && !row.querySelector('.fam-primary')) row.remove(); return; }
+  if (row && !row.contains(primary)) { row.remove(); row = null; }
+  const btns = [], scheds = [];
+  acts.forEach(a => { a.querySelectorAll('.fr-btn').forEach(b => btns.push(b)); a.querySelectorAll('.fr-sched').forEach(s => scheds.push(s)); });
+  if (!row) {
+    row = document.createElement('div');
+    row.className = 'fr-row';
+    const anchor = primary.closest('.fam-dual') || primary;
+    anchor.before(row);
+    row.appendChild(primary);
+    if (anchor !== primary && !anchor.querySelector('.fam-primary')) anchor.style.display = 'none';
+  }
+  if (btns.length) {
+    row.querySelectorAll('.fr-btn.ic').forEach(b => b.remove());
+    btns.sort((a, b) => (ORDER[a.dataset.fr] ?? 9) - (ORDER[b.dataset.fr] ?? 9));
+    btns.forEach(b => { b.classList.add('ic'); b.setAttribute('aria-label', TITLES[b.dataset.fr] || ''); b.title = TITLES[b.dataset.fr] || ''; row.appendChild(b); });
+  }
+  d.querySelectorAll('.fr-sched.fr-live').forEach(s => s.remove());
+  const sched = scheds[0];
+  if (sched) {
+    sched.remove();
+    if (!/Выбрано/.test(sched.textContent)) { sched.classList.add('fr-live'); row.before(sched); }
+  }
+}
+let raf = 0;
+const schedule = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; try { restructure(); } catch (e) {} }); };
+new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+schedule();
 })();
