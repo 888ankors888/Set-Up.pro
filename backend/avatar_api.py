@@ -38,6 +38,12 @@ def install_avatar_routes(app):
     except Exception:
         logging.getLogger('uvicorn.error').exception('admin_api disabled')
 
+    try:
+        from referral_api import install_referral_routes
+        install_referral_routes(app)
+    except Exception:
+        logging.getLogger('uvicorn.error').exception('referral_api disabled')
+
     from main import client, check_quota, safe_error, slots
 
     @app.post('/api/avatar/generate')
