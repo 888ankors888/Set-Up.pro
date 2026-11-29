@@ -1,7 +1,8 @@
 /* Реферальная программа.
    • «Пригласить друзей» в меню настроек и в окне тарифа: копировать ссылку, почта, Telegram, WhatsApp, MAX, imo.
    • Ссылка ведёт на invite.html (картинка-превью + текст через Open Graph), оттуда — в приложение с ?ref=КОД.
-   • Приглашённый видит плашку «Вас пригласил…»; после регистрации бонус начисляется автоматически. */
+   • Приглашённый видит плашку «Вас пригласил…»; после входа/регистрации бонус запрашивается автоматически;
+     сервер сам отклоняет старые аккаунты, повторы и собственную ссылку. */
 (() => {
 'use strict';
 if (window.__foodRef) return;
@@ -121,18 +122,9 @@ document.addEventListener('click', e => {
   if (b.dataset.fr === 'open') openShare(); else act(b.dataset.fr);
 }, true);
 
-document.addEventListener('submit', e => {
-  const f = e.target;
-  const pk = f && f.querySelector && f.querySelector('.fp-pick');
-  if (pk && pk.style.display !== 'none') {
-    const code = LS.getItem('setup_ref');
-    if (code) LS.setItem('setup_ref_reg', code); else LS.removeItem('setup_ref_reg');
-  }
-}, true);
-
 let busy = false, tries = 0;
 async function claim() {
-  const code = LS.getItem('setup_ref_reg'), a = auth();
+  const code = LS.getItem('setup_ref_reg') || LS.getItem('setup_ref'), a = auth();
   if (!code || !a || busy) return;
   busy = true;
   const done = () => { LS.removeItem('setup_ref_reg'); LS.removeItem('setup_ref'); LS.removeItem('setup_ref_info'); tries = 0; };
@@ -147,12 +139,13 @@ async function claim() {
       if (window.FoodPlan && window.FoodPlan.open) window.FoodPlan.open();
     } else if (r.status < 500) {
       done();
-      say((j && typeof j.detail === 'string' && j.detail) || 'Приглашение не применено');
+      if (r.status !== 409) say((j && typeof j.detail === 'string' && j.detail) || 'Приглашение не применено');
     } else if (++tries >= 5) { done(); }
   } catch (x) { if (++tries >= 5) done(); }
   busy = false;
 }
 setInterval(claim, 3500);
+setTimeout(claim, 1200);
 
 function patch() {
   const box = document.getElementById('fa-box');
