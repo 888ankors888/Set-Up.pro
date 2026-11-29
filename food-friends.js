@@ -1,8 +1,8 @@
-/* «Совместный доступ»: две вкладки («Я открыл доступ», «Мне открыли доступ»), права по разделам (питание, спорт, привычки, «Мои данные»),
-   срок, просмотр и правка чужой страницы, блокировка владельца на время правки другом, вопрос «Сохранить изменения?».
-   Отправленные приглашения висят во «Я открыл доступ» («Ожидает ответа»), полученные — во «Мне открыли доступ» («Ожидает вашего действия»).
-   Режим просмотра: данные владельца живут только в памяти страницы (подмена localStorage для данных разделов), синхронизация
-   вашего аккаунта на это время блокируется; перезагрузка страницы всегда возвращает на свою страницу. */
+/* «Совместный доступ»: две вкладки («Я открыл доступ», «Мне открыли доступ»), уровни по разделам (питание, спорт, привычки, «Мои данные»):
+   Скрыть (0) — раздел другу недоступен (при попытке открыть показывается окно с доступными разделами),
+   Только чтение (1) — можно смотреть, но не менять, Полный доступ (2) — весь функционал раздела.
+   Друг нажимает «Войти в аккаунт» (режим правки, если есть хотя бы один раздел с полным доступом) или «Отвязаться».
+   Данные владельца живут только в памяти страницы (подмена localStorage), синхронизация вашего аккаунта на это время блокируется. */
 (() => {
 'use strict';
 if (window.__foodFriends) return;
@@ -14,7 +14,9 @@ const say = m => { try { toast(m); } catch (e) {} };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dword = n => { const a = Math.abs(n) % 100, b = a % 10; return a > 10 && a < 20 ? 'дней' : b === 1 ? 'день' : b > 1 && b < 5 ? 'дня' : 'дней'; };
 const SEC = [['food', 'Питание'], ['sport', 'Спорт'], ['habits', 'Привычки'], ['profile', 'Мои данные']];
-const LV = ['Нет', 'Чтение', 'Правка'];
+const LV = ['Скрыть', 'Только чтение', 'Полный доступ'];
+const NAV_RE = { food: /питан/i, sport: /трен|спорт/i, habits: /привыч/i, profile: /данн|цел/i };
+const NOEDIT = 'У вас нет доступа для внесения корректировок в данном блоке, для вас открыто только чтение.';
 const secKey = k => {
   const s = String(k).toLowerCase();
   if (s === 'profile' || s === 'weights') return 'profile';
@@ -23,7 +25,16 @@ const secKey = k => {
   if (/entr|meal|diary|water|food|fav|nutri|recipe|deliv|groc|video|calor/.test(s)) return 'food';
   return null;
 };
+const tabSec = t => {
+  const s = String(t || '').toLowerCase();
+  if (/habit|привыч/.test(s)) return 'habits';
+  if (/train|sport|workout|спорт/.test(s)) return 'sport';
+  if (/goal|profile|mydata|данн/.test(s)) return 'profile';
+  if (/food|diary|meal|eat|nutri|питан/.test(s)) return 'food';
+  return null;
+};
 const isData = k => /^(nt1|sportHubFavs|setup_data_saved)$/.test(k) || /^nt1_/.test(k) || secKey(k) !== null;
+const lvTxt = v => v === 2 ? 'полный доступ' : 'только чтение';
 
 async function req(path, body) {
   const a = auth();
@@ -38,10 +49,11 @@ css.id = 'food-friends-style';
 css.textContent = `
 .fd-tabs{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:4px 0 10px}.fd-tabs button{min-height:42px;padding:6px 8px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.04);color:inherit;font:700 12.5px/1.15 system-ui,sans-serif;cursor:pointer;overflow-wrap:anywhere}.fd-tabs button.on{background:#c6f85c;color:#0a1914;border-color:#c6f85c}.fd-tabs i{font-style:normal;color:#ff7a7a;margin-left:4px}.fd-tabs button.on i{color:#0a1914}
 .fd-item{padding:12px;border-radius:16px;background:linear-gradient(160deg,#16403a,#0e2822);border:1px solid rgba(178,232,207,.18);margin:8px 0}.fd-item b{font-size:16px}.fd-item small{display:block;color:#98b5aa;margin-top:2px;font-size:12.5px;line-height:1.4}.fd-item .st{float:right;max-width:55%;text-align:right;font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:rgba(198,248,92,.14);color:#c6f85c}.fd-item .st.bad{background:rgba(255,207,92,.16);color:#ffcf5c}.fd-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.fd-acts button{flex:1;min-width:110px;min-height:40px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.05);color:#eef7f2;font:700 13px system-ui,sans-serif;cursor:pointer}.fd-acts button.pri{background:#c6f85c;color:#0a1914;border:0}.fd-acts button.bad{color:#ff8a7a}.fd-acts button:disabled{opacity:.5}
-.fd-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.fd-seg button{padding:9px 4px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.04);color:inherit;font:700 12.5px system-ui,sans-serif;cursor:pointer}.fd-seg button.on{background:#c6f85c;color:#0a1914;border-color:#c6f85c}.fd-row{margin:10px 0}.fd-row>b{display:block;margin:0 0 5px;font-size:13px}
+.fd-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.fd-seg button{padding:9px 3px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.04);color:inherit;font:700 11.5px/1.15 system-ui,sans-serif;cursor:pointer}.fd-seg button.on{background:#c6f85c;color:#0a1914;border-color:#c6f85c}.fd-row{margin:10px 0}.fd-row>b{display:block;margin:0 0 5px;font-size:13px}
 #fd-sheet input[type=text],#fd-sheet input[type=number]{display:block;width:100%;padding:12px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:#08140f;color:#fff;font-size:16px;margin:4px 0}.fd-unl{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:14px}.fd-unl input{width:auto!important;margin:0!important}
 .fd-err{min-height:18px;margin:4px 0 0;font-size:13px;line-height:1.35;color:#ff8a7a}
 .fd-note{padding:10px 12px;border-radius:14px;background:rgba(255,207,92,.1);border:1px solid rgba(255,207,92,.3);font-size:13px;margin:8px 0}
+#fd-modal .fp-bar{flex-direction:column;align-items:stretch}#fd-modal .fp-bar .fp-btn{width:100%}
 #fd-bar{position:fixed;top:0;left:0;right:0;z-index:9000;display:flex;align-items:center;gap:8px;min-height:34px;box-sizing:border-box;padding:calc(3px + env(safe-area-inset-top)) 10px 3px;background:rgba(10,24,20,.9);border-bottom:1px solid rgba(178,232,207,.14);color:#9db8ad;font:12px system-ui,sans-serif;backdrop-filter:blur(8px)}#fd-bar .fd-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fd-bar b{color:#d4e6dd;font-weight:700}#fd-bar .fd-tm{font-variant-numeric:tabular-nums;color:#7f9b90;margin-left:6px}#fd-bar .fd-end{flex:none;border:1px solid rgba(178,232,207,.22);background:transparent;color:#b9d0c6;border-radius:9px;padding:4px 9px;font:600 11.5px system-ui,sans-serif;cursor:pointer}.fd-av{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid rgba(178,232,207,.35);background:#123229;color:#b9d0c6;font:700 12px system-ui;cursor:pointer;padding:0;overflow:hidden;display:flex;align-items:center;justify-content:center}.fd-av img{width:100%;height:100%;object-fit:cover}
 #fd-menu{position:fixed;top:calc(40px + env(safe-area-inset-top));right:10px;z-index:9001;width:min(300px,calc(100vw - 20px));padding:14px;border-radius:18px;background:#0d2620;border:1px solid rgba(178,232,207,.25);color:#eef7f2;font:14px system-ui,sans-serif;box-shadow:0 18px 40px rgba(0,0,0,.6)}#fd-menu p{margin:0 0 10px;color:#bcd3c9;font-size:13px}#fd-menu button{display:block;width:100%;min-height:44px;border-radius:12px;border:0;background:linear-gradient(135deg,#dcff85,#b5ec3f);color:#0a1914;font:800 14px system-ui,sans-serif;cursor:pointer}
 #fd-strip{position:fixed;top:0;left:0;right:0;z-index:9000;display:flex;align-items:center;gap:8px;min-height:34px;box-sizing:border-box;padding:calc(3px + env(safe-area-inset-top)) 10px 3px;background:rgba(40,30,10,.9);border-bottom:1px solid rgba(255,207,92,.25);color:#e6cf9c;font:12px system-ui,sans-serif}#fd-strip span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fd-strip button{border:1px solid rgba(255,207,92,.3);background:transparent;color:#e6cf9c;border-radius:9px;padding:4px 9px;font:600 11.5px system-ui,sans-serif;cursor:pointer}
@@ -70,7 +82,7 @@ const head = (title, sub, close) => '<div class="fp-grab"></div><div class="fp-h
 function ask(title, text, buttons) {
   return new Promise(res => {
     const d = dlg('fd-modal');
-    d.innerHTML = head(title, '', false) + '<div class="fp-body"><p>' + esc(text) + '</p></div><div class="fp-bar">' + buttons.map(([k, t, c]) => '<button type="button" class="fp-btn ' + (c || '') + '" data-fd-ans="' + k + '">' + esc(t) + '</button>').join('') + '</div>';
+    d.innerHTML = head(title, '', false) + '<div class="fp-body"><p>' + esc(text) + '</p></div><div class="fp-bar">' + buttons.map(([k, t, c]) => '<button type="button" class="fp-btn ' + (c || '') + '" data-fd-ans="' + esc(k) + '">' + esc(t) + '</button>').join('') + '</div>';
     d.oncancel = e => e.preventDefault();
     d.onclick = e => { const b = e.target.closest('[data-fd-ans]'); if (!b) return; d.onclick = null; d.close(); res(b.dataset.fdAns); };
     if (!d.open) d.showModal();
@@ -81,7 +93,7 @@ function ask(title, text, buttons) {
 let L = null, TAB = 'share', F = null;
 async function load() { L = await req('/api/friends/list'); dot(); }
 function dot() { const n = L ? L.invites_in.length : 0; const b = document.getElementById('fa-box'); if (b) b.classList.toggle('fd-dot', n > 0); }
-const permSum = p => SEC.filter(([k]) => p[k] > 0).map(([k, n]) => n + ': ' + (p[k] === 2 ? 'правка' : 'чтение')).join(' · ') || '—';
+const permSum = p => SEC.map(([k, n]) => n + ': ' + (p[k] > 0 ? lvTxt(p[k]) : 'скрыто')).join(' · ');
 function expTxt(expires, days, pending) {
   if (pending) return days ? 'на ' + days + ' ' + dword(days) + ' после принятия' : 'бессрочно';
   if (!expires) return 'бессрочно';
@@ -95,15 +107,14 @@ function tabHTML() {
     const note = L.pro ? '' : '<div class="fd-note">Открывать доступ можно на тарифе Pro. Принимать чужие приглашения можно и на Free.<div class="fd-acts"><button class="pri" data-fd="pro">Узнать о Pro</button></div></div>';
     const items = L.sharing.map(s => {
       const pend = s.status === 'pending';
-      return '<div class="fd-item"><span class="st' + (pend ? ' bad' : '') + '">' + (pend ? 'Ожидает ответа' : 'Активен') + '</span><b>@' + esc(s.login) + '</b><small>' + esc(permSum(s.perms)) + '<br>Срок: ' + expTxt(s.expires, s.days, pend) + (s.session ? '<br>Сейчас в сессии: ' + (s.session.mode === 'edit' ? 'правка' : 'просмотр') : '') + '</small><div class="fd-acts"><button data-fd="edit:' + s.id + '">Изменить</button>' + (s.session ? '<button data-fd="kick:' + s.id + '">Закрыть сессию</button>' : '') + '<button class="bad" data-fd="revoke:' + s.id + '">' + (pend ? 'Отменить приглашение' : 'Закрыть доступ') + '</button></div></div>';
+      return '<div class="fd-item"><span class="st' + (pend ? ' bad' : '') + '">' + (pend ? 'Ожидает ответа' : 'Активен') + '</span><b>@' + esc(s.login) + '</b><small>' + esc(permSum(s.perms)) + '<br>Срок: ' + expTxt(s.expires, s.days, pend) + (s.session ? '<br>Сейчас в сессии: ' + (s.session.mode === 'edit' ? 'редактирование' : 'просмотр') : '') + '</small><div class="fd-acts"><button data-fd="edit:' + s.id + '">Изменить</button>' + (s.session ? '<button data-fd="kick:' + s.id + '">Закрыть сессию</button>' : '') + '<button class="bad" data-fd="revoke:' + s.id + '">' + (pend ? 'Отменить приглашение' : 'Закрыть доступ') + '</button></div></div>';
     }).join('');
     return note + (items || (L.pro ? '<p class="fp-sub">Вы никому не открыли доступ. Нажмите «Открыть доступ».</p>' : ''));
   }
   const incoming = L.invites_in.map(i => '<div class="fd-item"><span class="st bad">Ожидает вашего действия</span><b>@' + esc(i.login) + '</b><small>Хочет открыть вам доступ к своей странице.<br>' + esc(permSum(i.perms)) + '<br>Срок: ' + expTxt(null, i.days, true) + '</small><div class="fd-acts"><button class="pri" data-fd="accept:' + i.id + '">Принять</button><button data-fd="decline:' + i.id + '">Отклонить</button></div></div>').join('');
   const given = L.shared.map(s => {
-    const canEdit = SEC.some(([k]) => s.perms[k] === 2);
     const bad = !!s.reason;
-    return '<div class="fd-item"><span class="st' + (bad ? ' bad' : '') + '">' + (bad ? 'Недоступно' : 'Открыто') + '</span><b>@' + esc(s.login) + '</b><small>' + esc(permSum(s.perms)) + '<br>Срок: ' + expTxt(s.expires, s.days, false) + (bad ? '<br>' + esc(REASON[s.reason] || 'Доступ недоступен') : '') + (s.busy_by ? '<br>Сейчас работает @' + esc(s.busy_by) : '') + '</small><div class="fd-acts"><button class="pri" data-fd="view:' + s.id + '"' + (bad ? ' disabled' : '') + '>Смотреть</button>' + (canEdit ? '<button data-fd="editmode:' + s.id + '"' + (bad || s.busy_by ? ' disabled' : '') + '>Редактировать</button>' : '') + '<button class="bad" data-fd="revoke:' + s.id + '">Отказаться</button></div></div>';
+    return '<div class="fd-item"><span class="st' + (bad ? ' bad' : '') + '">' + (bad ? 'Недоступно' : 'Открыто') + '</span><b>@' + esc(s.login) + '</b><small>' + esc(permSum(s.perms)) + '<br>Срок: ' + expTxt(s.expires, s.days, false) + (bad ? '<br>' + esc(REASON[s.reason] || 'Доступ недоступен') : '') + (s.busy_by ? '<br>Сейчас работает @' + esc(s.busy_by) : '') + '</small><div class="fd-acts"><button class="pri" data-fd="enter:' + s.id + '"' + (bad ? ' disabled' : '') + '>Войти в аккаунт</button><button class="bad" data-fd="unlink:' + s.id + '">Отвязаться</button></div></div>';
   }).join('');
   return (incoming + given) || '<p class="fp-sub">Никто пока не открыл вам доступ к своей странице.</p>';
 }
@@ -127,6 +138,7 @@ function showForm(err) {
   d.innerHTML = head(F.id ? 'Изменить доступ' : 'Открыть доступ', F.id ? '@' + F.login : '') + '<div class="fp-body">' +
     (F.id ? '' : '<label class="fp-sub">Логин друга</label><input type="text" id="fd-login" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="41" placeholder="@Логин" value="' + esc(F.login) + '"><p class="fd-err" id="fd-err" role="alert">' + esc(err || '') + '</p>') +
     SEC.map(([k, n]) => '<div class="fd-row"><b>' + n + '</b><div class="fd-seg">' + LV.map((t, i) => '<button type="button" class="' + (F.perms[k] === i ? 'on' : '') + '" data-fd="perm:' + k + ':' + i + '">' + t + '</button>').join('') + '</div></div>').join('') +
+    '<p class="fp-sub">«Скрыть» — раздел другу недоступен. «Только чтение» — можно смотреть, но нельзя менять. «Полный доступ» — весь функционал раздела.</p>' +
     '<div class="fd-row"><b>Срок доступа</b><label class="fd-unl"><input type="checkbox" id="fd-unl" data-fd="unl"' + (F.unl ? ' checked' : '') + '> Бессрочно</label>' + (F.unl ? '' : '<input type="number" id="fd-days" min="1" max="3650" placeholder="Дней" value="' + esc(F.days) + '">') + '</div>' +
     '<p class="fp-sub">Друг может быть на любом тарифе. Срок считается с момента принятия приглашения. Пока друг редактирует вашу страницу, вы не сможете вносить данные. Правка «Мои данные» изменит ваши нормы КБЖУ.</p></div>' +
     '<div class="fp-bar"><button class="fp-btn pri" data-fd="send">' + (F.id ? 'Сохранить' : 'Отправить приглашение') + '</button><button class="fp-btn" data-fd="back2">Назад</button></div>';
@@ -138,7 +150,7 @@ function readForm() {
 }
 
 /* ---------- Режим чужой страницы ---------- */
-let VM = null, ROLOCK = null, LOCK_OPEN = false, saved = null, pingT = 0, tickT = 0, lastToast = 0, lastRestore = 0;
+let VM = null, ROLOCK = null, LOCK_OPEN = false, saved = null, pingT = 0, tickT = 0, lastToast = 0, lastRestore = 0, renderWrapped = false;
 const canon = s => { try { const o = JSON.parse(s); if (o && o.foodPrefs) delete o.foodPrefs.t; return JSON.stringify(o); } catch (e) { return String(s); } };
 const norm = s => { try { return JSON.stringify(JSON.parse(s)); } catch (e) { return s; } };
 function isDirty() {
@@ -154,6 +166,21 @@ function vmKeys() {
 }
 function restoreFrom(str) { try { S = JSON.parse(str); if (typeof render === 'function') render(); } catch (e) {} }
 function toastOnce(m) { if (Date.now() - lastToast > 3000) { lastToast = Date.now(); say(m); } }
+/* возвращает раздел, в который запись запрещена (уровень ниже «Полный доступ») */
+function blockedSec(k, v) {
+  if (k === 'nt1') {
+    let a, b;
+    try { a = JSON.parse(v) || {}; b = JSON.parse(VM.data.nt1 || '{}') || {}; } catch (e) { return null; }
+    for (const x of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      if (x === 'foodPrefs' || JSON.stringify(a[x]) === JSON.stringify(b[x])) continue;
+      const s = secKey(x);
+      if (s && VM.perms[s] < 2) return s;
+    }
+    return null;
+  }
+  const s = secKey(k);
+  return s && VM.perms[s] < 2 ? s : null;
+}
 function onWrite(k, v) {
   if (ROLOCK && !VM) {
     const cur = saved.get.call(LS, k);
@@ -163,18 +190,43 @@ function onWrite(k, v) {
     return;
   }
   if (!VM) return;
-  if (VM.ro) {
-    if (k === 'nt1' && canon(v) === canon(VM.orig.nt1 || '')) return;
-    toastOnce('Режим просмотра: изменения недоступны');
-    if (Date.now() - lastRestore > 1500) { lastRestore = Date.now(); restoreFrom(VM.orig.nt1); }
+  if (VM.ro || blockedSec(k, v)) {
+    if (k === 'nt1' && canon(v) === canon(VM.data.nt1 || '')) return;
+    toastOnce(NOEDIT);
+    if (Date.now() - lastRestore > 1500) { lastRestore = Date.now(); restoreFrom(VM.data.nt1); }
     return;
   }
   VM.data[k] = k === 'nt1' ? norm(v) : v;
 }
 function onRemove(k) {
   if (ROLOCK && !VM) return;
-  if (!VM || VM.ro) return;
+  if (!VM) return;
+  if (VM.ro || blockedSec(k, '')) { toastOnce(NOEDIT); return; }
   delete VM.data[k];
+}
+/* скрытый раздел: окно с доступными разделами и кнопками перехода */
+async function showHidden() {
+  if (!VM || VM.hiddenOpen) return;
+  VM.hiddenOpen = true;
+  const avail = SEC.filter(([k]) => VM.perms[k] > 0);
+  const btns = avail.map(([k, n], i) => ['go:' + k, 'Перейти в раздел «' + n + '» · ' + lvTxt(VM.perms[k]), i === 0 ? 'pri' : '']);
+  btns.push(['x', 'Закрыть', '']);
+  const ans = await ask('Раздел скрыт', 'Ваш друг предпочёл скрыть данный раздел.' + (avail.length ? ' Для вас доступны:' : ' Других доступных разделов нет.'), btns);
+  if (VM) VM.hiddenOpen = false;
+  if (ans && ans.indexOf('go:') === 0) navTo(ans.slice(3));
+}
+function navTo(sec) {
+  const b = Array.from(document.querySelectorAll('#nav button')).find(x => NAV_RE[sec].test(x.textContent));
+  if (b) b.click(); else say('Откройте нужный раздел из меню');
+}
+function guardTab() {
+  if (!VM) return;
+  let t; try { t = tab; } catch (e) { return; }
+  const sec = tabSec(t);
+  if (sec && VM.perms[sec] === 0) {
+    try { tab = VM.lastTab || 'home'; } catch (e) {}
+    showHidden();
+  } else VM.lastTab = t;
 }
 function installGuard() {
   if (saved) return;
@@ -185,6 +237,11 @@ function installGuard() {
   SP.removeItem = function (k) { if (this === LS && (VM || ROLOCK) && isData(String(k))) return onRemove(String(k)); return saved.rem.call(this, k); };
   SP.key = function (i) { if (this === LS && VM) { const ks = vmKeys(); return i < ks.length ? ks[i] : null; } return saved.key.call(this, i); };
   Object.defineProperty(SP, 'length', { configurable: true, get() { if (this === LS && VM) return vmKeys().length; return saved.len.get.call(this); } });
+  if (!renderWrapped && typeof render === 'function') {
+    renderWrapped = true;
+    const pr = render;
+    render = function () { try { guardTab(); } catch (e) {} return pr.apply(this, arguments); };
+  }
 }
 const rf = window.fetch.bind(window);
 window.fetch = function (u, o) {
@@ -199,11 +256,15 @@ window.fetch = function (u, o) {
 async function openFriend(id, mode) {
   if (VM) { say('Сначала вернитесь на свою страницу'); return; }
   let r;
-  try { r = await req('/api/friends/open', { id, mode }); } catch (e) { say(e.message); return; }
+  try { r = await req('/api/friends/open', { id, mode }); }
+  catch (e) {
+    if (mode === 'edit' && e.status === 409) { say(e.message + ': открыто только чтение'); try { r = await req('/api/friends/open', { id, mode: 'read' }); } catch (e2) { say(e2.message); return; } }
+    else { say(e.message); return; }
+  }
   installGuard();
   const data = {};
   Object.keys(r.data).forEach(k => { data[k] = k === 'nt1' ? norm(r.data[k]) : r.data[k]; });
-  VM = { id, owner: r.owner, mode: r.mode, ro: r.mode !== 'edit', perms: r.perms, data, orig: Object.assign({}, data), version: r.version, ownS: S, t0: Date.now() };
+  VM = { id, owner: r.owner, mode: r.mode, ro: r.mode !== 'edit', perms: r.perms, data, orig: Object.assign({}, data), version: r.version, ownS: S, t0: Date.now(), lastTab: 'home' };
   try { S = JSON.parse(data.nt1); } catch (e) { VM = null; say('Не удалось открыть страницу'); return; }
   document.body.classList.add('fd-view');
   const sh = document.getElementById('fd-sheet'); if (sh && sh.open) sh.close();
@@ -231,14 +292,14 @@ function bar() {
   let b = document.getElementById('fd-bar');
   if (!VM) { if (b) b.remove(); const m = document.getElementById('fd-menu'); if (m) m.remove(); return; }
   if (!b) { b = document.createElement('div'); b.id = 'fd-bar'; document.body.appendChild(b); }
-  const html = '<div class="fd-t">Сейчас вы в окне: <b>@' + esc(VM.owner.login) + '</b> · ' + (VM.ro ? 'просмотр' : 'редактирование') + '<span class="fd-tm" id="fd-tm">' + elapsed() + '</span></div><button type="button" class="fd-end" data-fd="back">Завершить сессию</button><button type="button" class="fd-av" data-fd="avatar" aria-label="Меню">' + avatarHTML() + '</button>';
+  const html = '<div class="fd-t">Сейчас вы в окне: <b>@' + esc(VM.owner.login) + '</b> · ' + (VM.ro ? 'только чтение' : 'редактирование') + '<span class="fd-tm" id="fd-tm">' + elapsed() + '</span></div><button type="button" class="fd-end" data-fd="back">Завершить сессию</button><button type="button" class="fd-av" data-fd="avatar" aria-label="Меню">' + avatarHTML() + '</button>';
   if (b.dataset.h !== html.replace(/id="fd-tm">[^<]*/, '')) { b.dataset.h = html.replace(/id="fd-tm">[^<]*/, ''); b.innerHTML = html; }
 }
 function toggleMenu() {
   let m = document.getElementById('fd-menu');
   if (m) { m.remove(); return; }
   if (!VM) return;
-  const secs = SEC.filter(([k]) => VM.perms[k] > 0).map(([k, n]) => n + (VM.perms[k] === 2 && !VM.ro ? ' (правка)' : ' (чтение)')).join(', ');
+  const secs = SEC.filter(([k]) => VM.perms[k] > 0).map(([k, n]) => n + ' (' + (VM.ro ? 'только чтение' : lvTxt(VM.perms[k])) + ')').join(', ');
   m = document.createElement('div'); m.id = 'fd-menu';
   m.innerHTML = '<p>Вы на странице <b>@' + esc(VM.owner.login) + '</b>. Доступно: ' + esc(secs) + '</p><button type="button" data-fd="back">Вернуться на мою страницу</button>';
   document.body.appendChild(m);
@@ -346,6 +407,7 @@ async function act(a) {
       const days = F.unl ? null : parseInt(F.days, 10);
       if (!F.unl && !(days >= 1)) { say('Укажите число дней или выберите «Бессрочно»'); return; }
       if (!F.id && F.login.length < 3) { showForm('Введите логин друга (минимум 3 символа)'); return; }
+      if (!Object.values(F.perms).some(v => v > 0)) { say('Откройте хотя бы один раздел: «Только чтение» или «Полный доступ»'); return; }
       if (F.id) await req('/api/friends/update', { id: F.id, perms: F.perms, days });
       else {
         try { await req('/api/friends/invite', { login: F.login, perms: F.perms, days }); }
@@ -358,9 +420,9 @@ async function act(a) {
     }
     else if (name === 'accept' || name === 'decline') { await req('/api/friends/respond', { id: parseInt(p1, 10), accept: name === 'accept' }); say(name === 'accept' ? 'Приглашение принято' : 'Приглашение отклонено'); TAB = 'mine'; await load(); showMain(); }
     else if (name === 'revoke') { const ok = await ask('Закрыть доступ?', 'Доступ будет закрыт или приглашение отменено, текущая сессия (если есть) завершится.', [['y', 'Подтвердить', 'pri'], ['n', 'Отмена', '']]); if (ok === 'y') { await req('/api/friends/revoke', { id: parseInt(p1, 10) }); await load(); } showMain(); }
+    else if (name === 'unlink') { const s = L.shared.find(x => String(x.id) === p1); const ok = await ask('Отвязаться?', 'Вы больше не сможете входить в аккаунт' + (s ? ' @' + s.login : '') + '. Чтобы вернуть доступ, владельцу придётся пригласить вас снова.', [['y', 'Отвязаться', 'pri'], ['n', 'Отмена', '']]); if (ok === 'y') { await req('/api/friends/revoke', { id: parseInt(p1, 10) }); say('Вы отвязались от аккаунта'); await load(); } showMain(); }
     else if (name === 'kick') { await req('/api/friends/kick', { id: parseInt(p1, 10) }); say('Сессия друга закрыта'); await load(); showMain(); }
-    else if (name === 'view') await openFriend(parseInt(p1, 10), 'read');
-    else if (name === 'editmode') await openFriend(parseInt(p1, 10), 'edit');
+    else if (name === 'enter') { const s = L.shared.find(x => String(x.id) === p1); const canEdit = !!s && SEC.some(([k]) => s.perms[k] === 2); await openFriend(parseInt(p1, 10), canEdit && !s.busy_by ? 'edit' : 'read'); if (canEdit && s.busy_by && VM) say('Сейчас работает @' + s.busy_by + ': открыто только чтение'); }
     else if (name === 'avatar') toggleMenu();
     else if (name === 'back') await back();
     else if (name === 'lockopen') { LOCK_OPEN = false; showLock(); }
@@ -368,7 +430,7 @@ async function act(a) {
     else if (name === 'lkick') { if (ROLOCK) { await req('/api/friends/kick', { id: ROLOCK.access_id }); ROLOCK = null; say('Сессия закрыта, можно работать'); } hideLock(); }
   } catch (e) {
     say(e.message);
-    if (name === 'accept' || name === 'decline' || name === 'revoke' || name === 'kick') { try { await load(); showMain(); } catch (x) {} }
+    if (name === 'accept' || name === 'decline' || name === 'revoke' || name === 'unlink' || name === 'kick') { try { await load(); showMain(); } catch (x) {} }
   }
 }
 document.addEventListener('click', e => {
@@ -379,7 +441,7 @@ document.addEventListener('click', e => {
 }, true);
 
 /* ---------- Встраивание в интерфейс ---------- */
-const PRO_LINE = 'Совместный доступ к вашей странице: питание, спорт, привычки и «Мои данные» — чтение или правка, срок по вашему выбору';
+const PRO_LINE = 'Совместный доступ к вашей странице: питание, спорт, привычки и «Мои данные» — скрыть, только чтение или полный доступ, срок по вашему выбору';
 function patch() {
   if (VM) { bar(); }
   const m = document.getElementById('fa-sheet');
