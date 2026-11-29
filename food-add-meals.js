@@ -3,6 +3,7 @@
 'use strict';
 if (!document.getElementById('food-catalog-extra-js')) { const s = document.createElement('script'); s.id = 'food-catalog-extra-js'; s.src = 'food-catalog-extra.js?v=1'; document.head.appendChild(s); }
 if (!document.getElementById('food-catalog-cuisines-js')) { const s = document.createElement('script'); s.id = 'food-catalog-cuisines-js'; s.src = 'food-catalog-cuisines.js?v=1'; document.head.appendChild(s); }
+if (!document.getElementById('food-catalog-uzbek-js')) { const s = document.createElement('script'); s.id = 'food-catalog-uzbek-js'; s.src = 'food-catalog-uzbek.js?v=1'; document.head.appendChild(s); }
 /* Поднимает окно над экранной клавиатурой, чтобы был виден список найденных блюд */
 (() => {
   const vv = window.visualViewport;
