@@ -1,6 +1,6 @@
 /* Блок аккаунта внутри блока «О вас» (#goals-questionnaire-about), самым первым элементом, ниже — анкета:
    • без входа: поля Логин (всегда с автоматическим «@» в начале) и Пароль, кнопка «Войти» и текст-ссылка «Создать новый аккаунт» (логин, пароль, выбор тарифа);
-   • после входа: аватар, @логин, статус тарифа и иконка настроек (сменить тариф, выйти).
+   • после входа: аватар, @логин и иконка настроек (сменить тариф, выйти). Значок статуса тарифа вынесен в строку заголовка «Мои данные», справа.
    Имя не используется: повсюду только логин. Реальный вход и регистрация делаются штатным кодом account.js (синхронизация, 2FA): наш блок заполняет его скрытую форму. */
 (() => {
 'use strict';
@@ -33,6 +33,9 @@ css.textContent = `
 .fa-who{flex:1;min-width:0}
 .fa-name{font:800 28px/1.15 system-ui,-apple-system,sans-serif;letter-spacing:-.01em;overflow-wrap:anywhere;background:linear-gradient(100deg,#b8ff2c,#38e8ff);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 14px rgba(184,255,44,.3))}
 .fa-sub{display:block;margin-top:2px;font-size:12px;color:#98b5aa}
+.fa-titlerow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fa-titlerow>h1{flex:1 1 auto;min-width:0;margin:0!important}
+.fa-titlerow>.fp-badge{flex:none;margin:0!important}
 .fa-gear{flex:none;width:42px;height:42px;border-radius:50%;border:1.5px solid rgba(184,255,44,.5);background:rgba(184,255,44,.08);color:#b8ff2c;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 .fa-gear svg{width:20px;height:20px}
 #fa-sheet .fa-item{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 8px;padding:14px;border-radius:16px;border:1px solid rgba(178,232,207,.16);background:linear-gradient(160deg,#16403a,#0e2822);color:#eef7f2;font:700 15px system-ui,sans-serif;text-align:left;cursor:pointer}
@@ -75,7 +78,7 @@ function guestHTML() {
 }
 function userHTML(a) {
   const slot = window.setupAvatar && window.setupAvatar.slot ? window.setupAvatar.slot() : '';
-  return '<section class="card fa-box" id="fa-box"><div class="fa-top">' + slot + '<div class="fa-who"><span class="fa-name">@' + E(a.login) + '</span>' + badge() + '</div><button type="button" class="fa-gear" data-fa="menu" aria-label="Настройки">' + GEAR + '</button></div></section>';
+  return '<section class="card fa-box" id="fa-box"><div class="fa-top">' + slot + '<div class="fa-who"><span class="fa-name">@' + E(a.login) + '</span></div><button type="button" class="fa-gear" data-fa="menu" aria-label="Настройки">' + GEAR + '</button></div></section>';
 }
 
 let lastKey = '';
@@ -86,7 +89,7 @@ function ensure() {
   if (!top) { if (box) box.remove(); lastKey = ''; return; }
   const a = auth(), P = plan();
   const inside = !!about;
-  const key = [inside, a ? a.login : '', st.mode, st.err, st.busy, P && P.tier, P && P.days_left, a ? '' : LS.getItem('setup_guest_adds'), LS.getItem('setup_pref_plan'), window.setupAvatar ? 1 : 0].join('|');
+  const key = [inside, a ? a.login : '', st.mode, st.err, st.busy, a ? '' : LS.getItem('setup_guest_adds'), LS.getItem('setup_pref_plan'), window.setupAvatar ? 1 : 0].join('|');
   const placed = box && (inside ? (box.parentElement === about && about.firstElementChild === box) : box.nextElementSibling === top);
   if (placed && key === lastKey) return;
   const tmp = document.createElement('div');
@@ -103,8 +106,31 @@ function ensure() {
   if (inside) about.prepend(nb); else top.before(nb);
   lastKey = key;
 }
+/* Значок статуса тарифа: в строке заголовка «Мои данные», справа (только для вошедшего пользователя) */
+function placeBadge() {
+  const a = auth();
+  const h = Array.from(document.querySelectorAll('#app h1')).find(x => /^(Мои данные|Мои цели)$/.test(x.textContent.trim()));
+  if (!h) return;
+  let row = h.parentElement && h.parentElement.classList.contains('fa-titlerow') ? h.parentElement : null;
+  if (!a) { if (row) { const b0 = row.querySelector('.fp-badge'); if (b0) b0.remove(); delete row.dataset.b; } return; }
+  if (!row) {
+    row = document.createElement('div');
+    row.className = 'fa-titlerow';
+    const cs = getComputedStyle(h);
+    row.style.margin = cs.marginTop + ' 0 ' + cs.marginBottom;
+    h.before(row);
+    row.appendChild(h);
+  }
+  const html = badge();
+  if (row.dataset.b !== html || !row.querySelector('.fp-badge')) {
+    const old = row.querySelector('.fp-badge');
+    if (old) old.remove();
+    row.insertAdjacentHTML('beforeend', html);
+    row.dataset.b = html;
+  }
+}
 let raf = 0;
-const sched = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; try { ensure(); } catch (e) {} }); };
+const sched = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; try { ensure(); placeBadge(); } catch (e) {} }); };
 new MutationObserver(sched).observe(document.body, { childList: true, subtree: true });
 setInterval(sched, 1000);
 sched();
