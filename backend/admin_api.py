@@ -1,8 +1,10 @@
 """Админ-панель Set-Up: метрики, статусы подписки, платежи, заметки, тарифы Free/Pro/Admin.
 
 Доступ к админке только для аккаунта из ADMIN_LOGIN (по умолчанию ankors). Проверка идёт на сервере по токену входа,
-пароль нигде в коде не хранится: это обычный пароль аккаунта.
-Новым пользователям даётся GIFT_DAYS дней Pro: у кого нет записи в admin_meta, срок считается от даты регистрации.
+пароль нигде не хранится в коде: это обычный пароль аккаунта.
+Новым пользователям, выбравшим Pro (или не выбравшим ничего), даётся GIFT_DAYS дней Pro: у кого нет записи в admin_meta, срок
+считается от даты регистрации. Если при регистрации выбран Free — тариф Free без подарка, а месяц Pro
+доступен один раз позже (кнопка «Перейти на Pro — первый месяц бесплатно», /api/plan/gift).
 """
 import json
 import os
@@ -19,6 +21,8 @@ STATUSES = ('free', 'trial', 'paid', 'vip', 'expired', 'blocked')
 DAY = 86400
 GIFT_DAYS = 30
 GIFT_PLAN = 'Подарок'
+TAG_FREE = 'выбрал Free'
+TAG_USED = 'подарок использован'
 _lock = threading.Lock()
 _ready = False
 _cache = {}
@@ -49,6 +53,14 @@ def _admin(request, cur):
         raise HTTPException(403, 'Нет доступа')
     _schema(cur)
     return uid
+
+
+def _tags(raw):
+    try:
+        t = json.loads(raw) if raw else []
+    except Exception:
+        return []
+    return [str(x) for x in t] if isinstance(t, list) else []
 
 
 def _count(v):
@@ -221,11 +233,14 @@ def install_admin_routes(app):
             _schema(cur)
             cur.execute('SELECT created_at FROM users WHERE id=%s', (uid,))
             created = cur.fetchone()[0]
-            cur.execute('SELECT status, paid_until, plan FROM admin_meta WHERE user_id=%s', (uid,))
-            meta = cur.fetchone()
+            cur.execute('SELECT status, paid_until, plan, tags FROM admin_meta WHERE user_id=%s', (uid,))
+            mrow = cur.fetchone()
             cur.execute("SELECT months, ts FROM plan_requests WHERE user_id=%s AND status='new' ORDER BY ts DESC LIMIT 1", (uid,))
             rq = cur.fetchone()
+        meta = tuple(mrow[:3]) if mrow else None
+        tags = _tags(mrow[3]) if mrow else []
         info = _tier_info(login, created, meta, now)
+        info['gift_available'] = info['tier'] == 'free' and TAG_FREE in tags and TAG_USED not in tags
         info['pending'] = {'months': rq[0], 'ts': rq[1]} if rq else None
         info['server_time'] = now
         return info
@@ -243,18 +258,38 @@ def install_admin_routes(app):
             created = cur.fetchone()[0]
             if now - created > 2 * DAY:
                 return {'ok': False}
-            cur.execute('SELECT tags FROM admin_meta WHERE user_id=%s', (uid,))
+            cur.execute('SELECT status, plan, tags FROM admin_meta WHERE user_id=%s', (uid,))
             row = cur.fetchone()
             if row:
-                try:
-                    tags = json.loads(row[0])
-                except Exception:
-                    tags = []
-                tags = [t for t in tags if not str(t).startswith('выбрал ')][:9] + [tag]
-                cur.execute('UPDATE admin_meta SET tags=%s, updated_at=%s WHERE user_id=%s', (json.dumps(tags, ensure_ascii=False), now, uid))
+                old = _tags(row[2])
+                tags = [t for t in old if not str(t).startswith('выбрал ')][:9] + [tag]
+                if body.plan == 'free' and row[0] == 'trial' and (row[1] or '') == GIFT_PLAN and TAG_USED not in old:
+                    cur.execute('UPDATE admin_meta SET status=%s, plan=%s, paid_until=NULL, tags=%s, updated_at=%s WHERE user_id=%s', ('free', '', json.dumps(tags, ensure_ascii=False), now, uid))
+                else:
+                    cur.execute('UPDATE admin_meta SET tags=%s, updated_at=%s WHERE user_id=%s', (json.dumps(tags, ensure_ascii=False), now, uid))
+            elif body.plan == 'free':
+                cur.execute('INSERT INTO admin_meta (user_id,status,plan,paid_until,tags,updated_at) VALUES (%s,%s,%s,NULL,%s,%s)', (uid, 'free', '', json.dumps([tag], ensure_ascii=False), now))
             else:
                 cur.execute('INSERT INTO admin_meta (user_id,status,plan,paid_until,tags,updated_at) VALUES (%s,%s,%s,%s,%s,%s)', (uid, 'trial', GIFT_PLAN, created + GIFT_DAYS * DAY, json.dumps([tag], ensure_ascii=False), now))
         return {'ok': True}
+
+    @app.post('/api/plan/gift')
+    def plan_gift(request: Request):
+        now = int(time.time())
+        with A._conn() as c, c.cursor() as cur:
+            uid, login, _ = A._user_from(request, cur)
+            _schema(cur)
+            if login.strip().lower() == _admin_login():
+                raise HTTPException(409, 'У администратора уже есть всё')
+            cur.execute('SELECT status, paid_until, plan, tags FROM admin_meta WHERE user_id=%s', (uid,))
+            row = cur.fetchone()
+            tags = _tags(row[3]) if row else []
+            if not row or TAG_FREE not in tags or TAG_USED in tags or _eff(row[0], row[1], now) in ('paid', 'trial', 'vip'):
+                raise HTTPException(409, 'Подарочный месяц недоступен')
+            until = now + GIFT_DAYS * DAY
+            tags = (tags + [TAG_USED])[-10:]
+            cur.execute('UPDATE admin_meta SET status=%s, plan=%s, paid_until=%s, tags=%s, updated_at=%s WHERE user_id=%s', ('trial', GIFT_PLAN, until, json.dumps(tags, ensure_ascii=False), now, uid))
+        return {'ok': True, 'paid_until': until}
 
     @app.post('/api/plan/request')
     def plan_request(body: ReqIn, request: Request):
