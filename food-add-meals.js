@@ -2,6 +2,27 @@
 (() => {
 'use strict';
 if (!document.getElementById('food-catalog-extra-js')) { const s = document.createElement('script'); s.id = 'food-catalog-extra-js'; s.src = 'food-catalog-extra.js?v=1'; document.head.appendChild(s); }
+/* Поднимает окно над экранной клавиатурой, чтобы был виден список найденных блюд */
+(() => {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const fit = () => {
+    const d = document.getElementById('food-add-dialog');
+    if (!d || !d.open) return;
+    const kb = window.innerHeight - vv.height > 120;
+    if (!kb) { d.style.top = ''; d.style.margin = ''; d.style.bottom = ''; return; }
+    d.style.position = 'fixed';
+    d.style.left = '0';
+    d.style.right = '0';
+    d.style.bottom = 'auto';
+    d.style.margin = '0 auto';
+    d.style.top = (vv.offsetTop + 8) + 'px';
+    d.style.maxHeight = Math.max(260, vv.height - 16) + 'px';
+  };
+  vv.addEventListener('resize', fit);
+  vv.addEventListener('scroll', fit);
+  document.addEventListener('focusin', e => { if (e.target && e.target.id === 'fam-input') { setTimeout(fit, 60); setTimeout(fit, 350); } });
+})();
 const MEALS = ['Завтрак', 'Обед', 'Ужин', 'Перекус'];
 const base = window.foodOpenMealWindow;
 if (typeof base !== 'function') return;
