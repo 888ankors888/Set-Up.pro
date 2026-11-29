@@ -1,6 +1,7 @@
 /* Meal buttons (Завтрак / Обед / Ужин / Перекус) above the search field of the add-food window */
 (() => {
 'use strict';
+if (!document.getElementById('food-catalog-extra-js')) { const s = document.createElement('script'); s.id = 'food-catalog-extra-js'; s.src = 'food-catalog-extra.js?v=1'; document.head.appendChild(s); }
 const MEALS = ['Завтрак', 'Обед', 'Ужин', 'Перекус'];
 const base = window.foodOpenMealWindow;
 if (typeof base !== 'function') return;
