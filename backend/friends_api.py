@@ -303,13 +303,13 @@ def install_friends_routes(app):
             if row and row[0] == uid:
                 raise HTTPException(422, 'Нельзя пригласить самого себя')
             if not row:
-                return {'ok': True}
+                raise HTTPException(404, 'Пользователь с таким логином не найден. Проверьте написание')
             fid = row[0]
             cur.execute("SELECT COUNT(*) FROM friend_access WHERE owner_id=%s AND status IN ('pending','accepted') AND friend_id<>%s", (uid, fid))
             if cur.fetchone()[0] >= MAX_OUT:
                 raise HTTPException(409, 'Можно дать доступ не более чем %d друзьям' % MAX_OUT)
             new_exp = (now + body.days * DAY) if body.days else None
-            cur.execute("INSERT INTO friend_access (owner_id, friend_id, status, perms, days, expires, created_at, updated_at) VALUES (%s,%s,'pending',%s,%s,NULL,%s,%s) ON CONFLICT (owner_id, friend_id) DO UPDATE SET status=CASE WHEN friend_access.status='accepted' THEN 'accepted' ELSE 'pending' END, perms=EXCLUDED.perms, days=EXCLUDED.days, expires=CASE WHEN friend_access.status='accepted' THEN %s ELSE NULL END, created_at=CASE WHEN friend_access.status='accepted' THEN friend_access.created_at ELSE EXCLUDED.created_at END, updated_at=EXCLUDED.updated_at RETURNING id", (uid, fid, json.dumps(perms), body.days, now, now, new_exp))
+            cur.execute("INSERT INTO friend_access (owner_id, friend_id, status, perms, days, expires, created_at, updated_at) VALUES (%s,%s,'pending',%s,%s,NULL,%s,%s) ON CONFLICT (owner_id, friend_id) DO UPDATE SET status=CASE WHEN friend_access.status='accepted' THEN 'accepted' ELSE 'pending' END, perms=EXCLUDED.perms, days=EXCLUDED.days, expires=CASE WHEN friend_access.status='accepted' THEN %s::bigint ELSE NULL::bigint END, created_at=CASE WHEN friend_access.status='accepted' THEN friend_access.created_at ELSE EXCLUDED.created_at END, updated_at=EXCLUDED.updated_at RETURNING id", (uid, fid, json.dumps(perms), body.days, now, now, new_exp))
             aid = cur.fetchone()[0]
             _log(cur, aid, uid, fid, 'invite', json.dumps(perms))
         return {'ok': True}
