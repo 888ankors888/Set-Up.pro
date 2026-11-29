@@ -61,7 +61,7 @@ css.textContent = `
 .fd-u{display:inline-block;min-width:18px;margin-left:6px;padding:1px 6px;border-radius:99px;background:#ff5a5a;color:#fff;font:800 11px/16px system-ui,sans-serif;font-style:normal}
 .fd-acts button.fd-ic{flex:none;min-width:44px;width:44px;padding:0;display:flex;align-items:center;justify-content:center;position:relative}.fd-ic svg{width:20px;height:20px}.fd-ic .fd-u{position:absolute;top:-6px;right:-6px;margin:0}
 .fd-addg{margin-left:8px;padding:2px 9px;border-radius:99px;border:1px solid rgba(198,248,92,.5);background:rgba(198,248,92,.08);color:#c6f85c;font:700 12px system-ui,sans-serif;cursor:pointer;vertical-align:middle}
-.fd-ghead{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:14px 0 4px;padding:8px 10px;border-radius:12px;background:rgba(198,248,92,.08);border:1px solid rgba(198,248,92,.22)}.fd-ghead svg{flex:none;width:18px;height:18px;color:#c6f85c}.fd-ghead b{flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}.fd-ghead>span{font-size:12px;color:#98b5aa}.fd-ghead.plain{background:none;border-color:transparent}.fd-gact{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}.fd-gact button{padding:5px 10px;border-radius:9px;border:1px solid rgba(178,232,207,.25);background:transparent;color:#c6dccf;font:600 11.5px system-ui,sans-serif;cursor:pointer}.fd-gact button.bad{color:#ff8a7a}.fd-gempty{margin:4px 2px 8px}
+.fd-ghead{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:12px 0 4px;padding:2px 2px}.fd-gt{display:flex;align-items:center;gap:6px;padding:6px 4px;border:0;background:none;color:inherit;cursor:pointer;font:inherit;min-width:0}.fd-gt b{font-size:15px;overflow-wrap:anywhere;text-align:left}.fd-chev{flex:none;width:18px;height:18px;color:#c6f85c;transition:transform .2s}.fd-ghead.open .fd-chev{transform:rotate(180deg)}.fd-gi{flex:none;width:32px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid rgba(178,232,207,.25);background:transparent;color:#c6dccf;cursor:pointer}.fd-gi svg{width:16px;height:16px}.fd-gi.bad{color:#ff8a7a}.fd-gact{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.fd-gact button:not(.fd-gi){padding:6px 12px;border-radius:9px;border:1px solid rgba(178,232,207,.25);background:transparent;color:#c6dccf;font:600 12px system-ui,sans-serif;cursor:pointer}.fd-ghead.plain{opacity:.8}.fd-gempty{margin:4px 2px 8px}
 .fd-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.fd-seg button{padding:9px 3px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.04);color:inherit;font:700 11.5px/1.15 system-ui,sans-serif;cursor:pointer}.fd-seg button.on{background:#c6f85c;color:#0a1914;border-color:#c6f85c}.fd-row{margin:10px 0}.fd-row>b{display:block;margin:0 0 5px;font-size:13px}
 #fd-sheet input[type=text],#fd-sheet input[type=number],#fd-modal input[type=text]{display:block;width:100%;padding:12px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:#08140f;color:#fff;font-size:16px;margin:4px 0}.fd-unl{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:14px}.fd-unl input{width:auto!important;margin:0!important}
 .fd-err{min-height:18px;margin:4px 0 0;font-size:13px;line-height:1.35;color:#ff8a7a}
@@ -143,6 +143,11 @@ function expTxt(expires, days, pending) {
 const REASON = { expired: 'Срок истёк', owner_not_pro: 'Приостановлен: у владельца нет Pro' };
 
 const CHAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
+const CHEV = '<svg class="fd-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+const PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
+const GOPEN = new Set();
+let GMENU = null;
 const chatBtn = (login, ok) => (T && ok) ? '<button type="button" class="fd-ic" aria-label="Написать" title="Написать" data-fd="chat:' + encodeURIComponent(login) + '">' + CHAT + (unreadOf(login) ? '<i class="fd-u">' + unreadOf(login) + '</i>' : '') + '</button>' : '';
 const addGrp = (id, kind) => G ? '<button type="button" class="fd-addg" data-fd="gset:' + id + ':' + kind + '">+Группа</button>' : '';
 function shareItem(s) {
@@ -154,7 +159,8 @@ function sharedItem(s) {
   return '<div class="fd-item"><span class="st' + (bad ? ' bad' : '') + '">' + (bad ? 'Недоступно' : 'Открыто') + '</span><b>@' + esc(s.login) + '</b>' + addGrp(s.id, 'mine') + '<small>' + esc(permSum(s.perms)) + '<br>Срок: ' + expTxt(s.expires, s.days, false) + (bad ? '<br>' + esc(REASON[s.reason] || 'Доступ недоступен') : '') + (s.busy_by ? '<br>Сейчас работает @' + esc(s.busy_by) : '') + '</small><div class="fd-acts"><button class="pri" data-fd="enter:' + s.id + '"' + (bad ? ' disabled' : '') + '>Войти в аккаунт</button>' + chatBtn(s.login, true) + '<button class="bad" data-fd="unlink:' + s.id + '">Отвязаться</button></div></div>';
 }
 function groupHead(g, n, kind) {
-  return '<div class="fd-ghead">' + FOLDER + '<b>' + esc(g.name) + '</b><span>' + n + '</span><div class="fd-gact">' + (kind === 'share' ? '<button data-fd="gperm:' + g.id + '">Права группы</button>' : '') + '<button data-fd="grename:' + g.id + '">Название</button><button class="bad" data-fd="gdel:' + g.id + '">Удалить группу</button></div></div>';
+  const open = GOPEN.has(g.id);
+  return '<div class="fd-ghead' + (open ? ' open' : '') + '"><button type="button" class="fd-gt" data-fd="gtog:' + g.id + '" aria-expanded="' + open + '"><b>' + esc(g.name) + '</b>' + CHEV + '</button>' + (open ? '<button type="button" class="fd-gi" data-fd="gmenu:' + g.id + '" aria-label="Изменить группу">' + PENCIL + '</button>' : '') + (open && GMENU === g.id ? '<div class="fd-gact">' + (kind === 'share' ? '<button type="button" data-fd="gperm:' + g.id + '">Права группы</button>' : '') + '<button type="button" data-fd="grename:' + g.id + '">Название</button><button type="button" class="fd-gi bad" data-fd="gdel:' + g.id + '" aria-label="Удалить группу">' + TRASH + '</button></div>' : '') + '</div>';
 }
 function grouped(kind, list, render) {
   if (!G) return list.map(render).join('');
@@ -164,7 +170,7 @@ function grouped(kind, list, render) {
   groups.forEach(g => {
     const mem = list.filter(x => g.members.indexOf(x.id) >= 0);
     mem.forEach(x => used.add(x.id));
-    out += groupHead(g, mem.length, kind) + (mem.length ? mem.map(render).join('') : '<p class="fp-sub fd-gempty">В группе пока никого. Нажмите «+Группа» у логина нужного человека.</p>');
+    out += groupHead(g, mem.length, kind) + (!GOPEN.has(g.id) ? '' : mem.length ? mem.map(render).join('') : '<p class="fp-sub fd-gempty">В группе пока никого. Нажмите «+Группа» у логина нужного человека.</p>');
   });
   const rest = list.filter(x => !used.has(x.id));
   if (rest.length) out += (groups.length ? '<div class="fd-ghead plain"><b>Без группы</b><span>' + rest.length + '</span></div>' : '') + rest.map(render).join('');
@@ -233,6 +239,7 @@ async function pickGroup(aid, kind) {
     gid = (await req('/api/friends/groups/create', { kind, name: nm })).id;
   } else gid = parseInt(ans.slice(2), 10);
   await req('/api/friends/groups/assign', { access_id: aid, group_id: gid || null });
+  if (gid) GOPEN.add(gid);
   await load();
   showMain();
 }
@@ -604,6 +611,8 @@ async function act(a) {
     else if (name === 'unlink') { const s = L.shared.find(x => String(x.id) === p1); const ok = await ask('Отвязаться?', 'Вы больше не сможете входить в аккаунт' + (s ? ' @' + s.login : '') + '. Чтобы вернуть доступ, владельцу придётся пригласить вас снова.', [['y', 'Отвязаться', 'pri'], ['n', 'Отмена', '']]); if (ok === 'y') { await req('/api/friends/revoke', { id: parseInt(p1, 10) }); say('Вы отвязались от аккаунта'); await load(); } showMain(); }
     else if (name === 'kick') { await req('/api/friends/kick', { id: parseInt(p1, 10) }); say('Сессия друга закрыта'); await load(); showMain(); }
     else if (name === 'enter') { const s = L.shared.find(x => String(x.id) === p1); const canEdit = !!s && SEC.some(([k]) => s.perms[k] === 2); await openFriend(parseInt(p1, 10), canEdit && !s.busy_by ? 'edit' : 'read'); if (canEdit && s.busy_by && VM) say('Сейчас работает @' + s.busy_by + ': открыто только чтение'); }
+    else if (name === 'gtog') { const id = parseInt(p1, 10); if (GOPEN.has(id)) { GOPEN.delete(id); if (GMENU === id) GMENU = null; } else GOPEN.add(id); showMain(); }
+    else if (name === 'gmenu') { const id = parseInt(p1, 10); GMENU = GMENU === id ? null : id; showMain(); }
     else if (name === 'gnew') {
       const kind = TAB === 'share' ? 'share' : 'mine';
       const nm = await promptName('Новая группа', '');
@@ -614,12 +623,13 @@ async function act(a) {
       const g = G && G.find(x => String(x.id) === p1); if (!g) return;
       const nm = await promptName('Название группы', g.name);
       if (nm && nm !== g.name) { await req('/api/friends/groups/rename', { id: g.id, name: nm }); await load(); }
+      GMENU = null;
       showMain();
     }
     else if (name === 'gdel') {
       const g = G && G.find(x => String(x.id) === p1); if (!g) return;
       const ok = await ask('Удалить группу?', 'Группа «' + g.name + '» будет удалена. Люди из неё останутся в списке без группы, их доступ не изменится.', [['y', 'Удалить', 'pri'], ['n', 'Отмена', '']]);
-      if (ok === 'y') { await req('/api/friends/groups/delete', { id: g.id }); await load(); }
+      if (ok === 'y') { await req('/api/friends/groups/delete', { id: g.id }); GOPEN.delete(g.id); GMENU = null; await load(); }
       showMain();
     }
     else if (name === 'gset') await pickGroup(parseInt(p1, 10), p2);
