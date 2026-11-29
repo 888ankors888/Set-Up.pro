@@ -35,8 +35,8 @@ async function req(path, body) {
 const css = document.createElement('style');
 css.id = 'food-friends-style';
 css.textContent = `
-.fd-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 10px}.fd-tabs button{padding:9px 4px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.04);color:inherit;font:700 12.5px system-ui,sans-serif;cursor:pointer}.fd-tabs button.on{background:#c6f85c;color:#0a1914;border-color:#c6f85c}.fd-tabs i{font-style:normal;color:#ff7a7a;margin-left:3px}.fd-tabs button.on i{color:#0a1914}
-.fd-item{padding:12px;border-radius:16px;background:linear-gradient(160deg,#16403a,#0e2822);border:1px solid rgba(178,232,207,.18);margin:8px 0}.fd-item b{font-size:16px}.fd-item small{display:block;color:#98b5aa;margin-top:2px;font-size:12.5px;line-height:1.4}.fd-item .st{float:right;font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:rgba(198,248,92,.14);color:#c6f85c}.fd-item .st.bad{background:rgba(255,122,122,.16);color:#ff8a7a}.fd-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.fd-acts button{flex:1;min-width:110px;min-height:40px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.05);color:#eef7f2;font:700 13px system-ui,sans-serif;cursor:pointer}.fd-acts button.pri{background:#c6f85c;color:#0a1914;border:0}.fd-acts button.bad{color:#ff8a7a}.fd-acts button:disabled{opacity:.5}
+.fd-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:4px 0 10px}.fd-tabs button{padding:9px 2px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.04);color:inherit;font:700 11.5px system-ui,sans-serif;cursor:pointer}.fd-tabs button.on{background:#c6f85c;color:#0a1914;border-color:#c6f85c}.fd-tabs i{font-style:normal;color:#ff7a7a;margin-left:3px}.fd-tabs button.on i{color:#0a1914}
+.fd-item{padding:12px;border-radius:16px;background:linear-gradient(160deg,#16403a,#0e2822);border:1px solid rgba(178,232,207,.18);margin:8px 0}.fd-item b{font-size:16px}.fd-item small{display:block;color:#98b5aa;margin-top:2px;font-size:12.5px;line-height:1.4}.fd-item .st{float:right;font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:rgba(198,248,92,.14);color:#c6f85c}.fd-item .st.bad{background:rgba(255,207,92,.16);color:#ffcf5c}.fd-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.fd-acts button{flex:1;min-width:110px;min-height:40px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.05);color:#eef7f2;font:700 13px system-ui,sans-serif;cursor:pointer}.fd-acts button.pri{background:#c6f85c;color:#0a1914;border:0}.fd-acts button.bad{color:#ff8a7a}.fd-acts button:disabled{opacity:.5}
 .fd-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.fd-seg button{padding:9px 4px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.04);color:inherit;font:700 12.5px system-ui,sans-serif;cursor:pointer}.fd-seg button.on{background:#c6f85c;color:#0a1914;border-color:#c6f85c}.fd-row{margin:10px 0}.fd-row>b{display:block;margin:0 0 5px;font-size:13px}
 #fd-sheet input[type=text],#fd-sheet input[type=number]{display:block;width:100%;padding:12px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:#08140f;color:#fff;font-size:16px;margin:4px 0}.fd-unl{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:14px}.fd-unl input{width:auto!important;margin:0!important}
 .fd-note{padding:10px 12px;border-radius:14px;background:rgba(255,207,92,.1);border:1px solid rgba(255,207,92,.3);font-size:13px;margin:8px 0}
@@ -87,15 +87,21 @@ function expTxt(expires, days, pending) {
   return left > 0 ? 'осталось ' + left + ' ' + dword(left) : 'срок истёк';
 }
 const REASON = { expired: 'Срок истёк', owner_not_pro: 'Приостановлен: у владельца нет Pro' };
+const waiting = () => L.sharing.filter(s => s.status === 'pending');
+const active = () => L.sharing.filter(s => s.status === 'accepted');
 
 function tabHTML() {
   if (TAB === 'inv') {
     return L.invites_in.length ? L.invites_in.map(i => '<div class="fd-item"><b>@' + esc(i.login) + '</b><small>Хочет поделиться страницей. ' + esc(permSum(i.perms)) + '. Срок: ' + expTxt(null, i.days, true) + '.</small><div class="fd-acts"><button class="pri" data-fd="accept:' + i.id + '">Принять</button><button data-fd="decline:' + i.id + '">Отклонить</button></div></div>').join('') : '<p class="fp-sub">Новых приглашений нет.</p>';
   }
+  if (TAB === 'wait') {
+    const items = waiting().map(s => '<div class="fd-item"><span class="st bad">Ожидает ответа</span><b>@' + esc(s.login) + '</b><small>' + esc(permSum(s.perms)) + '<br>Срок: ' + expTxt(null, s.days, true) + '</small><div class="fd-acts"><button data-fd="edit:' + s.id + '">Изменить</button><button class="bad" data-fd="revoke:' + s.id + '">Отменить приглашение</button></div></div>').join('');
+    return items || '<p class="fp-sub">Нет приглашений, ожидающих ответа. Отправленные приглашения появятся здесь, пока друг не ответит.</p>';
+  }
   if (TAB === 'share') {
     const note = L.pro ? '' : '<div class="fd-note">Доступ друзьям выдаётся на тарифе Pro. Принимать чужие приглашения можно и на Free.<div class="fd-acts"><button class="pri" data-fd="pro">Узнать о Pro</button></div></div>';
-    const items = L.sharing.map(s => '<div class="fd-item"><span class="st' + (s.status === 'accepted' ? '' : ' bad') + '">' + (s.status === 'accepted' ? 'Активен' : 'Ожидает') + '</span><b>@' + esc(s.login) + '</b><small>' + esc(permSum(s.perms)) + '<br>Срок: ' + expTxt(s.expires, s.days, s.status === 'pending') + (s.session ? '<br>Сейчас в сессии: ' + (s.session.mode === 'edit' ? 'правка' : 'просмотр') : '') + '</small><div class="fd-acts"><button data-fd="edit:' + s.id + '">Изменить</button>' + (s.session ? '<button data-fd="kick:' + s.id + '">Закрыть сессию</button>' : '') + '<button class="bad" data-fd="revoke:' + s.id + '">' + (s.status === 'accepted' ? 'Закрыть доступ' : 'Отменить') + '</button></div></div>').join('');
-    return note + (items || (L.pro ? '<p class="fp-sub">Вы никому не дали доступ. Нажмите «Пригласить друга».</p>' : ''));
+    const items = active().map(s => '<div class="fd-item"><span class="st">Активен</span><b>@' + esc(s.login) + '</b><small>' + esc(permSum(s.perms)) + '<br>Срок: ' + expTxt(s.expires, s.days, false) + (s.session ? '<br>Сейчас в сессии: ' + (s.session.mode === 'edit' ? 'правка' : 'просмотр') : '') + '</small><div class="fd-acts"><button data-fd="edit:' + s.id + '">Изменить</button>' + (s.session ? '<button data-fd="kick:' + s.id + '">Закрыть сессию</button>' : '') + '<button class="bad" data-fd="revoke:' + s.id + '">Закрыть доступ</button></div></div>').join('');
+    return note + (items || (L.pro ? '<p class="fp-sub">Пока никто не принял ваше приглашение. Нажмите «Пригласить друга».</p>' : ''));
   }
   return L.shared.length ? L.shared.map(s => {
     const canEdit = SEC.some(([k]) => s.perms[k] === 2);
@@ -105,17 +111,17 @@ function tabHTML() {
 }
 function showMain() {
   const d = dlg('fd-sheet');
-  const cnt = { inv: L.invites_in.length, share: L.sharing.length, mine: L.shared.length };
+  const cnt = { inv: L.invites_in.length, wait: waiting().length };
   d.innerHTML = head('Мои друзья', 'Доступ к страницам по приглашению') + '<div class="fp-body"><div class="fd-tabs">' +
-    [['inv', 'Приглашения'], ['share', 'Я делюсь'], ['mine', 'Со мной']].map(([k, n]) => '<button type="button" class="' + (TAB === k ? 'on' : '') + '" data-fd="tab:' + k + '">' + n + (k === 'inv' && cnt.inv ? '<i>' + cnt.inv + '</i>' : '') + '</button>').join('') + '</div>' + tabHTML() + '</div>' +
-    '<div class="fp-bar">' + (TAB === 'share' && L.pro ? '<button class="fp-btn pri" data-fd="new">Пригласить друга</button>' : '') + '<button class="fp-btn" data-fd="close">Закрыть</button></div>';
+    [['inv', 'Входящие'], ['wait', 'Ожидают'], ['share', 'Я делюсь'], ['mine', 'Со мной']].map(([k, n]) => '<button type="button" class="' + (TAB === k ? 'on' : '') + '" data-fd="tab:' + k + '">' + n + (cnt[k] ? '<i>' + cnt[k] + '</i>' : '') + '</button>').join('') + '</div>' + tabHTML() + '</div>' +
+    '<div class="fp-bar">' + ((TAB === 'share' || TAB === 'wait') && L.pro ? '<button class="fp-btn pri" data-fd="new">Пригласить друга</button>' : '') + '<button class="fp-btn" data-fd="close">Закрыть</button></div>';
   if (!d.open) d.showModal();
 }
 async function openMain(tab) {
   if (!auth()) { say('Войдите в аккаунт'); return; }
   ['fa-sheet', 'fp-sheet'].forEach(id => { const x = document.getElementById(id); if (x && x.open) x.close(); });
   try { await load(); } catch (e) { say(e.message); return; }
-  if (tab) TAB = tab; else if (L.invites_in.length) TAB = 'inv'; else if (TAB === 'inv' && !L.invites_in.length) TAB = L.shared.length ? 'mine' : 'share';
+  if (tab) TAB = tab; else if (L.invites_in.length) TAB = 'inv'; else if (TAB === 'inv') TAB = L.shared.length ? 'mine' : (waiting().length ? 'wait' : 'share');
   showMain();
 }
 function showForm() {
@@ -307,7 +313,7 @@ async function pollLock() {
       if (fresh) { LOCK_OPEN = false; showLock(); } else strip();
     } else if (ROLOCK) {
       ROLOCK = null; hideLock();
-      say('@' + 'friend'.length && 'Друг закончил работу, страница обновляется');
+      say('Друг закончил работу, страница обновляется');
       setTimeout(() => location.reload(), 900);
     }
   } catch (e) {}
@@ -325,7 +331,7 @@ async function act(a) {
     else if (name === 'tab') { TAB = p1; showMain(); }
     else if (name === 'pro') { const d = document.getElementById('fd-sheet'); if (d) d.close(); if (window.FoodPlan && window.FoodPlan.open) window.FoodPlan.open(); }
     else if (name === 'new') { F = { id: null, login: '', unl: true, days: '30', perms: { food: 1, sport: 1, habits: 1, profile: 0 } }; showForm(); }
-    else if (name === 'edit') { const s = L.sharing.find(x => String(x.id) === p1); if (!s) return; F = { id: s.id, login: s.login, unl: !s.days, days: String(s.days || 30), perms: Object.assign({}, s.perms) }; showForm(); }
+    else if (name === 'edit') { const s = L.sharing.find(x => String(x.id) === p1); if (!s) return; F = { id: s.id, login: s.login, status: s.status, unl: !s.days, days: String(s.days || 30), perms: Object.assign({}, s.perms) }; showForm(); }
     else if (name === 'perm') { readForm(); F.perms[p1] = parseInt(p2, 10); showForm(); }
     else if (name === 'unl') { readForm(); F.unl = document.getElementById('fd-unl').checked; showForm(); }
     else if (name === 'back2') { await load(); showMain(); }
@@ -336,11 +342,14 @@ async function act(a) {
       if (!F.id && F.login.length < 3) { say('Введите логин друга'); return; }
       if (F.id) await req('/api/friends/update', { id: F.id, perms: F.perms, days });
       else await req('/api/friends/invite', { login: F.login, perms: F.perms, days });
-      say(F.id ? 'Доступ обновлён' : 'Приглашение отправлено. Если такой пользователь существует, он увидит его');
-      TAB = 'share'; await load(); showMain();
+      await load();
+      const it = L.sharing.find(x => (F.id && x.id === F.id) || x.login.toLowerCase() === (F.login || '').toLowerCase());
+      TAB = it && it.status === 'accepted' ? 'share' : 'wait';
+      say(F.id ? 'Доступ обновлён' : 'Приглашение отправлено и появилось в разделе «Ожидают»');
+      showMain();
     }
     else if (name === 'accept' || name === 'decline') { await req('/api/friends/respond', { id: parseInt(p1, 10), accept: name === 'accept' }); say(name === 'accept' ? 'Приглашение принято' : 'Приглашение отклонено'); if (name === 'accept') TAB = 'mine'; await load(); showMain(); }
-    else if (name === 'revoke') { const ok = await ask('Закрыть доступ?', 'Доступ будет закрыт, текущая сессия (если есть) завершится.', [['y', 'Закрыть', 'pri'], ['n', 'Отмена', '']]); if (ok === 'y') { await req('/api/friends/revoke', { id: parseInt(p1, 10) }); await load(); } showMain(); }
+    else if (name === 'revoke') { const ok = await ask('Закрыть доступ?', 'Доступ будет закрыт или приглашение отменено, текущая сессия (если есть) завершится.', [['y', 'Подтвердить', 'pri'], ['n', 'Отмена', '']]); if (ok === 'y') { await req('/api/friends/revoke', { id: parseInt(p1, 10) }); await load(); } showMain(); }
     else if (name === 'kick') { await req('/api/friends/kick', { id: parseInt(p1, 10) }); say('Сессия друга закрыта'); await load(); showMain(); }
     else if (name === 'view') await openFriend(parseInt(p1, 10), 'read');
     else if (name === 'editmode') await openFriend(parseInt(p1, 10), 'edit');
@@ -351,7 +360,7 @@ async function act(a) {
     else if (name === 'lkick') { if (ROLOCK) { await req('/api/friends/kick', { id: ROLOCK.access_id }); ROLOCK = null; say('Сессия закрыта, можно работать'); } hideLock(); }
   } catch (e) {
     say(e.message);
-    if (name === 'send' || name === 'accept' || name === 'decline' || name === 'revoke' || name === 'kick') { try { await load(); showMain(); } catch (x) {} }
+    if (name === 'accept' || name === 'decline' || name === 'revoke' || name === 'kick') { try { await load(); showMain(); } catch (x) {} }
   }
 }
 document.addEventListener('click', e => {
