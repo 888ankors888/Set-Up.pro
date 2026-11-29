@@ -1,10 +1,10 @@
-"""Админ-панель Set-Up: метрики, статусы подписки, платежи, заметки, тарифы Free/Pro/Admin.
+"""Админ-панель Set-Up: метрики, статусы подписки, платежи, заметки, тарифы Free/Pro/Admin, промокоды.
 
 Доступ к админке только для аккаунта из ADMIN_LOGIN (по умолчанию ankors). Проверка идёт на сервере по токену входа,
 пароль нигде не хранится в коде: это обычный пароль аккаунта.
-Новым пользователям, выбравшим Pro (или не выбравшим ничего), даётся GIFT_DAYS дней Pro: у кого нет записи в admin_meta, срок
-считается от даты регистрации. Если при регистрации выбран Free — тариф Free без подарка, а месяц Pro
-доступен один раз позже (кнопка «Перейти на Pro — первый месяц бесплатно», /api/plan/gift).
+Подарочный Pro: для аккаунтов, созданных до GIFT_CUTOFF, — 30 дней (как обещали), для новых — GIFT_DAYS (14) дней.
+Если при регистрации выбран Free — тариф Free без подарка, а GIFT_DAYS дней Pro доступны один раз позже
+(/api/plan/gift). Промокоды (/api/promo/redeem) добавляют дни Pro поверх текущего срока и не тратят подарок.
 """
 import json
 import os
@@ -19,10 +19,13 @@ import auth_api as A
 
 STATUSES = ('free', 'trial', 'paid', 'vip', 'expired', 'blocked')
 DAY = 86400
-GIFT_DAYS = 30
+GIFT_DAYS = 14
+GIFT_DAYS_LEGACY = 30
+GIFT_CUTOFF = 1795964400
 GIFT_PLAN = 'Подарок'
 TAG_FREE = 'выбрал Free'
 TAG_USED = 'подарок использован'
+PROMO_RE = re.compile(r'^[A-ZА-ЯЁ0-9_\-]{2,32}$')
 _lock = threading.Lock()
 _ready = False
 _cache = {}
@@ -31,6 +34,10 @@ ENTRY_KEYS = re.compile(r'entr|meal|diary', re.I)
 
 def _admin_login():
     return os.environ.get('ADMIN_LOGIN', 'ankors').strip().lower()
+
+
+def _gift_days(created):
+    return GIFT_DAYS_LEGACY if created < GIFT_CUTOFF else GIFT_DAYS
 
 
 def _schema(cur):
@@ -43,6 +50,8 @@ def _schema(cur):
         cur.execute("CREATE TABLE IF NOT EXISTS admin_meta (user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT 'free', plan TEXT NOT NULL DEFAULT '', paid_until BIGINT, note TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL DEFAULT '[]', updated_at BIGINT NOT NULL DEFAULT 0)")
         cur.execute("CREATE TABLE IF NOT EXISTS admin_payments (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, amount DOUBLE PRECISION NOT NULL, currency TEXT NOT NULL DEFAULT 'RUB', plan TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', ts BIGINT NOT NULL)")
         cur.execute("CREATE TABLE IF NOT EXISTS plan_requests (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, months INT NOT NULL, status TEXT NOT NULL DEFAULT 'new', ts BIGINT NOT NULL, resolved BIGINT)")
+        cur.execute("CREATE TABLE IF NOT EXISTS promo_codes (code TEXT PRIMARY KEY, days INT NOT NULL, max_uses INT NOT NULL DEFAULT 0, used INT NOT NULL DEFAULT 0, valid_until BIGINT, active BOOLEAN NOT NULL DEFAULT TRUE, note TEXT NOT NULL DEFAULT '', created_at BIGINT NOT NULL DEFAULT 0)")
+        cur.execute("CREATE TABLE IF NOT EXISTS promo_redemptions (id BIGSERIAL PRIMARY KEY, code TEXT NOT NULL, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, ts BIGINT NOT NULL, UNIQUE (code, user_id))")
         cur.connection.commit()
         _ready = True
 
@@ -118,7 +127,7 @@ def _rows(cur):
     out = []
     for uid, login, created, email, twofa, u, status, paid_until, plan, note, tags in base:
         if status is None:
-            status, paid_until, plan = 'trial', created + GIFT_DAYS * DAY, GIFT_PLAN
+            status, paid_until, plan = 'trial', created + _gift_days(created) * DAY, GIFT_PLAN
         st = _cache.get((uid, u), empty)
         try:
             tg = json.loads(tags)
@@ -150,18 +159,19 @@ def _segment(rows, seg, now):
     return rows
 
 
-def _tier_info(login, created, meta, now):
+def _tier_info(login, created, meta, now, gift_used=False):
     """meta = (status, paid_until, plan) или None. Тариф: admin / pro / free."""
     if login.strip().lower() == _admin_login():
         return {'tier': 'admin', 'status': 'admin', 'plan': 'Admin', 'paid_until': None, 'days_left': None, 'gift': False, 'gift_expired': False, 'total_days': None}
-    status, until, plan = meta if meta else ('trial', created + GIFT_DAYS * DAY, GIFT_PLAN)
+    status, until, plan = meta if meta else ('trial', created + _gift_days(created) * DAY, GIFT_PLAN)
     gift = (plan or '') == GIFT_PLAN
     eff = _eff(status, until, now)
     tier = 'pro' if eff in ('paid', 'trial', 'vip') else 'free'
     days = None
     if until:
         days = max(0, -(-(until - now) // DAY)) if until >= now else 0
-    return {'tier': tier, 'status': eff, 'plan': plan or '', 'paid_until': until, 'days_left': days, 'gift': gift and tier == 'pro', 'gift_expired': gift and eff == 'expired', 'total_days': GIFT_DAYS if gift else None}
+    total = (GIFT_DAYS if gift_used else _gift_days(created)) if gift else None
+    return {'tier': tier, 'status': eff, 'plan': plan or '', 'paid_until': until, 'days_left': days, 'gift': gift and tier == 'pro', 'gift_expired': gift and eff == 'expired', 'total_days': total}
 
 
 class MetaIn(BaseModel):
@@ -201,6 +211,30 @@ class ResolveIn(BaseModel):
     currency: str = Field(default='RUB', max_length=8)
 
 
+class PromoIn(BaseModel):
+    code: str = Field(max_length=40)
+    days: int = Field(ge=1, le=3650)
+    max_uses: int = Field(default=0, ge=0, le=10000000)
+    valid_until: int | None = None
+    active: bool = True
+    note: str = Field(default='', max_length=200)
+
+
+class PromoDel(BaseModel):
+    code: str = Field(max_length=40)
+
+
+class RedeemIn(BaseModel):
+    code: str = Field(max_length=40)
+
+
+def _promo_code(raw):
+    code = re.sub(r'\s+', '', raw or '').upper()
+    if not PROMO_RE.match(code):
+        raise HTTPException(422, 'Промокод: 2–32 символа, буквы, цифры, «-» или «_»')
+    return code
+
+
 def _ensure_user(cur, uid):
     cur.execute('SELECT 1 FROM users WHERE id=%s', (uid,))
     if not cur.fetchone():
@@ -210,11 +244,26 @@ def _ensure_user(cur, uid):
 def _extend(cur, uid, created, days, plan, now):
     cur.execute('SELECT status, paid_until, plan FROM admin_meta WHERE user_id=%s', (uid,))
     row = cur.fetchone()
-    cur_until = row[1] if row and row[1] else (created + GIFT_DAYS * DAY if not row else 0)
+    cur_until = row[1] if row and row[1] else (created + _gift_days(created) * DAY if not row else 0)
     until = max(now, cur_until) + days * DAY
     status = 'vip' if row and row[0] == 'vip' else 'paid'
     new_plan = plan or ('Pro' if not row or row[2] == GIFT_PLAN else row[2])
     cur.execute('INSERT INTO admin_meta (user_id,status,plan,paid_until,updated_at) VALUES (%s,%s,%s,%s,%s) ON CONFLICT (user_id) DO UPDATE SET status=EXCLUDED.status, plan=EXCLUDED.plan, paid_until=EXCLUDED.paid_until, updated_at=EXCLUDED.updated_at', (uid, status, new_plan, until, now))
+    return until
+
+
+def _grant(cur, uid, created, days, label, now):
+    """Добавляет дни Pro поверх текущего срока (промокод). Оплаченный/VIP статус не меняется."""
+    cur.execute('SELECT status, paid_until, plan FROM admin_meta WHERE user_id=%s', (uid,))
+    row = cur.fetchone()
+    if row and row[0] == 'blocked':
+        raise HTTPException(403, 'Аккаунт заблокирован')
+    cur_until = row[1] if row and row[1] else (created + _gift_days(created) * DAY if not row else 0)
+    until = max(now, cur_until) + days * DAY
+    keep = bool(row and row[0] in ('paid', 'vip'))
+    status = row[0] if keep else 'trial'
+    plan = row[2] if keep else label
+    cur.execute('INSERT INTO admin_meta (user_id,status,plan,paid_until,updated_at) VALUES (%s,%s,%s,%s,%s) ON CONFLICT (user_id) DO UPDATE SET status=EXCLUDED.status, plan=EXCLUDED.plan, paid_until=EXCLUDED.paid_until, updated_at=EXCLUDED.updated_at', (uid, status, plan, until, now))
     return until
 
 
@@ -239,8 +288,9 @@ def install_admin_routes(app):
             rq = cur.fetchone()
         meta = tuple(mrow[:3]) if mrow else None
         tags = _tags(mrow[3]) if mrow else []
-        info = _tier_info(login, created, meta, now)
-        info['gift_available'] = info['tier'] == 'free' and TAG_FREE in tags and TAG_USED not in tags
+        info = _tier_info(login, created, meta, now, TAG_USED in tags)
+        info['gift_available'] = info['tier'] == 'free' and TAG_FREE in tags and TAG_USED not in tags and (mrow[2] or '') != GIFT_PLAN
+        info['gift_days'] = GIFT_DAYS
         info['pending'] = {'months': rq[0], 'ts': rq[1]} if rq else None
         info['server_time'] = now
         return info
@@ -270,7 +320,7 @@ def install_admin_routes(app):
             elif body.plan == 'free':
                 cur.execute('INSERT INTO admin_meta (user_id,status,plan,paid_until,tags,updated_at) VALUES (%s,%s,%s,NULL,%s,%s)', (uid, 'free', '', json.dumps([tag], ensure_ascii=False), now))
             else:
-                cur.execute('INSERT INTO admin_meta (user_id,status,plan,paid_until,tags,updated_at) VALUES (%s,%s,%s,%s,%s,%s)', (uid, 'trial', GIFT_PLAN, created + GIFT_DAYS * DAY, json.dumps([tag], ensure_ascii=False), now))
+                cur.execute('INSERT INTO admin_meta (user_id,status,plan,paid_until,tags,updated_at) VALUES (%s,%s,%s,%s,%s,%s)', (uid, 'trial', GIFT_PLAN, created + _gift_days(created) * DAY, json.dumps([tag], ensure_ascii=False), now))
         return {'ok': True}
 
     @app.post('/api/plan/gift')
@@ -284,12 +334,67 @@ def install_admin_routes(app):
             cur.execute('SELECT status, paid_until, plan, tags FROM admin_meta WHERE user_id=%s', (uid,))
             row = cur.fetchone()
             tags = _tags(row[3]) if row else []
-            if not row or TAG_FREE not in tags or TAG_USED in tags or _eff(row[0], row[1], now) in ('paid', 'trial', 'vip'):
-                raise HTTPException(409, 'Подарочный месяц недоступен')
+            if not row or TAG_FREE not in tags or TAG_USED in tags or (row[2] or '') == GIFT_PLAN or _eff(row[0], row[1], now) in ('paid', 'trial', 'vip'):
+                raise HTTPException(409, 'Подарочный период недоступен')
             until = now + GIFT_DAYS * DAY
             tags = (tags + [TAG_USED])[-10:]
             cur.execute('UPDATE admin_meta SET status=%s, plan=%s, paid_until=%s, tags=%s, updated_at=%s WHERE user_id=%s', ('trial', GIFT_PLAN, until, json.dumps(tags, ensure_ascii=False), now, uid))
-        return {'ok': True, 'paid_until': until}
+        return {'ok': True, 'paid_until': until, 'days': GIFT_DAYS}
+
+    @app.post('/api/promo/redeem')
+    def promo_redeem(body: RedeemIn, request: Request):
+        now = int(time.time())
+        code = _promo_code(body.code)
+        with A._conn() as c, c.cursor() as cur:
+            uid, login, _ = A._user_from(request, cur)
+            _schema(cur)
+            if login.strip().lower() == _admin_login():
+                raise HTTPException(409, 'У администратора уже есть всё')
+            cur.execute('SELECT days, max_uses, used, valid_until, active FROM promo_codes WHERE code=%s FOR UPDATE', (code,))
+            p = cur.fetchone()
+            if not p or not p[4]:
+                raise HTTPException(404, 'Промокод не найден')
+            days, max_uses, used, valid_until, _a = p
+            if valid_until and valid_until < now:
+                raise HTTPException(410, 'Срок действия промокода истёк')
+            if max_uses and used >= max_uses:
+                raise HTTPException(409, 'Промокод больше не действует')
+            cur.execute('SELECT 1 FROM promo_redemptions WHERE code=%s AND user_id=%s', (code, uid))
+            if cur.fetchone():
+                raise HTTPException(409, 'Вы уже использовали этот промокод')
+            cur.execute('SELECT created_at FROM users WHERE id=%s', (uid,))
+            created = cur.fetchone()[0]
+            until = _grant(cur, uid, created, days, ('Промокод ' + code)[:40], now)
+            cur.execute('INSERT INTO promo_redemptions (code, user_id, ts) VALUES (%s,%s,%s)', (code, uid, now))
+            cur.execute('UPDATE promo_codes SET used=used+1 WHERE code=%s', (code,))
+        return {'ok': True, 'days': days, 'paid_until': until}
+
+    @app.get('/api/admin/promos')
+    def admin_promos(request: Request):
+        with A._conn() as c, c.cursor() as cur:
+            _admin(request, cur)
+            cur.execute('SELECT code, days, max_uses, used, valid_until, active, note, created_at FROM promo_codes ORDER BY created_at DESC, code')
+            items = [{'code': cd, 'days': d, 'max_uses': m, 'used': u, 'valid_until': v, 'active': a, 'note': n, 'created_at': ca} for cd, d, m, u, v, a, n, ca in cur.fetchall()]
+        return {'items': items}
+
+    @app.post('/api/admin/promo')
+    def admin_promo_save(body: PromoIn, request: Request):
+        code = _promo_code(body.code)
+        now = int(time.time())
+        with A._conn() as c, c.cursor() as cur:
+            _admin(request, cur)
+            cur.execute('INSERT INTO promo_codes (code,days,max_uses,valid_until,active,note,created_at) VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (code) DO UPDATE SET days=EXCLUDED.days, max_uses=EXCLUDED.max_uses, valid_until=EXCLUDED.valid_until, active=EXCLUDED.active, note=EXCLUDED.note',
+                        (code, body.days, body.max_uses, body.valid_until, body.active, body.note.strip(), now))
+        return {'ok': True, 'code': code}
+
+    @app.post('/api/admin/promo/delete')
+    def admin_promo_delete(body: PromoDel, request: Request):
+        code = _promo_code(body.code)
+        with A._conn() as c, c.cursor() as cur:
+            _admin(request, cur)
+            cur.execute('DELETE FROM promo_redemptions WHERE code=%s', (code,))
+            cur.execute('DELETE FROM promo_codes WHERE code=%s', (code,))
+        return {'ok': True}
 
     @app.post('/api/plan/request')
     def plan_request(body: ReqIn, request: Request):
