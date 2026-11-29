@@ -1,7 +1,8 @@
-"""Админ-панель Set-Up: метрики, статусы подписки, платежи, заметки.
+"""Админ-панель Set-Up: метрики, статусы подписки, платежи, заметки, тарифы Free/Pro/Admin.
 
-Доступ только для аккаунта из ADMIN_LOGIN (по умолчанию ankors). Проверка идёт на сервере по токену входа,
+Доступ к админке только для аккаунта из ADMIN_LOGIN (по умолчанию ankors). Проверка идёт на сервере по токену входа,
 пароль нигде в коде не хранится: это обычный пароль аккаунта.
+Новым пользователям даётся GIFT_DAYS дней Pro: у кого нет записи в admin_meta, срок считается от даты регистрации.
 """
 import json
 import os
@@ -16,6 +17,8 @@ import auth_api as A
 
 STATUSES = ('free', 'trial', 'paid', 'vip', 'expired', 'blocked')
 DAY = 86400
+GIFT_DAYS = 30
+GIFT_PLAN = 'Подарок'
 _lock = threading.Lock()
 _ready = False
 _cache = {}
@@ -35,6 +38,7 @@ def _schema(cur):
             return
         cur.execute("CREATE TABLE IF NOT EXISTS admin_meta (user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT 'free', plan TEXT NOT NULL DEFAULT '', paid_until BIGINT, note TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL DEFAULT '[]', updated_at BIGINT NOT NULL DEFAULT 0)")
         cur.execute("CREATE TABLE IF NOT EXISTS admin_payments (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, amount DOUBLE PRECISION NOT NULL, currency TEXT NOT NULL DEFAULT 'RUB', plan TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', ts BIGINT NOT NULL)")
+        cur.execute("CREATE TABLE IF NOT EXISTS plan_requests (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, months INT NOT NULL, status TEXT NOT NULL DEFAULT 'new', ts BIGINT NOT NULL, resolved BIGINT)")
         cur.connection.commit()
         _ready = True
 
@@ -88,7 +92,7 @@ def _eff(status, paid_until, now):
 
 def _rows(cur):
     now = int(time.time())
-    cur.execute("SELECT u.id, u.login, u.created_at, COALESCE(u.email,''), u.twofa, COALESCE(d.updated_at,0), COALESCE(m.status,'free'), m.paid_until, COALESCE(m.plan,''), COALESCE(m.note,''), COALESCE(m.tags,'[]') FROM users u LEFT JOIN user_data d ON d.user_id=u.id LEFT JOIN admin_meta m ON m.user_id=u.id WHERE lower(u.login)<>%s ORDER BY u.id", (_admin_login(),))
+    cur.execute("SELECT u.id, u.login, u.created_at, COALESCE(u.email,''), u.twofa, COALESCE(d.updated_at,0), m.status, m.paid_until, COALESCE(m.plan,''), COALESCE(m.note,''), COALESCE(m.tags,'[]') FROM users u LEFT JOIN user_data d ON d.user_id=u.id LEFT JOIN admin_meta m ON m.user_id=u.id WHERE lower(u.login)<>%s ORDER BY u.id", (_admin_login(),))
     base = cur.fetchall()
     upd = {r[0]: r[5] for r in base}
     need = [uid for uid, u in upd.items() if u and (uid, u) not in _cache]
@@ -101,6 +105,8 @@ def _rows(cur):
     empty = _stats('')
     out = []
     for uid, login, created, email, twofa, u, status, paid_until, plan, note, tags in base:
+        if status is None:
+            status, paid_until, plan = 'trial', created + GIFT_DAYS * DAY, GIFT_PLAN
         st = _cache.get((uid, u), empty)
         try:
             tg = json.loads(tags)
@@ -132,6 +138,20 @@ def _segment(rows, seg, now):
     return rows
 
 
+def _tier_info(login, created, meta, now):
+    """meta = (status, paid_until, plan) или None. Тариф: admin / pro / free."""
+    if login.strip().lower() == _admin_login():
+        return {'tier': 'admin', 'status': 'admin', 'plan': 'Admin', 'paid_until': None, 'days_left': None, 'gift': False, 'gift_expired': False, 'total_days': None}
+    status, until, plan = meta if meta else ('trial', created + GIFT_DAYS * DAY, GIFT_PLAN)
+    gift = (plan or '') == GIFT_PLAN
+    eff = _eff(status, until, now)
+    tier = 'pro' if eff in ('paid', 'trial', 'vip') else 'free'
+    days = None
+    if until:
+        days = max(0, -(-(until - now) // DAY)) if until >= now else 0
+    return {'tier': tier, 'status': eff, 'plan': plan or '', 'paid_until': until, 'days_left': days, 'gift': gift and tier == 'pro', 'gift_expired': gift and eff == 'expired', 'total_days': GIFT_DAYS if gift else None}
+
+
 class MetaIn(BaseModel):
     user_id: int
     status: str
@@ -154,10 +174,36 @@ class UidIn(BaseModel):
     user_id: int
 
 
+class ChooseIn(BaseModel):
+    plan: str = Field(max_length=8)
+
+
+class ReqIn(BaseModel):
+    months: int = Field(ge=1, le=24)
+
+
+class ResolveIn(BaseModel):
+    id: int
+    approve: bool
+    amount: float | None = Field(default=None, ge=0, le=10000000)
+    currency: str = Field(default='RUB', max_length=8)
+
+
 def _ensure_user(cur, uid):
     cur.execute('SELECT 1 FROM users WHERE id=%s', (uid,))
     if not cur.fetchone():
         raise HTTPException(404, 'Пользователь не найден')
+
+
+def _extend(cur, uid, created, days, plan, now):
+    cur.execute('SELECT status, paid_until, plan FROM admin_meta WHERE user_id=%s', (uid,))
+    row = cur.fetchone()
+    cur_until = row[1] if row and row[1] else (created + GIFT_DAYS * DAY if not row else 0)
+    until = max(now, cur_until) + days * DAY
+    status = 'vip' if row and row[0] == 'vip' else 'paid'
+    new_plan = plan or ('Pro' if not row or row[2] == GIFT_PLAN else row[2])
+    cur.execute('INSERT INTO admin_meta (user_id,status,plan,paid_until,updated_at) VALUES (%s,%s,%s,%s,%s) ON CONFLICT (user_id) DO UPDATE SET status=EXCLUDED.status, plan=EXCLUDED.plan, paid_until=EXCLUDED.paid_until, updated_at=EXCLUDED.updated_at', (uid, status, new_plan, until, now))
+    return until
 
 
 def install_admin_routes(app):
@@ -166,6 +212,88 @@ def install_admin_routes(app):
         with A._conn() as c, c.cursor() as cur:
             _, login, _ = A._user_from(request, cur)
         return {'admin': login.strip().lower() == _admin_login()}
+
+    @app.get('/api/plan/me')
+    def plan_me(request: Request):
+        now = int(time.time())
+        with A._conn() as c, c.cursor() as cur:
+            uid, login, _ = A._user_from(request, cur)
+            _schema(cur)
+            cur.execute('SELECT created_at FROM users WHERE id=%s', (uid,))
+            created = cur.fetchone()[0]
+            cur.execute('SELECT status, paid_until, plan FROM admin_meta WHERE user_id=%s', (uid,))
+            meta = cur.fetchone()
+            cur.execute("SELECT months, ts FROM plan_requests WHERE user_id=%s AND status='new' ORDER BY ts DESC LIMIT 1", (uid,))
+            rq = cur.fetchone()
+        info = _tier_info(login, created, meta, now)
+        info['pending'] = {'months': rq[0], 'ts': rq[1]} if rq else None
+        info['server_time'] = now
+        return info
+
+    @app.post('/api/plan/choose')
+    def plan_choose(body: ChooseIn, request: Request):
+        if body.plan not in ('free', 'pro'):
+            raise HTTPException(422, 'Неизвестный тариф')
+        now = int(time.time())
+        tag = 'выбрал ' + ('Pro' if body.plan == 'pro' else 'Free')
+        with A._conn() as c, c.cursor() as cur:
+            uid, _, _ = A._user_from(request, cur)
+            _schema(cur)
+            cur.execute('SELECT created_at FROM users WHERE id=%s', (uid,))
+            created = cur.fetchone()[0]
+            if now - created > 2 * DAY:
+                return {'ok': False}
+            cur.execute('SELECT tags FROM admin_meta WHERE user_id=%s', (uid,))
+            row = cur.fetchone()
+            if row:
+                try:
+                    tags = json.loads(row[0])
+                except Exception:
+                    tags = []
+                tags = [t for t in tags if not str(t).startswith('выбрал ')][:9] + [tag]
+                cur.execute('UPDATE admin_meta SET tags=%s, updated_at=%s WHERE user_id=%s', (json.dumps(tags, ensure_ascii=False), now, uid))
+            else:
+                cur.execute('INSERT INTO admin_meta (user_id,status,plan,paid_until,tags,updated_at) VALUES (%s,%s,%s,%s,%s,%s)', (uid, 'trial', GIFT_PLAN, created + GIFT_DAYS * DAY, json.dumps([tag], ensure_ascii=False), now))
+        return {'ok': True}
+
+    @app.post('/api/plan/request')
+    def plan_request(body: ReqIn, request: Request):
+        now = int(time.time())
+        with A._conn() as c, c.cursor() as cur:
+            uid, _, _ = A._user_from(request, cur)
+            _schema(cur)
+            cur.execute("SELECT id FROM plan_requests WHERE user_id=%s AND status='new'", (uid,))
+            if cur.fetchone():
+                cur.execute("UPDATE plan_requests SET months=%s, ts=%s WHERE user_id=%s AND status='new'", (body.months, now, uid))
+            else:
+                cur.execute('INSERT INTO plan_requests (user_id, months, ts) VALUES (%s,%s,%s)', (uid, body.months, now))
+        return {'ok': True, 'months': body.months, 'ts': now}
+
+    @app.get('/api/admin/requests')
+    def admin_requests(request: Request):
+        with A._conn() as c, c.cursor() as cur:
+            _admin(request, cur)
+            cur.execute('SELECT r.id, r.user_id, u.login, r.months, r.status, r.ts, r.resolved FROM plan_requests r JOIN users u ON u.id=r.user_id ORDER BY (r.status=%s) DESC, r.ts DESC LIMIT 200', ('new',))
+            items = [{'id': i, 'user_id': uid, 'login': lg, 'months': m, 'status': s, 'ts': t, 'resolved': rs} for i, uid, lg, m, s, t, rs in cur.fetchall()]
+        return {'items': items}
+
+    @app.post('/api/admin/request/resolve')
+    def admin_resolve(body: ResolveIn, request: Request):
+        now = int(time.time())
+        until = None
+        with A._conn() as c, c.cursor() as cur:
+            _admin(request, cur)
+            cur.execute("SELECT r.user_id, r.months, u.created_at FROM plan_requests r JOIN users u ON u.id=r.user_id WHERE r.id=%s AND r.status='new'", (body.id,))
+            row = cur.fetchone()
+            if not row:
+                raise HTTPException(404, 'Заявка не найдена или уже обработана')
+            uid, months, created = row
+            if body.approve:
+                until = _extend(cur, uid, created, months * 30, 'Pro', now)
+                if body.amount and body.amount > 0:
+                    cur.execute('INSERT INTO admin_payments (user_id,amount,currency,plan,note,ts) VALUES (%s,%s,%s,%s,%s,%s)', (uid, body.amount, body.currency.strip().upper() or 'RUB', 'Pro', 'заявка #%d' % body.id, now))
+            cur.execute('UPDATE plan_requests SET status=%s, resolved=%s WHERE id=%s', ('done' if body.approve else 'rejected', now, body.id))
+        return {'ok': True, 'paid_until': until}
 
     @app.get('/api/admin/overview')
     def admin_overview(request: Request):
@@ -179,6 +307,8 @@ def install_admin_routes(app):
             payers = cur.fetchone()[0]
             cur.execute("SELECT to_char(to_timestamp(ts),'YYYY-MM'), currency, SUM(amount) FROM admin_payments GROUP BY 1,2 ORDER BY 1 DESC LIMIT 24")
             months = [{'m': m, 'cur': cu, 'sum': s} for m, cu, s in cur.fetchall()]
+            cur.execute("SELECT COUNT(*) FROM plan_requests WHERE status='new'")
+            reqs = cur.fetchone()[0]
         total = len(rows)
         sign = {}
         for r in rows:
@@ -198,6 +328,8 @@ def install_admin_routes(app):
             {'k': 'Отмечают привычки', 'n': sum(1 for r in rows if r['habit_days'] > 0)},
             {'k': 'Есть план спорта', 'n': sum(1 for r in rows if r['sport'])},
         ]
+        att = {k: len(_segment(rows, k, now)) for k in ('expiring', 'expired', 'inactive', 'nodata', 'trial')}
+        att['requests'] = reqs
         return {
             'total': total,
             'new_24h': sum(1 for r in rows if r['created'] >= now - DAY),
@@ -217,7 +349,7 @@ def install_admin_routes(app):
             'twofa': sum(1 for r in rows if r['twofa']),
             'emails': sum(1 for r in rows if r['email']),
             'avg_size_kb': round(sum(r['size'] for r in rows) / total / 1024, 1) if total else 0,
-            'attention': {k: len(_segment(rows, k, now)) for k in ('expiring', 'expired', 'inactive', 'nodata', 'trial')},
+            'attention': att,
             'server_time': now,
         }
 
@@ -273,13 +405,9 @@ def install_admin_routes(app):
             _ensure_user(cur, body.user_id)
             cur.execute('INSERT INTO admin_payments (user_id,amount,currency,plan,note,ts) VALUES (%s,%s,%s,%s,%s,%s)', (body.user_id, body.amount, body.currency.strip().upper() or 'RUB', body.plan.strip(), body.note.strip(), now))
             if body.extend_days:
-                cur.execute('SELECT status, paid_until, plan FROM admin_meta WHERE user_id=%s', (body.user_id,))
-                row = cur.fetchone()
-                cur_until = (row[1] if row and row[1] else 0)
-                until = max(now, cur_until) + body.extend_days * DAY
-                status = 'vip' if row and row[0] == 'vip' else 'paid'
-                plan = body.plan.strip() or (row[2] if row else '')
-                cur.execute('INSERT INTO admin_meta (user_id,status,plan,paid_until,updated_at) VALUES (%s,%s,%s,%s,%s) ON CONFLICT (user_id) DO UPDATE SET status=EXCLUDED.status, plan=EXCLUDED.plan, paid_until=EXCLUDED.paid_until, updated_at=EXCLUDED.updated_at', (body.user_id, status, plan, until, now))
+                cur.execute('SELECT created_at FROM users WHERE id=%s', (body.user_id,))
+                created = cur.fetchone()[0]
+                until = _extend(cur, body.user_id, created, body.extend_days, body.plan.strip(), now)
         return {'ok': True, 'paid_until': until}
 
     @app.post('/api/admin/user/revoke')
