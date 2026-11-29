@@ -5,6 +5,7 @@ Pro на REF_INVITED_DAYS дней в совокупности (не сумми�
 пригласивший — +REF_INVITER_DAYS дней Pro за каждого (не более REF_INVITER_MAX друзей, дни прибавляются к сроку).
 Защита: нельзя пригласить самого себя, один аккаунт — одно приглашение, бонус только для аккаунтов не старше REF_WINDOW.
 """
+import logging
 import secrets
 import threading
 import time
@@ -86,6 +87,12 @@ def _ensure_days(cur, uid, created, days, label, now):
 
 
 def install_referral_routes(app):
+    try:
+        from friends_api import install_friends_routes
+        install_friends_routes(app)
+    except Exception:
+        logging.getLogger('uvicorn.error').exception('friends_api disabled')
+
     @app.get('/api/ref/me')
     def ref_me(request: Request):
         now = int(time.time())
