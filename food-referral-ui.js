@@ -1,11 +1,11 @@
-/* Рядом с логином в «Мои данные»: кнопка «Совместный доступ» и кнопка «поделиться» (реферальная программа,
+/* Ряд с логином в «Мои данные»: кнопка «Совместный доступ» и кнопка «поделиться» (реферальная программа,
    открывается через food-referral.js по атрибуту data-fr="open"). Кнопка настроек (шестерёнка) удалена.
-   Также подгружает food-friends.js (раздел «Совместный доступ»). */
+   Также подгружает food-friends.js (раздел «Совместный доступ», группы контактов и мини-чат). */
 (() => {
 'use strict';
 if (window.__foodRefUi) return;
 window.__foodRefUi = true;
-if (!document.getElementById('food-friends-js')) { const s = document.createElement('script'); s.id = 'food-friends-js'; s.src = 'food-friends.js?v=10'; document.head.appendChild(s); }
+if (!document.getElementById('food-friends-js')) { const s = document.createElement('script'); s.id = 'food-friends-js'; s.src = 'food-friends.js?v=11'; document.head.appendChild(s); }
 const TITLE = 'Реферальная программа';
 const ACC_TITLE = 'Совместный доступ';
 const SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';

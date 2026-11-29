@@ -1,8 +1,10 @@
-/* «Совместный доступ»: две вкладки («Доступ ко мне», «Войти в другой аккаунт») с иконками, уровни по разделам (питание, спорт, привычки, «Мои данные»):
+/* «Совместный доступ»: две вкладки («Доступ ко мне», «Войти в другой аккаунт») с иконками, группы контактов в обеих вкладках, мини-чат между аккаунтами,
+   уровни по разделам (питание, спорт, привычки, «Мои данные»):
    Скрыть (0) — раздел другу недоступен (в меню отмечен крестиком, при нажатии — окно с доступными разделами),
    Только чтение (1) — можно смотреть, но не менять, Полный доступ (2) — весь функционал раздела.
    Вход открывает первый доступный раздел (Питание → Спорт → Привычки → Мои данные), при выходе друг попадает в «Мои данные» своего аккаунта.
-   Данные владельца живут только в памяти страницы (подмена localStorage), синхронизация вашего аккаунта на это время блокируется. */
+   Данные владельца живут только в памяти страницы (подмена localStorage), синхронизация вашего аккаунта на это время блокируется.
+   Группы и чат работают через backend/social_api.py; если сервер их ещё не обновил, кнопки групп и чата не показываются. */
 (() => {
 'use strict';
 if (window.__foodFriends) return;
@@ -22,6 +24,8 @@ const TAB_ICON = {
   share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="15" cy="8" r="3.2"/><path d="M9 20v-1a6 6 0 0 1 12 0v1"/><path d="M2 12h6M5.5 9l2.5 3-2.5 3"/></svg>',
   mine: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5"/><path d="M4 12h10M10.5 8l3.5 4-3.5 4"/></svg>'
 };
+const FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+const SEND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>';
 const secKey = k => {
   const s = String(k).toLowerCase();
   if (s === 'profile' || s === 'weights') return 'profile';
@@ -54,10 +58,15 @@ css.id = 'food-friends-style';
 css.textContent = `
 .fd-tabs{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:4px 0 10px}.fd-tabs button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:6px 8px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.04);color:inherit;font:700 12.5px/1.15 system-ui,sans-serif;cursor:pointer;overflow-wrap:anywhere}.fd-tabs button svg{flex:none;width:18px;height:18px}.fd-tabs button.on{background:#c6f85c;color:#0a1914;border-color:#c6f85c}.fd-tabs i{font-style:normal;color:#ff7a7a;margin-left:2px}.fd-tabs button.on i{color:#0a1914}
 .fd-item{padding:12px;border-radius:16px;background:linear-gradient(160deg,#16403a,#0e2822);border:1px solid rgba(178,232,207,.18);margin:8px 0}.fd-item b{font-size:16px}.fd-item small{display:block;color:#98b5aa;margin-top:2px;font-size:12.5px;line-height:1.4}.fd-item .st{float:right;max-width:55%;text-align:right;font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:rgba(198,248,92,.14);color:#c6f85c}.fd-item .st.bad{background:rgba(255,207,92,.16);color:#ffcf5c}.fd-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.fd-acts button{flex:1;min-width:110px;min-height:40px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.05);color:#eef7f2;font:700 13px system-ui,sans-serif;cursor:pointer}.fd-acts button.pri{background:#c6f85c;color:#0a1914;border:0}.fd-acts button.bad{color:#ff8a7a}.fd-acts button:disabled{opacity:.5}
+.fd-u{display:inline-block;min-width:18px;margin-left:6px;padding:1px 6px;border-radius:99px;background:#ff5a5a;color:#fff;font:800 11px/16px system-ui,sans-serif;font-style:normal}
+.fd-tool{margin:2px 0 8px}.fd-tool button{width:100%;min-height:40px;border-radius:12px;border:1px dashed rgba(198,248,92,.5);background:rgba(198,248,92,.06);color:#c6f85c;font:700 13px system-ui,sans-serif;cursor:pointer}
+.fd-ghead{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:14px 0 4px;padding:8px 10px;border-radius:12px;background:rgba(198,248,92,.08);border:1px solid rgba(198,248,92,.22)}.fd-ghead svg{flex:none;width:18px;height:18px;color:#c6f85c}.fd-ghead b{flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}.fd-ghead>span{font-size:12px;color:#98b5aa}.fd-ghead.plain{background:none;border-color:transparent}.fd-gact{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}.fd-gact button{padding:5px 10px;border-radius:9px;border:1px solid rgba(178,232,207,.25);background:transparent;color:#c6dccf;font:600 11.5px system-ui,sans-serif;cursor:pointer}.fd-gact button.bad{color:#ff8a7a}.fd-gempty{margin:4px 2px 8px}
 .fd-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.fd-seg button{padding:9px 3px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.04);color:inherit;font:700 11.5px/1.15 system-ui,sans-serif;cursor:pointer}.fd-seg button.on{background:#c6f85c;color:#0a1914;border-color:#c6f85c}.fd-row{margin:10px 0}.fd-row>b{display:block;margin:0 0 5px;font-size:13px}
-#fd-sheet input[type=text],#fd-sheet input[type=number]{display:block;width:100%;padding:12px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:#08140f;color:#fff;font-size:16px;margin:4px 0}.fd-unl{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:14px}.fd-unl input{width:auto!important;margin:0!important}
+#fd-sheet input[type=text],#fd-sheet input[type=number],#fd-modal input[type=text]{display:block;width:100%;padding:12px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:#08140f;color:#fff;font-size:16px;margin:4px 0}.fd-unl{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:14px}.fd-unl input{width:auto!important;margin:0!important}
 .fd-err{min-height:18px;margin:4px 0 0;font-size:13px;line-height:1.35;color:#ff8a7a}
 .fd-note{padding:10px 12px;border-radius:14px;background:rgba(255,207,92,.1);border:1px solid rgba(255,207,92,.3);font-size:13px;margin:8px 0}
+.fd-msgs{display:flex;flex-direction:column;gap:6px;height:min(50vh,420px);overflow-y:auto;padding:4px 2px;margin-bottom:8px}.fd-m{max-width:84%;padding:8px 11px;border-radius:14px;font-size:14.5px;line-height:1.35;overflow-wrap:anywhere}.fd-m.me{align-self:flex-end;background:#c6f85c;color:#0a1914;border-bottom-right-radius:4px}.fd-m.th{align-self:flex-start;background:#173a33;color:#eef7f2;border:1px solid rgba(178,232,207,.16);border-bottom-left-radius:4px}.fd-m i{display:block;margin-top:2px;font-style:normal;font-size:10.5px;opacity:.65;text-align:right}
+.fd-comp{display:flex;gap:8px;align-items:center}#fd-sheet .fd-comp input[type=text]{flex:1;min-width:0;width:auto!important;margin:0!important}.fd-send{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:#c6f85c;color:#0a1914;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}.fd-send svg{width:20px;height:20px}
 #fd-modal .fp-bar{flex-direction:column;align-items:stretch}#fd-modal .fp-bar .fp-btn{width:100%}
 #fd-bar{position:fixed;top:0;left:0;right:0;z-index:9000;display:flex;align-items:center;gap:8px;min-height:34px;box-sizing:border-box;padding:calc(3px + env(safe-area-inset-top)) 10px 3px;background:rgba(10,24,20,.9);border-bottom:1px solid rgba(178,232,207,.14);color:#9db8ad;font:12px system-ui,sans-serif;backdrop-filter:blur(8px)}#fd-bar .fd-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fd-bar b{color:#d4e6dd;font-weight:700}#fd-bar .fd-tm{font-variant-numeric:tabular-nums;color:#7f9b90;margin-left:6px}#fd-bar .fd-lv{flex:none;padding:2px 8px;border-radius:99px;border:1px solid rgba(178,232,207,.28);color:#c6dccf;font-size:11px;white-space:nowrap}#fd-bar .fd-end{flex:none;border:1px solid rgba(178,232,207,.22);background:transparent;color:#b9d0c6;border-radius:9px;padding:4px 9px;font:600 11.5px system-ui,sans-serif;cursor:pointer}.fd-av{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid rgba(178,232,207,.35);background:#123229;color:#b9d0c6;font:700 12px system-ui;cursor:pointer;padding:0;overflow:hidden;display:flex;align-items:center;justify-content:center}.fd-av img{width:100%;height:100%;object-fit:cover}
 #fd-menu{position:fixed;top:calc(40px + env(safe-area-inset-top));right:10px;z-index:9001;width:min(300px,calc(100vw - 20px));padding:14px;border-radius:18px;background:#0d2620;border:1px solid rgba(178,232,207,.25);color:#eef7f2;font:14px system-ui,sans-serif;box-shadow:0 18px 40px rgba(0,0,0,.6)}#fd-menu p{margin:0 0 10px;color:#bcd3c9;font-size:13px}#fd-menu button{display:block;width:100%;min-height:44px;border-radius:12px;border:0;background:linear-gradient(135deg,#dcff85,#b5ec3f);color:#0a1914;font:800 14px system-ui,sans-serif;cursor:pointer}
@@ -80,7 +89,10 @@ function dlg(id) {
   d = document.createElement('dialog');
   d.id = id;
   document.body.appendChild(d);
-  if (id === 'fd-sheet') d.addEventListener('click', e => { if (e.target === d) d.close(); });
+  if (id === 'fd-sheet') {
+    d.addEventListener('click', e => { if (e.target === d) d.close(); });
+    d.addEventListener('close', () => { if (CH) { stopChat(); refreshBadge(); } });
+  }
   return d;
 }
 const head = (title, sub, close) => '<div class="fp-grab"></div><div class="fp-head"><div><div class="fp-eye">Доступ</div><h3>' + esc(title) + '</h3>' + (sub ? '<div class="fp-sub">' + esc(sub) + '</div>' : '') + '</div>' + (close === false ? '' : '<button type="button" class="fp-x" data-fd="close" aria-label="Закрыть">✕</button>') + '</div>';
@@ -94,11 +106,32 @@ function ask(title, text, buttons) {
     if (!d.open) d.showModal();
   });
 }
+function promptName(title, val) {
+  return new Promise(res => {
+    const d = dlg('fd-modal');
+    d.innerHTML = head(title, '', false) + '<div class="fp-body"><input type="text" id="fd-gname" maxlength="30" placeholder="Название группы" autocomplete="off" value="' + esc(val || '') + '"></div><div class="fp-bar"><button type="button" class="fp-btn pri" data-fd-ans="ok">Сохранить</button><button type="button" class="fp-btn" data-fd-ans="x">Отмена</button></div>';
+    d.oncancel = e => e.preventDefault();
+    d.onclick = e => {
+      const b = e.target.closest('[data-fd-ans]'); if (!b) return;
+      const inp = document.getElementById('fd-gname');
+      const v = inp ? inp.value.trim() : '';
+      d.onclick = null; d.close();
+      res(b.dataset.fdAns === 'ok' && v ? v : null);
+    };
+    if (!d.open) d.showModal();
+  });
+}
 
-/* ---------- Списки и форма ---------- */
-let L = null, TAB = 'share', F = null;
-async function load() { L = await req('/api/friends/list'); dot(); }
-function dot() { const n = L ? L.invites_in.length : 0; const b = document.getElementById('fa-box'); if (b) b.classList.toggle('fd-dot', n > 0); }
+/* ---------- Списки, группы и форма ---------- */
+let L = null, G = null, T = null, CH = null, TAB = 'share', F = null;
+async function load() {
+  L = await req('/api/friends/list');
+  try { G = (await req('/api/friends/groups')).groups; } catch (e) { G = null; }
+  try { T = await req('/api/chat/threads'); T.map = {}; T.threads.forEach(x => { T.map[x.login.toLowerCase()] = x; }); } catch (e) { T = null; }
+  dot();
+}
+function dot() { const n = (L ? L.invites_in.length : 0) + (T ? T.unread : 0); const b = document.getElementById('fa-box'); if (b) b.classList.toggle('fd-dot', n > 0); }
+const unreadOf = login => (T && T.map[String(login).toLowerCase()]) ? T.map[String(login).toLowerCase()].unread : 0;
 const permSum = p => SEC.map(([k, n]) => n + ': ' + (p[k] > 0 ? lvTxt(p[k]) : 'скрыто')).join(' · ');
 function expTxt(expires, days, pending) {
   if (pending) return days ? 'на ' + days + ' ' + dword(days) + ' после принятия' : 'бессрочно';
@@ -108,25 +141,49 @@ function expTxt(expires, days, pending) {
 }
 const REASON = { expired: 'Срок истёк', owner_not_pro: 'Приостановлен: у владельца нет Pro' };
 
+const chatBtn = (login, ok) => (T && ok) ? '<button data-fd="chat:' + encodeURIComponent(login) + '">Написать' + (unreadOf(login) ? '<i class="fd-u">' + unreadOf(login) + '</i>' : '') + '</button>' : '';
+const groupBtn = (id, kind) => G ? '<button data-fd="gset:' + id + ':' + kind + '">В группу</button>' : '';
+function shareItem(s) {
+  const pend = s.status === 'pending';
+  return '<div class="fd-item"><span class="st' + (pend ? ' bad' : '') + '">' + (pend ? 'Ожидает ответа' : 'Активен') + '</span><b>@' + esc(s.login) + '</b><small>' + esc(permSum(s.perms)) + '<br>Срок: ' + expTxt(s.expires, s.days, pend) + (s.session ? '<br>Сейчас в сессии: ' + (s.session.mode === 'edit' ? 'редактирование' : 'просмотр') : '') + '</small><div class="fd-acts"><button data-fd="edit:' + s.id + '">Изменить</button>' + chatBtn(s.login, !pend) + groupBtn(s.id, 'share') + (s.session ? '<button data-fd="kick:' + s.id + '">Закрыть сессию</button>' : '') + '<button class="bad" data-fd="revoke:' + s.id + '">' + (pend ? 'Отменить приглашение' : 'Закрыть доступ') + '</button></div></div>';
+}
+function sharedItem(s) {
+  const bad = !!s.reason;
+  return '<div class="fd-item"><span class="st' + (bad ? ' bad' : '') + '">' + (bad ? 'Недоступно' : 'Открыто') + '</span><b>@' + esc(s.login) + '</b><small>' + esc(permSum(s.perms)) + '<br>Срок: ' + expTxt(s.expires, s.days, false) + (bad ? '<br>' + esc(REASON[s.reason] || 'Доступ недоступен') : '') + (s.busy_by ? '<br>Сейчас работает @' + esc(s.busy_by) : '') + '</small><div class="fd-acts"><button class="pri" data-fd="enter:' + s.id + '"' + (bad ? ' disabled' : '') + '>Войти в аккаунт</button>' + chatBtn(s.login, true) + groupBtn(s.id, 'mine') + '<button class="bad" data-fd="unlink:' + s.id + '">Отвязаться</button></div></div>';
+}
+function groupHead(g, n, kind) {
+  return '<div class="fd-ghead">' + FOLDER + '<b>' + esc(g.name) + '</b><span>' + n + '</span><div class="fd-gact">' + (kind === 'share' ? '<button data-fd="gperm:' + g.id + '">Права группы</button>' : '') + '<button data-fd="grename:' + g.id + '">Название</button><button class="bad" data-fd="gdel:' + g.id + '">Удалить группу</button></div></div>';
+}
+function grouped(kind, list, render) {
+  if (!G) return list.map(render).join('');
+  const groups = G.filter(g => g.kind === kind);
+  const used = new Set();
+  let out = '';
+  groups.forEach(g => {
+    const mem = list.filter(x => g.members.indexOf(x.id) >= 0);
+    mem.forEach(x => used.add(x.id));
+    out += groupHead(g, mem.length, kind) + (mem.length ? mem.map(render).join('') : '<p class="fp-sub fd-gempty">В группе пока никого. Нажмите «В группу» у нужного человека.</p>');
+  });
+  const rest = list.filter(x => !used.has(x.id));
+  if (rest.length) out += (groups.length ? '<div class="fd-ghead plain"><b>Без группы</b><span>' + rest.length + '</span></div>' : '') + rest.map(render).join('');
+  return out;
+}
+const toolbar = () => G ? '<div class="fd-tool"><button type="button" data-fd="gnew">＋ Создать группу</button></div>' : '';
+
 function tabHTML() {
   if (TAB === 'share') {
     const note = L.pro ? '' : '<div class="fd-note">Открывать доступ можно на тарифе Pro. Принимать чужие приглашения можно и на Free.<div class="fd-acts"><button class="pri" data-fd="pro">Узнать о Pro</button></div></div>';
-    const items = L.sharing.map(s => {
-      const pend = s.status === 'pending';
-      return '<div class="fd-item"><span class="st' + (pend ? ' bad' : '') + '">' + (pend ? 'Ожидает ответа' : 'Активен') + '</span><b>@' + esc(s.login) + '</b><small>' + esc(permSum(s.perms)) + '<br>Срок: ' + expTxt(s.expires, s.days, pend) + (s.session ? '<br>Сейчас в сессии: ' + (s.session.mode === 'edit' ? 'редактирование' : 'просмотр') : '') + '</small><div class="fd-acts"><button data-fd="edit:' + s.id + '">Изменить</button>' + (s.session ? '<button data-fd="kick:' + s.id + '">Закрыть сессию</button>' : '') + '<button class="bad" data-fd="revoke:' + s.id + '">' + (pend ? 'Отменить приглашение' : 'Закрыть доступ') + '</button></div></div>';
-    }).join('');
-    return note + (items || (L.pro ? '<p class="fp-sub">Вы никому не открыли доступ. Нажмите «Открыть доступ».</p>' : ''));
+    const items = grouped('share', L.sharing, shareItem);
+    return note + toolbar() + (L.sharing.length ? items : (L.pro ? '<p class="fp-sub">Вы никому не открыли доступ. Нажмите «Открыть доступ».</p>' : ''));
   }
   const incoming = L.invites_in.map(i => '<div class="fd-item"><span class="st bad">Ожидает вашего действия</span><b>@' + esc(i.login) + '</b><small>Хочет открыть вам доступ к своей странице.<br>' + esc(permSum(i.perms)) + '<br>Срок: ' + expTxt(null, i.days, true) + '</small><div class="fd-acts"><button class="pri" data-fd="accept:' + i.id + '">Принять</button><button data-fd="decline:' + i.id + '">Отклонить</button></div></div>').join('');
-  const given = L.shared.map(s => {
-    const bad = !!s.reason;
-    return '<div class="fd-item"><span class="st' + (bad ? ' bad' : '') + '">' + (bad ? 'Недоступно' : 'Открыто') + '</span><b>@' + esc(s.login) + '</b><small>' + esc(permSum(s.perms)) + '<br>Срок: ' + expTxt(s.expires, s.days, false) + (bad ? '<br>' + esc(REASON[s.reason] || 'Доступ недоступен') : '') + (s.busy_by ? '<br>Сейчас работает @' + esc(s.busy_by) : '') + '</small><div class="fd-acts"><button class="pri" data-fd="enter:' + s.id + '"' + (bad ? ' disabled' : '') + '>Войти в аккаунт</button><button class="bad" data-fd="unlink:' + s.id + '">Отвязаться</button></div></div>';
-  }).join('');
-  return (incoming + given) || '<p class="fp-sub">Никто пока не открыл вам доступ к своей странице.</p>';
+  if (!L.invites_in.length && !L.shared.length) return toolbar() + '<p class="fp-sub">Никто пока не открыл вам доступ к своей странице.</p>';
+  return incoming + toolbar() + grouped('mine', L.shared, sharedItem);
 }
 function showMain() {
   const d = dlg('fd-sheet');
-  const cnt = { mine: L.invites_in.length };
+  const uSum = list => T ? list.reduce((s, x) => s + unreadOf(x.login), 0) : 0;
+  const cnt = { share: uSum(L.sharing.filter(x => x.status === 'accepted')), mine: L.invites_in.length + uSum(L.shared) };
   d.innerHTML = head('Совместный доступ', 'Доступ к страницам по приглашению') + '<div class="fp-body"><div class="fd-tabs">' +
     [['share', 'Доступ ко мне'], ['mine', 'Войти в другой аккаунт']].map(([k, n]) => '<button type="button" class="' + (TAB === k ? 'on' : '') + '" data-fd="tab:' + k + '">' + TAB_ICON[k] + '<span>' + n + '</span>' + (cnt[k] ? '<i>' + cnt[k] + '</i>' : '') + '</button>').join('') + '</div>' + tabHTML() + '</div>' +
     '<div class="fp-bar">' + (TAB === 'share' && L.pro ? '<button class="fp-btn pri" data-fd="new">Открыть доступ</button>' : '') + '<button class="fp-btn" data-fd="close">Закрыть</button></div>';
@@ -141,19 +198,100 @@ async function openMain(tab) {
 }
 function showForm(err) {
   const d = dlg('fd-sheet');
-  d.innerHTML = head(F.id ? 'Изменить доступ' : 'Открыть доступ', F.id ? '@' + F.login : '') + '<div class="fp-body">' +
-    (F.id ? '' : '<label class="fp-sub">Логин друга</label><input type="text" id="fd-login" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="41" placeholder="@Логин" value="' + esc(F.login) + '"><p class="fd-err" id="fd-err" role="alert">' + esc(err || '') + '</p>') +
+  const isG = !!F.gid;
+  d.innerHTML = head(isG ? 'Права группы' : (F.id ? 'Изменить доступ' : 'Открыть доступ'), isG ? F.gname : (F.id ? '@' + F.login : '')) + '<div class="fp-body">' +
+    (F.id || isG ? '' : '<label class="fp-sub">Логин друга</label><input type="text" id="fd-login" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="41" placeholder="@Логин" value="' + esc(F.login) + '"><p class="fd-err" id="fd-err" role="alert">' + esc(err || '') + '</p>') +
     SEC.map(([k, n]) => '<div class="fd-row"><b>' + n + '</b><div class="fd-seg">' + LV.map((t, i) => '<button type="button" class="' + (F.perms[k] === i ? 'on' : '') + '" data-fd="perm:' + k + ':' + i + '">' + t + '</button>').join('') + '</div></div>').join('') +
     '<p class="fp-sub">«Скрыть» — раздел другу недоступен. «Только чтение» — можно смотреть, но нельзя менять. «Полный доступ» — весь функционал раздела.</p>' +
     '<div class="fd-row"><b>Срок доступа</b><label class="fd-unl"><input type="checkbox" id="fd-unl" data-fd="unl"' + (F.unl ? ' checked' : '') + '> Бессрочно</label>' + (F.unl ? '' : '<input type="number" id="fd-days" min="1" max="3650" placeholder="Дней" value="' + esc(F.days) + '">') + '</div>' +
-    '<p class="fp-sub">Друг может быть на любом тарифе. Срок считается с момента принятия приглашения. Пока друг редактирует вашу страницу, вы не сможете вносить данные. Правка «Мои данные» изменит ваши нормы КБЖУ.</p></div>' +
-    '<div class="fp-bar"><button class="fp-btn pri" data-fd="send">' + (F.id ? 'Сохранить' : 'Отправить приглашение') + '</button><button class="fp-btn" data-fd="back2">Назад</button></div>';
+    (isG ? '<p class="fp-sub">Права и срок применятся ко всем участникам группы. У тех, кто уже принял приглашение, срок отсчитывается заново с момента сохранения.</p></div>' :
+      '<p class="fp-sub">Друг может быть на любом тарифе. Срок считается с момента принятия приглашения. Пока друг редактирует вашу страницу, вы не сможете вносить данные. Правка «Мои данные» изменит ваши нормы КБЖУ.</p></div>') +
+    '<div class="fp-bar"><button class="fp-btn pri" data-fd="send">' + (F.id || isG ? 'Сохранить' : 'Отправить приглашение') + '</button><button class="fp-btn" data-fd="back2">Назад</button></div>';
   if (!d.open) d.showModal();
 }
 function readForm() {
   const l = document.getElementById('fd-login'); if (l) F.login = l.value.trim().replace(/^@+/, '');
   const dd = document.getElementById('fd-days'); if (dd) F.days = dd.value;
 }
+
+/* ---------- Выбор группы ---------- */
+async function pickGroup(aid, kind) {
+  if (!G) return;
+  const gs = G.filter(g => g.kind === kind);
+  const cur = gs.find(g => g.members.indexOf(aid) >= 0);
+  const btns = gs.map(g => ['g:' + g.id, (cur && cur.id === g.id ? '✓ ' : '') + g.name, '']);
+  btns.push(['new', '＋ Новая группа', 'pri']);
+  if (cur) btns.push(['g:0', 'Убрать из группы', '']);
+  btns.push(['x', 'Отмена', '']);
+  const ans = await ask('В какую группу добавить?', gs.length ? 'Выберите группу для этого контакта.' : 'Групп пока нет — создайте первую.', btns);
+  if (!ans || ans === 'x') return;
+  let gid;
+  if (ans === 'new') {
+    const nm = await promptName('Новая группа', '');
+    if (!nm) return;
+    gid = (await req('/api/friends/groups/create', { kind, name: nm })).id;
+  } else gid = parseInt(ans.slice(2), 10);
+  await req('/api/friends/groups/assign', { access_id: aid, group_id: gid || null });
+  await load();
+  showMain();
+}
+
+/* ---------- Мини-чат ---------- */
+function hhmm(ts) {
+  const d = new Date(ts * 1000), n = new Date(), p = x => String(x).padStart(2, '0');
+  const t = p(d.getHours()) + ':' + p(d.getMinutes());
+  return d.toDateString() === n.toDateString() ? t : p(d.getDate()) + '.' + p(d.getMonth() + 1) + ' ' + t;
+}
+function stopChat() { if (CH) { clearInterval(CH.t); CH = null; } }
+function drawMsgs(force) {
+  const m = document.getElementById('fd-msgs');
+  if (!m || !CH) return;
+  const atBottom = m.scrollHeight - m.scrollTop - m.clientHeight < 60;
+  const html = CH.msgs.length ? CH.msgs.map(x => '<div class="fd-m ' + (x.mine ? 'me' : 'th') + '"><span>' + esc(x.body).replace(/\n/g, '<br>') + '</span><i>' + hhmm(x.ts) + (x.mine ? (x.id <= CH.peerRead ? ' ✓✓' : ' ✓') : '') + '</i></div>').join('') : '<p class="fp-sub">Сообщений пока нет. Напишите первым.</p>';
+  if (m.dataset.h !== html) { m.dataset.h = html; m.innerHTML = html; if (force || atBottom) m.scrollTop = m.scrollHeight; }
+}
+async function chatPoll(first) {
+  const ch = CH;
+  if (!ch || ch.busy) return;
+  ch.busy = true;
+  try {
+    const r = await req('/api/chat/messages?login=' + encodeURIComponent(ch.login) + '&after=' + ch.last);
+    if (CH !== ch) return;
+    ch.peerRead = r.peer_read || 0;
+    const fresh = r.messages.filter(x => x.id > ch.last);
+    if (fresh.length) { ch.msgs = ch.msgs.concat(fresh); ch.last = ch.msgs[ch.msgs.length - 1].id; }
+    drawMsgs(first === true || fresh.length > 0);
+  } catch (e) {
+    if (first === true) { const m = document.getElementById('fd-msgs'); if (m) m.innerHTML = '<p class="fd-err">' + esc(e.message) + '</p>'; }
+  } finally { ch.busy = false; }
+}
+function openChat(login) {
+  stopChat();
+  CH = { login, last: 0, msgs: [], peerRead: 0, busy: false, t: 0 };
+  const d = dlg('fd-sheet');
+  d.innerHTML = head('Чат', '@' + login) + '<div class="fp-body"><div id="fd-msgs" class="fd-msgs"><p class="fp-sub">Загрузка…</p></div><div class="fd-comp"><input type="text" id="fd-cin" maxlength="1000" placeholder="Сообщение" autocomplete="off" enterkeyhint="send"><button type="button" class="fd-send" data-fd="csend" aria-label="Отправить">' + SEND + '</button></div></div><div class="fp-bar"><button class="fp-btn" data-fd="cback">Назад к списку</button></div>';
+  if (!d.open) d.showModal();
+  chatPoll(true);
+  CH.t = setInterval(chatPoll, 4000);
+}
+async function chatSend() {
+  const inp = document.getElementById('fd-cin');
+  const ch = CH;
+  if (!inp || !ch) return;
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.disabled = true;
+  try {
+    const r = await req('/api/chat/send', { login: ch.login, body: text });
+    inp.value = '';
+    if (CH === ch && r.message.id > ch.last) { ch.msgs.push(r.message); ch.last = r.message.id; }
+    drawMsgs(true);
+  } catch (e) { say(e.message); }
+  finally { inp.disabled = false; try { inp.focus(); } catch (e) {} }
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target && e.target.id === 'fd-cin') { e.preventDefault(); chatSend(); }
+});
 
 /* ---------- Режим чужой страницы ---------- */
 let VM = null, ROLOCK = null, LOCK_OPEN = false, saved = null, pingT = 0, tickT = 0, lastToast = 0, lastRestore = 0, renderWrapped = false;
@@ -440,8 +578,16 @@ async function act(a) {
       readForm();
       const days = F.unl ? null : parseInt(F.days, 10);
       if (!F.unl && !(days >= 1)) { say('Укажите число дней или выберите «Бессрочно»'); return; }
-      if (!F.id && F.login.length < 3) { showForm('Введите логин друга (минимум 3 символа)'); return; }
+      if (!F.id && !F.gid && F.login.length < 3) { showForm('Введите логин друга (минимум 3 символа)'); return; }
       if (!Object.values(F.perms).some(v => v > 0)) { say('Откройте хотя бы один раздел: «Только чтение» или «Полный доступ»'); return; }
+      if (F.gid) {
+        const r = await req('/api/friends/groups/perms', { id: F.gid, perms: F.perms, days });
+        await load();
+        TAB = 'share';
+        say('Права обновлены у участников группы: ' + r.count);
+        showMain();
+        return;
+      }
       if (F.id) await req('/api/friends/update', { id: F.id, perms: F.perms, days });
       else {
         try { await req('/api/friends/invite', { login: F.login, perms: F.perms, days }); }
@@ -457,6 +603,35 @@ async function act(a) {
     else if (name === 'unlink') { const s = L.shared.find(x => String(x.id) === p1); const ok = await ask('Отвязаться?', 'Вы больше не сможете входить в аккаунт' + (s ? ' @' + s.login : '') + '. Чтобы вернуть доступ, владельцу придётся пригласить вас снова.', [['y', 'Отвязаться', 'pri'], ['n', 'Отмена', '']]); if (ok === 'y') { await req('/api/friends/revoke', { id: parseInt(p1, 10) }); say('Вы отвязались от аккаунта'); await load(); } showMain(); }
     else if (name === 'kick') { await req('/api/friends/kick', { id: parseInt(p1, 10) }); say('Сессия друга закрыта'); await load(); showMain(); }
     else if (name === 'enter') { const s = L.shared.find(x => String(x.id) === p1); const canEdit = !!s && SEC.some(([k]) => s.perms[k] === 2); await openFriend(parseInt(p1, 10), canEdit && !s.busy_by ? 'edit' : 'read'); if (canEdit && s.busy_by && VM) say('Сейчас работает @' + s.busy_by + ': открыто только чтение'); }
+    else if (name === 'gnew') {
+      const kind = TAB === 'share' ? 'share' : 'mine';
+      const nm = await promptName('Новая группа', '');
+      if (nm) { await req('/api/friends/groups/create', { kind, name: nm }); await load(); say('Группа создана'); }
+      showMain();
+    }
+    else if (name === 'grename') {
+      const g = G && G.find(x => String(x.id) === p1); if (!g) return;
+      const nm = await promptName('Название группы', g.name);
+      if (nm && nm !== g.name) { await req('/api/friends/groups/rename', { id: g.id, name: nm }); await load(); }
+      showMain();
+    }
+    else if (name === 'gdel') {
+      const g = G && G.find(x => String(x.id) === p1); if (!g) return;
+      const ok = await ask('Удалить группу?', 'Группа «' + g.name + '» будет удалена. Люди из неё останутся в списке без группы, их доступ не изменится.', [['y', 'Удалить', 'pri'], ['n', 'Отмена', '']]);
+      if (ok === 'y') { await req('/api/friends/groups/delete', { id: g.id }); await load(); }
+      showMain();
+    }
+    else if (name === 'gset') await pickGroup(parseInt(p1, 10), p2);
+    else if (name === 'gperm') {
+      const g = G && G.find(x => String(x.id) === p1); if (!g) return;
+      const mem = L.sharing.filter(x => g.members.indexOf(x.id) >= 0);
+      if (!mem.length) { say('В группе пока никого: добавьте людей кнопкой «В группу»'); return; }
+      F = { id: null, gid: g.id, gname: g.name, unl: !mem[0].days, days: String(mem[0].days || 30), perms: Object.assign({}, mem[0].perms) };
+      showForm();
+    }
+    else if (name === 'chat') openChat(decodeURIComponent(p1));
+    else if (name === 'csend') await chatSend();
+    else if (name === 'cback') { stopChat(); await load(); showMain(); }
     else if (name === 'avatar') toggleMenu();
     else if (name === 'back') await back();
     else if (name === 'lockopen') { LOCK_OPEN = false; showLock(); }
@@ -477,7 +652,7 @@ document.addEventListener('click', e => {
 }, true);
 
 /* ---------- Встраивание в интерфейс ---------- */
-const PRO_LINE = 'Совместный доступ к вашей странице: питание, спорт, привычки и «Мои данные» — скрыть, только чтение или полный доступ, срок по вашему выбору';
+const PRO_LINE = 'Совместный доступ к вашей странице: питание, спорт, привычки и «Мои данные» — скрыть, только чтение или полный доступ, срок по вашему выбору; группы контактов и мини-чат';
 function patch() {
   if (VM) { bar(); }
   markNav();
