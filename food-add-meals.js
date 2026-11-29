@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 if (!document.getElementById('food-admin-js')) { const s = document.createElement('script'); s.id = 'food-admin-js'; s.src = 'food-admin.js?v=1'; document.head.appendChild(s); }
-if (!document.getElementById('food-plan-js')) { const s = document.createElement('script'); s.id = 'food-plan-js'; s.src = 'food-plan.js?v=1'; document.head.appendChild(s); }
+if (!document.getElementById('food-plan-js')) { const s = document.createElement('script'); s.id = 'food-plan-js'; s.src = 'food-plan.js?v=2'; document.head.appendChild(s); }
 if (!document.getElementById('food-persist-js')) { const s = document.createElement('script'); s.id = 'food-persist-js'; s.src = 'food-persist.js?v=3'; s.async = false; document.head.appendChild(s); }
 if (!document.getElementById('food-catalog-extra-js')) { const s = document.createElement('script'); s.id = 'food-catalog-extra-js'; s.src = 'food-catalog-extra.js?v=1'; document.head.appendChild(s); }
 if (!document.getElementById('food-catalog-cuisines-js')) { const s = document.createElement('script'); s.id = 'food-catalog-cuisines-js'; s.src = 'food-catalog-cuisines.js?v=1'; document.head.appendChild(s); }

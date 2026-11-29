@@ -88,8 +88,8 @@ css.textContent = `
 .fp-list{list-style:none;margin:0;padding:0}
 .fp-list li{position:relative;padding:8px 0 8px 28px;font-size:13.5px;border-bottom:1px solid rgba(255,255,255,.06)}
 .fp-list li:last-child{border-bottom:0}
-.fp-list li::before{content:'\2713';position:absolute;left:0;top:8px;width:20px;height:20px;border-radius:50%;background:rgba(198,248,92,.16);color:#c6f85c;font-size:12px;font-weight:900;display:grid;place-items:center}
-.fp-list.pro li::before{content:'\2605';background:linear-gradient(135deg,#dcff85,#b5ec3f);color:#0a1914}
+.fp-list li::before{content:'✓';position:absolute;left:0;top:8px;width:20px;height:20px;border-radius:50%;background:rgba(198,248,92,.16);color:#c6f85c;font-size:12px;font-weight:900;display:grid;place-items:center}
+.fp-list.pro li::before{content:'★';background:linear-gradient(135deg,#dcff85,#b5ec3f);color:#0a1914}
 .fp-card{padding:14px;border-radius:18px;background:linear-gradient(160deg,#16403a,#0e2822);border:1px solid rgba(178,232,207,.18);margin:8px 0}
 .fp-big{font-size:22px;font-weight:900;letter-spacing:-.02em}
 .fp-prog{height:8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin:10px 0 4px}
@@ -177,7 +177,7 @@ const aiUsed = () => { try { const o = JSON.parse(LS.getItem('setup_ai_uses') ||
 let buyMonths = 1;
 const priceTxt = m => CFG.PRICES[m] ? CFG.PRICES[m] + ' ₽' : 'цена уточняется';
 
-function screen(name, extra) {
+function screen(name) {
   ensureSheet();
   const t = tier();
   let html = '';
@@ -238,7 +238,6 @@ document.addEventListener('click', async e => {
   }
 });
 
-/* лимиты */
 window.addEventListener('click', e => {
   const t = e.target;
   if (!t.closest) return;
@@ -265,7 +264,8 @@ window.addEventListener('click', e => {
 
 document.addEventListener('submit', e => {
   const f = e.target;
-  if (f && f.querySelector && f.querySelector('.fp-pick') && f.querySelector('.fp-pick').style.display !== 'none') LS.setItem('setup_pick_pending', '1');
+  const pk = f && f.querySelector && f.querySelector('.fp-pick');
+  if (pk && pk.style.display !== 'none') LS.setItem('setup_pick_pending', '1');
 }, true);
 
 let lastTok = null;
