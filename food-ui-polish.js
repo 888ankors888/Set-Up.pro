@@ -16,25 +16,25 @@ const I = {
 const css = document.createElement('style');
 css.id = 'food-ui-polish-style';
 css.textContent = `
-body .fr-btn{position:relative;display:flex;align-items:center;justify-content:center;gap:9px;min-height:52px;padding:0 14px;border-radius:17px;border:1px solid rgba(178,232,207,.18)!important;background:linear-gradient(160deg,#16403a 0%,#0e2822 100%)!important;color:#d8ece3;font-size:0;font-weight:700;letter-spacing:.01em;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 10px 22px -12px rgba(0,0,0,.75);-webkit-tap-highlight-color:transparent;transition:transform .16s cubic-bezier(.22,1.15,.36,1),border-color .18s,box-shadow .18s,background .18s,color .18s}
+body .fr-btn{position:relative;display:flex!important;align-items:center;justify-content:center;gap:9px;width:100%;min-width:0;min-height:52px;padding:0 12px!important;margin:0;border-radius:17px;border:1px solid rgba(178,232,207,.18)!important;background:linear-gradient(160deg,#16403a 0%,#0e2822 100%)!important;color:#d8ece3!important;font-size:0!important;line-height:0;font-weight:700;letter-spacing:.01em;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 10px 22px -12px rgba(0,0,0,.75);-webkit-tap-highlight-color:transparent;transition:transform .16s cubic-bezier(.22,1.15,.36,1),border-color .18s,box-shadow .18s,background .18s,color .18s}
 body .fr-btn::before{content:'';flex:none;width:20px;height:20px;background:currentColor;color:#c6f85c;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
-body .fr-btn::after{content:var(--t);font-size:13.5px;line-height:1.2;white-space:nowrap}
+body .fr-btn::after{content:var(--t);font-size:13.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 body .fr-btn:hover{border-color:rgba(198,248,92,.5)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 26px -12px rgba(198,248,92,.35)}
 body .fr-btn:active{transform:scale(.96)}
 body .fr-btn[data-fr=fav],body .fr-btn[data-fr=fav2]{--i:${I.heart};--t:'В избранное'}
-body .fr-btn[data-fr=fav].on,body .fr-btn[data-fr=fav2].on{--i:${I.heartOn};--t:'В избранном';background:linear-gradient(160deg,rgba(198,248,92,.26),rgba(198,248,92,.08))!important;border-color:rgba(198,248,92,.7)!important;color:#eaffb3}
-body .fr-btn[data-fr=recipe]{--i:${I.book};--t:'Рецепт';background:linear-gradient(160deg,rgba(198,248,92,.2),rgba(198,248,92,.05))!important;border-color:rgba(198,248,92,.45)!important;color:#f1ffd0}
+body .fr-btn[data-fr=fav].on,body .fr-btn[data-fr=fav2].on{--i:${I.heartOn};--t:'В избранном';background:linear-gradient(160deg,rgba(198,248,92,.26),rgba(198,248,92,.08))!important;border-color:rgba(198,248,92,.7)!important;color:#eaffb3!important}
+body .fr-btn[data-fr=recipe]{--i:${I.book};--t:'Рецепт';background:linear-gradient(160deg,rgba(198,248,92,.2),rgba(198,248,92,.05))!important;border-color:rgba(198,248,92,.45)!important;color:#f1ffd0!important}
 body .fr-btn[data-fr=eda],body .fr-btn[data-fr=eda2]{--i:${I.bag};--t:'Заказать'}
 body .fr-btn[data-fr=eda2]{--t:'Заказать блюдо'}
 body .fr-btn[data-fr=buy]{--i:${I.cart};--t:'Продукты в Лавке'}
 body .fr-btn[data-fr=yt]{--i:${I.play};--t:'Видео рецепта'}
 body .fr-btn[data-fr=yt]::before{color:#ff6b6b}
-body .fr-btn.pri{font-size:15px;min-height:56px;border-radius:19px;border:0!important;background:linear-gradient(135deg,#dcff85 0%,#b5ec3f 100%)!important;color:#0a1914;font-weight:800;box-shadow:0 14px 30px -10px rgba(198,248,92,.65),inset 0 1px 0 rgba(255,255,255,.55)}
+body .fr-btn.pri{font-size:15px!important;line-height:1.2;min-height:56px;border-radius:19px;border:0!important;background:linear-gradient(135deg,#dcff85 0%,#b5ec3f 100%)!important;color:#0a1914!important;font-weight:800;box-shadow:0 14px 30px -10px rgba(198,248,92,.65),inset 0 1px 0 rgba(255,255,255,.55)}
 body .fr-btn.pri::before{color:#0a1914;--i:${I.plus}}
 body .fr-btn.pri::after{content:none}
 body .fr-btn.pri:hover{box-shadow:0 16px 34px -10px rgba(198,248,92,.8),inset 0 1px 0 rgba(255,255,255,.6)}
-#food-add-dialog .fr-actions{margin-top:12px;gap:10px}
-#food-add-dialog .fr-sched{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 14px;border-radius:999px;background:rgba(198,248,92,.08);border:1px solid rgba(198,248,92,.22);color:#b9d1c6;font-size:12px}
+#food-add-dialog .fr-actions{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;width:100%;max-width:100%;margin:12px 0 0;padding:0;box-sizing:border-box}
+#food-add-dialog .fr-sched{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-width:0;padding:9px 14px;border-radius:999px;background:rgba(198,248,92,.08);border:1px solid rgba(198,248,92,.22);color:#b9d1c6;font-size:12px;line-height:1.3;text-align:center;box-sizing:border-box}
 #food-add-dialog .fr-sched::before{content:'';width:15px;height:15px;flex:none;background:#c6f85c;-webkit-mask:${I.clock} center/contain no-repeat;mask:${I.clock} center/contain no-repeat}
 #food-add-dialog .fr-sched b{color:#c6f85c}
 #fr-recipe{border-radius:30px;border:1px solid rgba(178,232,207,.22);background:radial-gradient(120% 50% at 50% -8%,rgba(198,248,92,.14),transparent 62%),linear-gradient(180deg,#0d2620 0%,#081713 100%);box-shadow:0 34px 80px -14px rgba(0,0,0,.92),0 0 44px -16px rgba(198,248,92,.3)}
@@ -53,7 +53,8 @@ body .fr-btn.pri:hover{box-shadow:0 16px 34px -10px rgba(198,248,92,.8),inset 0 
 #fr-recipe .fr-steps li{padding:12px 14px 12px 52px;border-radius:16px;background:linear-gradient(180deg,#0f2b24,#0b211b);border-color:rgba(178,232,207,.14);line-height:1.5}
 #fr-recipe .fr-steps li::before{left:13px;top:11px;width:27px;height:27px;background:linear-gradient(135deg,#dcff85,#b5ec3f);font-size:13px;box-shadow:0 6px 14px -6px rgba(198,248,92,.7)}
 #fr-recipe .fr-note{border-radius:14px;background:rgba(198,248,92,.06);border-color:rgba(198,248,92,.18)}
-#fr-recipe .fr-foot{gap:10px;padding:14px 16px 18px;background:linear-gradient(180deg,rgba(8,23,19,.2),#081713 40%);border-top:1px solid rgba(178,232,207,.12)}
+#fr-recipe .fr-foot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:14px 16px 18px;background:linear-gradient(180deg,rgba(8,23,19,.2),#081713 40%);border-top:1px solid rgba(178,232,207,.12)}
+#fr-recipe .fr-foot .wide{grid-column:1/-1}
 @media(prefers-reduced-motion:reduce){body .fr-btn{transition:none}}
 `;
 document.head.appendChild(css);
