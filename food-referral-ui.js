@@ -1,11 +1,11 @@
 /* Реферальная программа: рядом со значком настроек в «Мои данные» добавлен значок «поделиться»
    (открывает реферальную программу через food-referral.js, по атрибуту data-fr="open"). В меню настроек пункт скрыт.
-   Также подгружает food-friends.js (раздел «Мои друзья»). */
+   Также подгружает food-friends.js (раздел «Совместный доступ»). */
 (() => {
 'use strict';
 if (window.__foodRefUi) return;
 window.__foodRefUi = true;
-if (!document.getElementById('food-friends-js')) { const s = document.createElement('script'); s.id = 'food-friends-js'; s.src = 'food-friends.js?v=3'; document.head.appendChild(s); }
+if (!document.getElementById('food-friends-js')) { const s = document.createElement('script'); s.id = 'food-friends-js'; s.src = 'food-friends.js?v=4'; document.head.appendChild(s); }
 const TITLE = 'Реферальная программа';
 const SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
 const css = document.createElement('style');
