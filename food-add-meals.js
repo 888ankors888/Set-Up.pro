@@ -3,7 +3,7 @@
 'use strict';
 if (!document.getElementById('food-admin-js')) { const s = document.createElement('script'); s.id = 'food-admin-js'; s.src = 'food-admin.js?v=1'; document.head.appendChild(s); }
 if (!document.getElementById('food-plan-js')) { const s = document.createElement('script'); s.id = 'food-plan-js'; s.src = 'food-plan.js?v=2'; document.head.appendChild(s); }
-if (!document.getElementById('food-plan-gift-js')) { const s = document.createElement('script'); s.id = 'food-plan-gift-js'; s.src = 'food-plan-gift.js?v=1'; document.head.appendChild(s); }
+if (!document.getElementById('food-plan-gift-js')) { const s = document.createElement('script'); s.id = 'food-plan-gift-js'; s.src = 'food-plan-gift.js?v=2'; document.head.appendChild(s); }
 if (!document.getElementById('food-plan-ui-js')) { const s = document.createElement('script'); s.id = 'food-plan-ui-js'; s.src = 'food-plan-ui.js?v=4'; document.head.appendChild(s); }
 if (!document.getElementById('food-account-js')) { const s = document.createElement('script'); s.id = 'food-account-js'; s.src = 'food-account.js?v=2'; document.head.appendChild(s); }
 if (!document.getElementById('food-trim-js')) { const s = document.createElement('script'); s.id = 'food-trim-js'; s.src = 'food-trim.js?v=2'; document.head.appendChild(s); }
