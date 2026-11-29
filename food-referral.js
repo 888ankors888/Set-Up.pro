@@ -1,8 +1,8 @@
 /* Реферальная программа.
    • «Пригласить друзей» в меню настроек и в окне тарифа: копировать ссылку, почта, Telegram, WhatsApp, MAX, imo.
    • Ссылка ведёт на invite.html (картинка-превью + текст через Open Graph), оттуда — в приложение с ?ref=КОД.
-   • Приглашённый видит плашку «Вас пригласил…»; после входа/регистрации бонус запрашивается автоматически;
-     сервер сам отклоняет старые аккаунты, повторы и собственную ссылку. */
+   • По ссылке открывается страница «Мои данные» с формой «Создать аккаунт»; плашка «Вас пригласил…»; после входа/регистрации
+     бонус запрашивается автоматически; сервер сам отклоняет старые аккаунты, повторы и собственную ссылку. */
 (() => {
 'use strict';
 if (window.__foodRef) return;
@@ -26,6 +26,7 @@ try {
   if (CODE_RE.test(r)) {
     LS.setItem('setup_ref', r);
     LS.removeItem('setup_ref_info');
+    SS.removeItem('fr_nav'); SS.removeItem('fr_auto');
     u.searchParams.delete('ref');
     history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
     fetch(API + '/api/ref/check?code=' + encodeURIComponent(r)).then(x => x.ok ? x.json() : Promise.reject(x.status)).then(j => {
@@ -133,7 +134,7 @@ async function claim() {
     let j = null; try { j = await r.json(); } catch (x) {}
     if (r.ok) {
       done();
-      say('Бонус за приглашение: +' + j.days + ' ' + dword(j.days) + ' Pro');
+      say('Бонус за приглашение: Pro на ' + j.days + ' ' + dword(j.days));
       SS.removeItem('setup_plan_cache');
       if (window.FoodPlan && window.FoodPlan.load) await window.FoodPlan.load(true);
       if (window.FoodPlan && window.FoodPlan.open) window.FoodPlan.open();
@@ -147,11 +148,29 @@ async function claim() {
 setInterval(claim, 3500);
 setTimeout(claim, 1200);
 
+/* Переход по ссылке: сразу открываем страницу «Мои данные» (блок аккаунта) */
+let navTries = 0;
+const navTimer = setInterval(() => {
+  if (auth() || !LS.getItem('setup_ref') || ++navTries > 40) { clearInterval(navTimer); return; }
+  if (document.getElementById('fa-box')) {
+    if (!SS.getItem('fr_nav')) { SS.setItem('fr_nav', '1'); try { window.scrollTo(0, 0); } catch (e) {} }
+    clearInterval(navTimer);
+    return;
+  }
+  try {
+    if (typeof tab !== 'undefined' && typeof render === 'function' && tab !== 'goals') { tab = 'goals'; render(); }
+  } catch (e) {}
+}, 500);
+
 function patch() {
   const box = document.getElementById('fa-box');
   if (box && !auth()) {
     const info = jget('setup_ref_info'), code = LS.getItem('setup_ref');
     let n = box.querySelector('.fr-note');
+    if (code && !SS.getItem('fr_auto')) {
+      const a = box.querySelector('[data-fa="register"]');
+      if (a) { SS.setItem('fr_auto', '1'); a.click(); return; }
+    }
     if (!code || !info || info.code !== code) { if (n) n.remove(); }
     else {
       const t = 'Вас пригласил(а) ' + info.inviter + '. После регистрации — Pro на ' + info.days + ' ' + dword(info.days) + ' бонусом.';
@@ -162,10 +181,6 @@ function patch() {
         if (anchor) anchor.after(n); else box.prepend(n);
       }
       if (n.textContent !== t) n.textContent = t;
-      if (!SS.getItem('fr_auto')) {
-        const a = box.querySelector('[data-fa="register"]');
-        if (a) { SS.setItem('fr_auto', '1'); a.click(); }
-      }
     }
   }
   const m = document.getElementById('fa-sheet');

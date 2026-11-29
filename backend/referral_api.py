@@ -1,9 +1,9 @@
 """Реферальная программа Set-Up.
 
 Каждый зарегистрированный пользователь получает постоянный код. Приглашённый друг после регистрации по ссылке получает
-+REF_INVITED_DAYS дней Pro, пригласивший — +REF_INVITER_DAYS дней Pro за каждого (не более REF_INVITER_MAX друзей).
-Бонус не тратит подарок регистрации. Защита: нельзя пригласить самого себя, один аккаунт — одно приглашение,
-бонус только для аккаунтов не старше REF_WINDOW.
+Pro на REF_INVITED_DAYS дней в совокупности (не суммируется с подарком регистрации: срок — максимум из текущего и «сейчас +30 дней»),
+пригласивший — +REF_INVITER_DAYS дней Pro за каждого (не более REF_INVITER_MAX друзей, дни прибавляются к сроку).
+Защита: нельзя пригласить самого себя, один аккаунт — одно приглашение, бонус только для аккаунтов не старше REF_WINDOW.
 """
 import secrets
 import threading
@@ -70,6 +70,21 @@ def _mask(login):
     return (login[:2] + '***') if len(login) > 2 else login + '***'
 
 
+def _ensure_days(cur, uid, created, days, label, now):
+    """Приглашённому: Pro не менее чем на days дней от сейчас (подарок регистрации не суммируется)."""
+    cur.execute('SELECT status, paid_until, plan FROM admin_meta WHERE user_id=%s', (uid,))
+    row = cur.fetchone()
+    if row and row[0] == 'blocked':
+        raise HTTPException(403, 'Аккаунт заблокирован')
+    cur_until = row[1] if row and row[1] else (created + M._gift_days(created) * M.DAY if not row else 0)
+    until = max(cur_until, now + days * M.DAY)
+    keep = bool(row and row[0] in ('paid', 'vip'))
+    status = row[0] if keep else 'trial'
+    plan = row[2] if keep else label
+    cur.execute('INSERT INTO admin_meta (user_id,status,plan,paid_until,updated_at) VALUES (%s,%s,%s,%s,%s) ON CONFLICT (user_id) DO UPDATE SET status=EXCLUDED.status, plan=EXCLUDED.plan, paid_until=EXCLUDED.paid_until, updated_at=EXCLUDED.updated_at', (uid, status, plan, until, now))
+    return until
+
+
 def install_referral_routes(app):
     @app.get('/api/ref/me')
     def ref_me(request: Request):
@@ -125,7 +140,7 @@ def install_referral_routes(app):
             ref_uid, ref_login, ref_created = ref
             if ref_uid == uid:
                 raise HTTPException(409, 'Нельзя использовать собственную ссылку')
-            until = M._grant(cur, uid, created, REF_INVITED_DAYS, 'Приглашение', now)
+            until = _ensure_days(cur, uid, created, REF_INVITED_DAYS, 'Приглашение', now)
             rewarded = False
             if ref_login.strip().lower() != M._admin_login():
                 cur.execute('SELECT COUNT(*) FROM referrals WHERE referrer_id=%s AND inviter_rewarded', (ref_uid,))

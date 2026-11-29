@@ -1,4 +1,4 @@
-/* Тарифы при регистрации: сначала Free, потом Pro (14 дней бесплатно), ниже поле промокода с кнопкой «Применить»
+/* Тарифы при регистрации: сначала Free, потом Pro (14 дней бесплатно; по приглашению — 30), ниже поле промокода с кнопкой «Применить»
    (появляется, когда код введён). При принятом коде бонусные дни сразу видны в тарифе Pro; начисление — после регистрации.
    При выборе Free аккаунт остаётся на Free; 14 дней Pro активируются один раз кнопкой в окне тарифа Free. */
 (() => {
@@ -16,7 +16,9 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const dword = n => { const a = Math.abs(n) % 100, b = a % 10; return a > 10 && a < 20 ? 'дней' : b === 1 ? 'день' : b > 1 && b < 5 ? 'дня' : 'дней'; };
 const norm = s => String(s || '').replace(/\s+/g, '').toUpperCase();
 const jget = k => { try { return JSON.parse(LS.getItem(k) || 'null'); } catch (e) { return null; } };
-const NOTE = 'Free: бесплатно и без срока. Pro: первые 14 дней бесплатно, потом Free, если не продлить. Перейти на Pro с 14 днями бесплатно можно позже: в настройках аккаунта или в окне тарифа Free.';
+const baseDays = () => { const r = LS.getItem('setup_ref') ? jget('setup_ref_info') : null; return r && r.days ? r.days : GIFT; };
+const NOTE = 'Если выбрать Free: бесплатно и без срока. Pro: первые 14 дней бесплатно, потом Free, если не продлить. Перейти на Pro с 14 днями бесплатно можно позже: в настройках аккаунта или в окне тарифа Free.';
+const NOTE_REF = 'Free: бесплатно и без срока. Pro: по приглашению друга — 30 дней бесплатно (бонус начислится после регистрации в любом тарифе), потом Free, если не продлить. Выбор можно изменить позже.';
 const GIFT_TXT = 'Перейти на Pro — 14 дней бесплатно';
 const REPL = [
   ['1 месяц в подарок', '14 дней бесплатно'],
@@ -57,10 +59,12 @@ function patchPick(box) {
   const pend = LS.getItem('setup_promo_pending') || '';
   const ps = promoState(pend);
   const bonus = ps && ps.ok ? ps.days : 0;
+  const bd = baseDays();
   const em = pro && pro.querySelector('em');
-  if (em) { const t = (GIFT + bonus) + ' ' + dword(GIFT + bonus) + ' бесплатно'; if (em.textContent !== t) em.textContent = t; }
+  if (em) { const t = (bd + bonus) + ' ' + dword(bd + bonus) + ' бесплатно'; if (em.textContent !== t) em.textContent = t; }
   const note = box.querySelector('.fp-pick-n');
-  if (note && note.textContent !== NOTE) note.textContent = NOTE;
+  const nt = bd > GIFT ? NOTE_REF : NOTE;
+  if (note && note.textContent !== nt) note.textContent = nt;
   let d = box.querySelector('.fp-promo');
   if (!d) {
     d = document.createElement('div');
@@ -105,6 +109,7 @@ function patch() {
 let raf = 0;
 const sched = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; try { patch(); } catch (e) {} }); };
 new MutationObserver(sched).observe(document.body, { childList: true, subtree: true });
+setInterval(sched, 1500);
 sched();
 
 async function post(path, body) {
@@ -173,7 +178,8 @@ async function checkPromo(b) {
     const r = await fetch(API + '/api/promo/check?code=' + encodeURIComponent(code));
     let j = null; try { j = await r.json(); } catch (x) {}
     if (!r.ok) throw new Error((j && typeof j.detail === 'string' && j.detail) || 'Ошибка сервера');
-    m = { code, ok: true, days: j.days, text: 'Промокод принят: +' + j.days + ' ' + dword(j.days) + ' Pro. В тарифе Pro теперь ' + (GIFT + j.days) + ' ' + dword(GIFT + j.days) + ' бесплатно; бонус начислится после регистрации.' };
+    const tot = baseDays() + j.days;
+    m = { code, ok: true, days: j.days, text: 'Промокод принят: +' + j.days + ' ' + dword(j.days) + ' Pro. В тарифе Pro теперь ' + tot + ' ' + dword(tot) + ' бесплатно; бонус начислится после регистрации.' };
   } catch (x) { m = { code, ok: false, days: 0, text: x.message }; }
   LS.setItem('setup_promo_msg', JSON.stringify(m));
   b.disabled = false; b.textContent = label;
