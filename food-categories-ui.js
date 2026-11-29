@@ -1,4 +1,4 @@
-/* Категории каталога: одна строка со свайпом влево/вправо (движение 1:1 за пальцем), иконки и счётчики. Текст кнопок не меняется. */
+/* Категории каталога: одна строка со свайпом влево/вправо (движение 1:1 за пальцем), иконки, счётчики и логичный порядок. Текст кнопок не меняется. */
 (() => {
 'use strict';
 if (window.__foodCategoriesUi) return;
@@ -12,6 +12,20 @@ const ICONS = {
   'Жиры': '🥑', 'Лёгкое': '🥒', 'Другое': '📦', 'Мясо': '🥩', 'Рыба': '🐟', 'Молочные': '🥛', 'Овощи': '🥕',
   'Фрукты': '🍌', 'Крупы': '🌾', 'Сладкое': '🍬', 'Орехи': '🥜'
 };
+/* Порядок: приёмы пищи (завтрак, обед, ужин, перекус) -> типы блюд -> кухни -> выпечка/сладкое/напитки -> продукты -> остальное */
+const ORDER = [
+  'Все',
+  'Завтраки',
+  'Супы', 'Горячее', 'Гарниры', 'Паста', 'Боулы', 'Салаты',
+  'Бутерброды', 'Закуски', 'Перекусы',
+  'Русская', 'Европейская', 'Азербайджанская', 'Грузинская', 'Узбекская', 'Эстонская',
+  'Азия', 'Индийская', 'Мексиканская', 'Греческая', 'Ближний Восток', 'Фастфуд',
+  'Выпечка', 'Десерты', 'Напитки',
+  'Продукты', 'Мясо', 'Рыба', 'Молочные', 'Овощи', 'Фрукты', 'Крупы', 'Орехи', 'Сладкое',
+  'Белок', 'Углеводы', 'Жиры', 'Лёгкое', 'Другое'
+];
+const RANK = {};
+ORDER.forEach((n, i) => { RANK[n] = i; });
 const norm = s => String(s || '').toLowerCase().replace(/ё/g, 'е').trim();
 
 const css = document.createElement('style');
@@ -66,10 +80,11 @@ function decorate() {
   if (!bar) return;
   const cnt = counts();
   let active = null;
-  bar.querySelectorAll('.fam-chip').forEach(ch => {
+  bar.querySelectorAll('.fam-chip').forEach((ch, idx) => {
     const name = ch.textContent.trim();
     if (name === 'Избранное') { ch.setAttribute('data-hide', '1'); return; }
     ch.setAttribute('data-ic', ICONS[name] || '🍽️');
+    ch.style.order = String(name in RANK ? RANK[name] : 100 + idx);
     const n = cnt[norm(name)];
     if (n > 0) ch.setAttribute('data-n', n > 999 ? '999+' : String(n)); else ch.removeAttribute('data-n');
     if (ch.classList.contains('on')) active = ch;
