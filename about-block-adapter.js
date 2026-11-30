@@ -1,4 +1,14 @@
 (() => {
+  try {
+    const base = document.currentScript?.src || document.baseURI;
+    const url = new URL('questionnaire-gate.js', base);
+    url.search = new URL(base).search;
+    const script = document.createElement('script');
+    script.src = url.href;
+    document.head.appendChild(script);
+  } catch (_) {}
+})();
+(() => {
   'use strict';
   if (window.foodAboutAdapterInstalled) return;
   const api = window.SetUpAboutStore;
