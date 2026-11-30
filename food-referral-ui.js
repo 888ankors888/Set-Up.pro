@@ -1,7 +1,9 @@
 /* Ряд с логином в «Мои данные»: кнопка «Совместный доступ» и кнопка «поделиться» (реферальная программа,
    открывается через food-referral.js по атрибуту data-fr="open"). Кнопка настроек (шестерёнка) удалена.
    Также подгружает food-friends.js (раздел «Совместный доступ», группы контактов и мини-чат).
-   Здесь же: неяркий карандаш справа от @логина и кнопка «Добавить приложение на экран телефона» (меню логина и окно реферальной программы). */
+   Здесь же: неяркий карандаш справа от @логина и кнопка «Добавить приложение на экран телефона» (меню логина и окно реферальной программы).
+   Также: окно «Совместный доступ» (#ff-sheet) сразу при открытии на всю страницу: верх под шапкой (#fd-bar), бока по ширине,
+   низ над клавиатурой или над нижним меню (#nav); страница под окном не прокручивается. */
 (() => {
 'use strict';
 if (window.__foodRefUi) return;
@@ -15,8 +17,33 @@ const PEN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const HOME_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/></svg>';
 const css = document.createElement('style');
 css.id = 'food-referral-ui-style';
-css.textContent = '.fa-acts{display:flex;gap:8px;flex:none}.fa-gear.fr-share svg,.fa-gear.fd-access svg{width:19px;height:19px}#fa-sheet [data-fr="open"]{display:none!important}.fa-pen{display:inline-block;width:15px;height:15px;margin-left:8px;vertical-align:middle;color:#98b5aa;opacity:.5;cursor:pointer;-webkit-tap-highlight-color:transparent}.fa-pen svg{display:block;width:100%;height:100%}#fa-sheet .fa-item svg.fh-ic,#fr-sheet .fr-b svg.fh-ic{width:20px;height:20px;flex:none}#fr-sheet .fr-b[data-fh]{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px}#fh-sheet .fh-steps{margin:0 0 8px;padding-left:20px;line-height:1.5;font-size:14.5px}#fh-sheet .fh-steps li{margin:0 0 6px}';
+css.textContent = '.fa-acts{display:flex;gap:8px;flex:none}.fa-gear.fr-share svg,.fa-gear.fd-access svg{width:19px;height:19px}#fa-sheet [data-fr="open"]{display:none!important}.fa-pen{display:inline-block;width:15px;height:15px;margin-left:8px;vertical-align:middle;color:#98b5aa;opacity:.5;cursor:pointer;-webkit-tap-highlight-color:transparent}.fa-pen svg{display:block;width:100%;height:100%}#fa-sheet .fa-item svg.fh-ic,#fr-sheet .fr-b svg.fh-ic{width:20px;height:20px;flex:none}#fr-sheet .fr-b[data-fh]{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px}#fh-sheet .fh-steps{margin:0 0 8px;padding-left:20px;line-height:1.5;font-size:14.5px}#fh-sheet .fh-steps li{margin:0 0 6px}' +
+  '#ff-sheet[open]{position:fixed!important;left:0!important;right:0!important;width:100%!important;max-width:100%!important;margin:0!important;height:auto!important;max-height:none!important;transform:none!important;animation:none!important;display:flex!important;flex-direction:column;box-sizing:border-box!important}html:has(#ff-sheet[open]),html:has(#ff-sheet[open]) body{overflow:hidden!important;overscroll-behavior:none}';
 document.head.appendChild(css);
+
+/* Окно «Совместный доступ» сразу на всю страницу: верх под шапкой, низ над клавиатурой или над нижним меню */
+function fitFf() {
+  const d = document.getElementById('ff-sheet');
+  if (!d || !d.open) return;
+  const vv = window.visualViewport;
+  const ih = window.innerHeight;
+  let top = 0;
+  const hd = document.querySelector('#fd-bar,#fd-strip');
+  if (hd) { const r = hd.getBoundingClientRect(); if (r.height > 0 && r.height < 200 && r.top <= 1) top = Math.round(r.bottom); }
+  let bot = 0;
+  const kb = vv ? Math.max(0, ih - vv.height - vv.offsetTop) : 0;
+  if (kb > 100) bot = Math.round(kb);
+  else {
+    const nav = document.getElementById('nav');
+    if (nav) { const r = nav.getBoundingClientRect(); if (r.height > 0 && r.top > ih / 2) bot = Math.max(0, Math.round(ih - r.top)); }
+  }
+  d.style.setProperty('top', top + 'px', 'important');
+  d.style.setProperty('bottom', bot + 'px', 'important');
+}
+if (window.visualViewport) { window.visualViewport.addEventListener('resize', fitFf); window.visualViewport.addEventListener('scroll', fitFf); }
+window.addEventListener('resize', fitFf);
+document.addEventListener('focusin', () => { fitFf(); setTimeout(fitFf, 300); });
+document.addEventListener('focusout', () => setTimeout(fitFf, 300));
 
 /* Добавить приложение на экран телефона */
 let dip = null;
@@ -67,6 +94,7 @@ document.addEventListener('click', e => {
 });
 
 function patch() {
+  fitFf();
   const top = document.querySelector('#fa-box .fa-top');
   if (top) {
     const who = top.querySelector('.fa-who');
@@ -119,7 +147,7 @@ function patch() {
 }
 let raf = 0;
 const sched = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; try { patch(); } catch (e) {} }); };
-new MutationObserver(sched).observe(document.body, { childList: true, subtree: true });
+new MutationObserver(sched).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
 setInterval(sched, 1500);
 sched();
 })();
