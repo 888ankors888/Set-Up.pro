@@ -83,7 +83,18 @@ css.textContent = `
 #fd-strip{position:fixed;top:0;left:0;right:0;z-index:9000;display:flex;align-items:center;gap:8px;min-height:34px;box-sizing:border-box;padding:calc(3px + env(safe-area-inset-top)) 10px 3px;background:rgba(40,30,10,.9);border-bottom:1px solid rgba(255,207,92,.25);color:#e6cf9c;font:12px system-ui,sans-serif}#fd-strip span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fd-strip button{border:1px solid rgba(255,207,92,.3);background:transparent;color:#e6cf9c;border-radius:9px;padding:4px 9px;font:600 11.5px system-ui,sans-serif;cursor:pointer}
 body.fd-view,body.fd-lockbar{padding-top:calc(36px + env(safe-area-inset-top))!important}
 body #nav button.fd-hid{position:relative;opacity:.55}body #nav button .fd-x{position:absolute;top:4px;right:6px;width:17px;height:17px;border-radius:50%;background:#ff5a5a;color:#fff;font:800 10px/17px system-ui,sans-serif;font-style:normal;text-align:center;box-shadow:0 0 0 2px rgba(0,0,0,.25)}
-#fa-box.fd-dot .fa-gear{position:relative}#fa-box.fd-dot .fa-gear:not(.fr-share)::after{content:'';position:absolute;top:1px;right:1px;width:11px;height:11px;border-radius:50%;background:#ff5a5a;border:2px solid #0d2620}`;
+#fa-box.fd-dot .fa-gear{position:relative}#fa-box.fd-dot .fa-gear:not(.fr-share)::after{content:'';position:absolute;top:1px;right:1px;width:11px;height:11px;border-radius:50%;background:#ff5a5a;border:2px solid #0d2620}
+ /* Полноэкранная панель совместного доступа: между шапкой и клавиатурой/нижней навигацией. */
+ #ff-sheet{position:fixed;inset:var(--ff-top,0px) 0 var(--ff-bottom,0px) 0;width:100%;max-width:none;height:auto;max-height:none;min-width:0;margin:0;padding:0;border:1px solid rgba(178,232,207,.22);border-radius:0;background:radial-gradient(120% 40% at 50% -6%,rgba(198,248,92,.14),transparent 62%),linear-gradient(180deg,#0d2620,#081713);overflow:hidden;overscroll-behavior:contain;box-shadow:0 12px 48px rgba(0,0,0,.35)}
+ #ff-sheet[open]{display:flex;flex-direction:column;animation:ffPanelIn .18s ease-out}
+ #ff-sheet::backdrop{background:rgba(2,9,7,.62);backdrop-filter:blur(5px)}
+ #ff-sheet .fp-grab{display:none}
+ #ff-sheet .fp-head{padding-top:max(14px,env(safe-area-inset-top))}
+ #ff-sheet .fp-body{min-height:0;overscroll-behavior:contain;scrollbar-width:thin}
+ #ff-sheet .fp-bar{padding:8px 18px 12px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+ @keyframes ffPanelIn{from{opacity:.75;transform:translateY(8px)}to{opacity:1;transform:none}}
+ @media(max-width:600px){#ff-sheet{border-left:0;border-right:0}#ff-sheet .fp-head{padding-left:16px;padding-right:16px}#ff-sheet .fp-body{padding-left:16px;padding-right:16px}}
+
 document.head.appendChild(css);
 
 function dlg(id) {
@@ -101,7 +112,7 @@ function dlg(id) {
   document.body.appendChild(d);
   if (id === 'ff-sheet') {
     d.addEventListener('click', e => { if (e.target === d) d.close(); });
-    d.addEventListener('close', () => { if (CH) { stopChat(); refreshBadge(); } });
+    d.addEventListener('close', () => { document.documentElement.style.removeProperty('--ff-top'); document.documentElement.style.removeProperty('--ff-bottom'); if (CH) { stopChat(); refreshBadge(); } });
   }
   return d;
 }
@@ -259,6 +270,40 @@ function showMain() {
   if (!d.open) d.showModal();
   updateList();
 }
+/* Подстраиваем границы панели под реальную шапку, нижнюю навигацию и экранную клавиатуру. */
+function syncFriendSheetViewport() {
+  const d = document.getElementById('ff-sheet');
+  if (!d || !d.open) return;
+  const root = document.documentElement;
+  const brand = document.querySelector('#app .brand, .brand');
+  const header = brand && (brand.closest('header,.topbar,.app-header,.site-header') || brand.parentElement);
+  const topRect = header && header.getBoundingClientRect ? header.getBoundingClientRect() : null;
+  const top = topRect && topRect.bottom > 0 && topRect.top < 80 ? Math.max(0, topRect.bottom) : 0;
+  const nav = document.getElementById('nav');
+  const navRect = nav && nav.getBoundingClientRect ? nav.getBoundingClientRect() : null;
+  const vv = window.visualViewport;
+  const visualBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+  const keyboardGap = Math.max(0, window.innerHeight - visualBottom);
+  const keyboardOpen = !!(vv && keyboardGap > 110 && vv.height < window.innerHeight - 100);
+  const navGap = navRect && navRect.height && navRect.top < window.innerHeight ? Math.max(0, window.innerHeight - navRect.top) : 0;
+  const bottom = keyboardOpen ? keyboardGap : navGap;
+  root.style.setProperty('--ff-top', top + 'px');
+  root.style.setProperty('--ff-bottom', bottom + 'px');
+}
+let ffViewportRaf = 0;
+function queueFriendSheetViewport() {
+  if (ffViewportRaf) return;
+  ffViewportRaf = requestAnimationFrame(() => { ffViewportRaf = 0; syncFriendSheetViewport(); });
+}
+window.addEventListener('resize', queueFriendSheetViewport, { passive: true });
+window.addEventListener('orientationchange', queueFriendSheetViewport, { passive: true });
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', queueFriendSheetViewport, { passive: true });
+  window.visualViewport.addEventListener('scroll', queueFriendSheetViewport, { passive: true });
+}
+document.addEventListener('focusin', e => { if (e.target && e.target.closest && e.target.closest('#ff-sheet')) setTimeout(queueFriendSheetViewport, 60); });
+document.addEventListener('focusout', e => { if (e.target && e.target.closest && e.target.closest('#ff-sheet')) setTimeout(queueFriendSheetViewport, 180); });
+
 async function openMain() {
   if (!auth()) { say('Войдите в аккаунт'); return; }
   ['fa-sheet', 'fp-sheet'].forEach(id => { const x = document.getElementById(id); if (x && x.open) x.close(); });
