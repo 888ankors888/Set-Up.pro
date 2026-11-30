@@ -1,7 +1,7 @@
 /* Ряд с логином в «Мои данные»: кнопка «Совместный доступ» и кнопка «поделиться» (реферальная программа,
    открывается через food-referral.js по атрибуту data-fr="open"). Кнопка настроек (шестерёнка) удалена.
    Также подгружает food-friends.js (раздел «Совместный доступ», группы контактов и мини-чат).
-   Здесь же: неяркий карандаш справа от @логина и кнопка «Добавить на экран телефона» (меню логина и окно реферальной программы). */
+   Здесь же: неяркий карандаш справа от @логина и кнопка «Добавить приложение на экран телефона» (меню логина и окно реферальной программы). */
 (() => {
 'use strict';
 if (window.__foodRefUi) return;
@@ -18,7 +18,7 @@ css.id = 'food-referral-ui-style';
 css.textContent = '.fa-acts{display:flex;gap:8px;flex:none}.fa-gear.fr-share svg,.fa-gear.fd-access svg{width:19px;height:19px}#fa-sheet [data-fr="open"]{display:none!important}.fa-pen{display:inline-block;width:15px;height:15px;margin-left:8px;vertical-align:middle;color:#98b5aa;opacity:.5;cursor:pointer;-webkit-tap-highlight-color:transparent}.fa-pen svg{display:block;width:100%;height:100%}#fa-sheet .fa-item svg.fh-ic,#fr-sheet .fr-b svg.fh-ic{width:20px;height:20px;flex:none}#fr-sheet .fr-b[data-fh]{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px}#fh-sheet .fh-steps{margin:0 0 8px;padding-left:20px;line-height:1.5;font-size:14.5px}#fh-sheet .fh-steps li{margin:0 0 6px}';
 document.head.appendChild(css);
 
-/* Добавить на экран телефона */
+/* Добавить приложение на экран телефона */
 let dip = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); dip = e; });
 window.addEventListener('appinstalled', () => { dip = null; });
@@ -47,7 +47,7 @@ function showHelp() {
   if (isIOS()) steps = ['Откройте сайт в Safari.', 'Нажмите кнопку «Поделиться» (квадрат со стрелкой вверх) внизу экрана.', 'Выберите «На экран «Домой»».', 'Нажмите «Добавить».'];
   else if (isAndroid()) steps = ['Нажмите значок меню браузера (три точки) справа вверху.', 'Выберите «Добавить на главный экран» или «Установить приложение».', 'Подтвердите добавление.'];
   else steps = ['Нажмите значок установки в адресной строке браузера или откройте меню браузера.', 'Выберите «Установить» или «Добавить на главный экран».'];
-  d.innerHTML = '<div class="fp-grab"></div><div class="fp-head"><div><div class="fp-eye">Set-Up</div><h3>Добавить на экран телефона</h3></div><button type="button" class="fp-x" data-fh="close" aria-label="Закрыть">✕</button></div><div class="fp-body"><ol class="fh-steps">' + steps.map(s => '<li>' + s + '</li>').join('') + '</ol></div><div class="fp-bar"><button type="button" class="fp-btn" data-fh="close">Понятно</button></div>';
+  d.innerHTML = '<div class="fp-grab"></div><div class="fp-head"><div><div class="fp-eye">Set-Up</div><h3>Добавить приложение на экран телефона</h3></div><button type="button" class="fp-x" data-fh="close" aria-label="Закрыть">✕</button></div><div class="fp-body"><ol class="fh-steps">' + steps.map(s => '<li>' + s + '</li>').join('') + '</ol></div><div class="fp-bar"><button type="button" class="fp-btn" data-fh="close">Понятно</button></div>';
   if (!d.open) d.showModal();
 }
 function addHome() {
@@ -101,7 +101,7 @@ function patch() {
     if (m && m.open && m.querySelector('[data-fa="settings"]') && !m.querySelector('[data-fh="add"]')) {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'fa-item'; b.dataset.fh = 'add';
-      b.innerHTML = HOME_SVG.replace('<svg ', '<svg class="fh-ic" ') + 'Добавить на экран телефона';
+      b.innerHTML = HOME_SVG.replace('<svg ', '<svg class="fh-ic" ') + 'Добавить приложение на экран телефона';
       const out = m.querySelector('[data-fa="signout"]');
       if (out) out.before(b); else { const body = m.querySelector('.fp-body'); if (body) body.appendChild(b); }
     }
@@ -111,7 +111,7 @@ function patch() {
       if (g && !g.querySelector('[data-fh="add"]')) {
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'fr-b'; b.dataset.fh = 'add';
-        b.innerHTML = HOME_SVG.replace('<svg ', '<svg class="fh-ic" ') + 'Добавить на экран телефона';
+        b.innerHTML = HOME_SVG.replace('<svg ', '<svg class="fh-ic" ') + 'Добавить приложение на экран телефона';
         g.appendChild(b);
       }
     }
