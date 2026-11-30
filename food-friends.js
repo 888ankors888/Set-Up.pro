@@ -268,6 +268,7 @@ function showMain() {
     '<div id="fd-chips">' + chipsHTML() + '</div><div id="fd-list"></div></div>' +
     '<div class="fp-bar"><button class="fp-btn" data-fd="close">Закрыть</button></div>';
   if (!d.open) d.showModal();
+  queueFriendSheetViewport();
   updateList();
 }
 /* Подстраиваем границы панели под реальную шапку, нижнюю навигацию и экранную клавиатуру. */
@@ -343,6 +344,7 @@ function showForm(err) {
   h += '</div><div class="fp-bar"><button class="fp-btn pri" data-fd="send">' + (m === 'add' ? 'Отправить приглашение' : 'Сохранить') + '</button><button class="fp-btn" data-fd="back2">Назад</button></div>';
   d.innerHTML = h;
   if (!d.open) d.showModal();
+  queueFriendSheetViewport();
   if (err) { const e = document.getElementById('fd-err'); if (e) try { e.scrollIntoView({ block: 'center' }); } catch (x) {} }
 }
 function readForm() {
