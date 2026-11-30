@@ -1057,12 +1057,12 @@ function mount() {
   }
 }
 
-// Slow, smooth hop from one button to another along a high arc (no sway, no wobble).
+// Quick, smooth hop from one button to another along an arc of the same height for every pair of buttons (the one used between Habits and Up).
 // Horizontal motion eases in and out; the height follows a sine arc; a soft squash happens only on landing.
 function flyOrb(prevCx, cx) {
-  const dur = 1600;
+  const dur = 533;
   const dist = cx - prevCx;
-  const lift = Math.min(60, 38 + Math.abs(dist) * 0.06);
+  const lift = 43;
   const N = 80;
   const move = [];
   for (let i = 0; i <= N; i++) {
