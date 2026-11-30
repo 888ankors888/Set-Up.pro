@@ -375,3 +375,67 @@ html:root:root:root body #nav:has(.setup-sphere-layer.is-on[data-sphere="tracker
 html:root:root:root body #nav:has(.setup-sphere-layer.is-on[data-sphere="tracker"]) .setup-nav-glow{background:radial-gradient(circle,rgba(187,107,217,.4) 0%,rgba(187,107,217,0) 70%)!important}
 
 html:root:root:root:root:root body #nav .setup-wordnav > button.setup-menu-trigger.on .setup-brand-icon{opacity:1!important;transform:none!important}
+
+
+/* Up — отдельный янтарный шар справа от «Привычки», с собственной выемкой в док-панели */
+html body #nav .setup-wordnav > button.setup-up-trigger {
+  position: relative !important;
+  z-index: 6 !important;
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  padding: 0 4px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 0 !important;
+  border: 0 !important;
+  border-radius: 18px !important;
+  background: transparent !important;
+  color: #fff !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+}
+html body #nav .setup-wordnav > button.setup-up-trigger .setup-up-sphere {
+  position: absolute !important;
+  top: -25px !important;
+  left: 50% !important;
+  width: 54px !important;
+  height: 54px !important;
+  display: block !important;
+  transform: translateX(-50%) !important;
+  filter: drop-shadow(0 5px 9px rgba(0,0,0,.42)) drop-shadow(0 0 12px rgba(255,132,48,.32)) !important;
+  transition: transform .22s ease, filter .22s ease !important;
+}
+html body #nav .setup-wordnav > button.setup-up-trigger .setup-brand-label {
+  position: relative !important;
+  top: 8px !important;
+  display: block !important;
+  width: 100% !important;
+  color: #fff !important;
+  font-size: 10.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.15 !important;
+  text-align: center !important;
+}
+html body #nav .setup-wordnav > button.setup-up-trigger:hover .setup-up-sphere {
+  transform: translateX(-50%) translateY(-2px) scale(1.04) !important;
+  filter: drop-shadow(0 7px 12px rgba(0,0,0,.48)) drop-shadow(0 0 16px rgba(255,132,48,.5)) !important;
+}
+@media (max-width: 999px) {
+  html:root:root:root:root:root:root body #nav .setup-wordnav > button.setup-up-trigger {
+    height: 100% !important;
+    padding: 0 2px !important;
+  }
+  html:root:root:root:root:root:root body #nav .setup-wordnav > button.setup-up-trigger .setup-up-sphere {
+    top: -27px !important;
+    width: 46px !important;
+    height: 46px !important;
+  }
+  html:root:root:root:root:root:root body #nav .setup-wordnav > button.setup-up-trigger .setup-brand-label {
+    top: 1px !important;
+    font-size: 12px !important;
+  }
+}
