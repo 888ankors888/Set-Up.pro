@@ -3,7 +3,7 @@
     const base = document.currentScript?.src || document.baseURI;
     const url = new URL('questionnaire-gate.js', base);
     url.search = new URL(base).search;
-    url.searchParams.set('gate', '5');
+    url.searchParams.set('gate', '6');
     const script = document.createElement('script');
     script.src = url.href;
     document.head.appendChild(script);
