@@ -308,8 +308,18 @@ document.addEventListener('focusout', e => { if (e.target && e.target.closest &&
 async function openMain() {
   if (!auth()) { say('Войдите в аккаунт'); return; }
   ['fa-sheet', 'fp-sheet'].forEach(id => { const x = document.getElementById(id); if (x && x.open) x.close(); });
-  try { await load(true); } catch (e) { say(e.message); return; }
+  /* Сначала открываем интерфейс, не заставляя пользователя ждать ответа API. */
   showMain();
+  const list = document.getElementById('fd-list');
+  if (list) list.innerHTML = '<div class="fd-empty"><b>Загружаем совместный доступ…</b><small>Подождите несколько секунд</small></div>';
+  try {
+    await load(true);
+    updateList();
+  } catch (e) {
+    const box = document.getElementById('fd-list');
+    if (box) box.innerHTML = '<div class="fd-empty"><b>Не удалось загрузить совместный доступ</b><small>' + esc(e && e.message ? e.message : 'Проверьте подключение к интернету') + '</small><button type="button" class="fd-acts" data-fd="retry">Повторить</button></div>';
+    say(e && e.message ? e.message : 'Ошибка загрузки');
+  }
 }
 document.addEventListener('input', e => { if (e.target && e.target.id === 'fd-q') { Q = e.target.value; updateList(); } });
 document.addEventListener('keydown', e => {
@@ -739,6 +749,7 @@ async function act(a) {
   try {
     if (name === 'close') { const d = document.getElementById('ff-sheet'); if (d) d.close(); }
     else if (name === 'open') await openMain();
+    else if (name === 'retry') await openMain();
     else if (name === 'pro') { const d = document.getElementById('ff-sheet'); if (d) d.close(); if (window.FoodPlan && window.FoodPlan.open) window.FoodPlan.open(); }
     else if (name === 'add') { const q = normQ(Q); F = { mode: 'add', login: q.length >= 3 && !findF(q) ? q : '', chat: true, unl: true, days: '30', perms: { food: 1, sport: 1, habits: 1, profile: 1 } }; showForm(); }
     else if (name === 'fedit') { swClose(); editForm(decodeURIComponent(p1)); }
