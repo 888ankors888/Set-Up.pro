@@ -4,17 +4,32 @@
    Здесь же: неяркий карандаш справа от @логина и кнопка «Добавить приложение на экран телефона» (меню логина и окно реферальной программы).
    Также: окно «Совместный доступ» (#ff-sheet) сразу при открытии на всю страницу: верх под шапкой (#fd-bar) или, если шапки нет, под верхней безопасной областью экрана (вырез/статус-бар), бока впритык к краям экрана,
    низ по верху нижнего меню с зазором 3 px (если открыта клавиатура — низ над клавиатурой). Крестик закрытия в правом верхнем углу скрыт: окно закрывается нажатием на пункт меню. Окно открывается как немодальное (show вместо showModal),
-   поэтому меню лежит поверх окна и нажимается; страница под окном не прокручивается. */
+   поэтому меню лежит поверх окна и нажимается; страница под окном не прокручивается. При открытии окна поле поиска не получает фокус и клавиатура не открывается до первого нажатия пользователя в окне. */
 (() => {
 'use strict';
 if (window.__foodRefUi) return;
 window.__foodRefUi = true;
 (() => {
   const sm = HTMLDialogElement.prototype.showModal;
+  let t0 = 0, touched = false;
+  const isField = a => !!a && /^(INPUT|TEXTAREA)$/.test(a.tagName);
   HTMLDialogElement.prototype.showModal = function () {
-    if (this.id === 'ff-sheet') { if (!this.open) this.show(); return; }
+    if (this.id === 'ff-sheet') {
+      if (!this.open) {
+        t0 = Date.now(); touched = false;
+        this.show();
+        const a = document.activeElement;
+        if (isField(a) && this.contains(a)) a.blur();
+      }
+      return;
+    }
     return sm.apply(this, arguments);
   };
+  document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('#ff-sheet')) touched = true; }, true);
+  document.addEventListener('focusin', e => {
+    const a = e.target;
+    if (!touched && Date.now() - t0 < 2000 && isField(a) && a.closest && a.closest('#ff-sheet')) a.blur();
+  }, true);
 })();
 if (!document.getElementById('food-friends-js')) { const go = t => { if (document.getElementById('food-friends-js')) return; const s = document.createElement('script'); s.id = 'food-friends-js'; if (t) s.textContent = t; else s.src = 'food-friends.js?v=12'; document.head.appendChild(s); }; fetch('food-friends.js?v=12').then(r => r.ok ? r.text() : null).then(t => go(t ? t.replace(/(\}\})\s*\n\s*document\.head\.appendChild\(css\);/, '$1`;\ndocument.head.appendChild(css);') : null)).catch(() => go(null)); }
 const TITLE = 'Реферальная программа';
