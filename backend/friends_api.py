@@ -5,6 +5,11 @@
 Пока друг работает в режиме правки, на странице владельца действует блокировка: сессия держится сигналами (ping)
 и снимается сама, если сигналов нет LOCK_TTL секунд (3 минуты). Владелец может закрыть сессию друга.
 Правки друга попадают в данные владельца только по явному «Сохранить» и только в разрешённых разделах.
+
+Дружба взаимная: когда приглашённый принимает приглашение, у него автоматически создаётся встречная запись
+(все разделы скрыты, чат включён), и оба видят друг друга в списке друзей. Доступ к разделам остаётся
+односторонним. Флаг chat в каждой записи — разрешил ли владелец записи переписку; чат работает, если ни одна
+из сторон его не выключила. Тариф Pro нужен, только чтобы открыть хотя бы один раздел; дружба и чат — на любом тарифе.
 """
 import json
 import re
@@ -21,10 +26,13 @@ DAY = 86400
 LOCK_TTL = 180
 INVITE_TTL = 30 * DAY
 MAX_OUT = 10
+MAX_FRIENDS = 200
+HIDDEN = '{"food": 0, "sport": 0, "habits": 0, "profile": 0}'
 SECTIONS = ('food', 'sport', 'habits', 'profile')
 _lock = threading.Lock()
 _ready = False
 _thr = {}
+AVATAR_RE = re.compile(r'^(p:\d{1,3}|data:image/[a-z+.-]+;base64,[A-Za-z0-9+/=]+)$')
 
 
 def _schema(cur):
@@ -37,6 +45,10 @@ def _schema(cur):
             return
         cur.execute("CREATE TABLE IF NOT EXISTS friend_access (id BIGSERIAL PRIMARY KEY, owner_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, friend_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT 'pending', perms TEXT NOT NULL DEFAULT '{}', days INT, expires BIGINT, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL, UNIQUE (owner_id, friend_id))")
         cur.execute("CREATE TABLE IF NOT EXISTS friend_sessions (access_id BIGINT PRIMARY KEY REFERENCES friend_access(id) ON DELETE CASCADE, mode TEXT NOT NULL, started BIGINT NOT NULL, last_seen BIGINT NOT NULL, closed BOOLEAN NOT NULL DEFAULT FALSE, closed_by TEXT NOT NULL DEFAULT '')")
+        cur.execute('ALTER TABLE friend_access ADD COLUMN IF NOT EXISTS chat BOOLEAN NOT NULL DEFAULT TRUE')
+        # взаимная дружба для уже принятых доступов: встречная запись без разделов, но с чатом
+        now = int(time.time())
+        cur.execute("INSERT INTO friend_access (owner_id, friend_id, status, perms, days, expires, created_at, updated_at, chat) SELECT a.friend_id, a.owner_id, 'accepted', %s, NULL, NULL, %s, %s, TRUE FROM friend_access a WHERE a.status='accepted' ON CONFLICT (owner_id, friend_id) DO NOTHING", (HIDDEN, now, now))
         cur.execute("CREATE TABLE IF NOT EXISTS friend_log (id BIGSERIAL PRIMARY KEY, access_id BIGINT, owner_id BIGINT, friend_id BIGINT, ts BIGINT NOT NULL, action TEXT NOT NULL, details TEXT NOT NULL DEFAULT '')")
         cur.connection.commit()
         _ready = True
@@ -75,10 +87,7 @@ def _tags(raw):
 def _clean_perms(p):
     if not isinstance(p, dict):
         raise HTTPException(422, 'Неверные права')
-    out = _tags(json.dumps(p))
-    if not any(out.values()):
-        raise HTTPException(422, 'Выберите хотя бы один раздел')
-    return out
+    return _tags(json.dumps(p))
 
 
 def _user(cur, uid):
@@ -228,10 +237,37 @@ def _reason(cur, row, now):
     return ''
 
 
+def _limits(cur, uid, fid, perms):
+    """Не больше MAX_FRIENDS записей и не больше MAX_OUT людей с открытыми разделами."""
+    cur.execute("SELECT perms FROM friend_access WHERE owner_id=%s AND status IN ('pending','accepted') AND friend_id<>%s", (uid, fid))
+    rows = cur.fetchall()
+    if len(rows) >= MAX_FRIENDS:
+        raise HTTPException(409, 'Можно добавить не более %d друзей' % MAX_FRIENDS)
+    if any(perms.values()) and sum(1 for (p,) in rows if any(_tags(p).values())) >= MAX_OUT:
+        raise HTTPException(409, 'Открыть разделы можно не более чем %d друзьям' % MAX_OUT)
+
+
+def _mutual(cur, uid, peer, now):
+    """Принявший приглашение тоже становится «владельцем» записи к пригласившему: разделы скрыты, чат включён.
+    Если у принявшего уже было своё приглашение пригласившему — оно принимается с его правами."""
+    cur.execute('SELECT id, status, days FROM friend_access WHERE owner_id=%s AND friend_id=%s', (uid, peer))
+    r = cur.fetchone()
+    if not r:
+        cur.execute("INSERT INTO friend_access (owner_id, friend_id, status, perms, days, expires, created_at, updated_at, chat) VALUES (%s,%s,'accepted',%s,NULL,NULL,%s,%s,TRUE) RETURNING id", (uid, peer, HIDDEN, now, now))
+        _log(cur, cur.fetchone()[0], uid, peer, 'mutual')
+    elif r[1] == 'pending':
+        cur.execute("UPDATE friend_access SET status='accepted', expires=%s, updated_at=%s WHERE id=%s", ((now + r[2] * DAY) if r[2] else None, now, r[0]))
+        _log(cur, r[0], uid, peer, 'mutual')
+    elif r[1] != 'accepted':
+        cur.execute("UPDATE friend_access SET status='accepted', perms=%s, days=NULL, expires=NULL, chat=TRUE, created_at=%s, updated_at=%s WHERE id=%s", (HIDDEN, now, now, r[0]))
+        _log(cur, r[0], uid, peer, 'mutual')
+
+
 class InviteIn(BaseModel):
     login: str = Field(min_length=1, max_length=40)
     perms: dict
     days: int | None = Field(default=None, ge=1, le=3650)
+    chat: bool = True
 
 
 class IdIn(BaseModel):
@@ -247,6 +283,7 @@ class UpdateIn(BaseModel):
     id: int
     perms: dict
     days: int | None = Field(default=None, ge=1, le=3650)
+    chat: bool | None = None
 
 
 class OpenIn(BaseModel):
@@ -273,20 +310,20 @@ def install_friends_routes(app):
             uid, login = who(request, cur)
             me = _user(cur, uid)
             pro = _is_pro(cur, uid, me[0], me[1], now)
-            cur.execute("SELECT a.id, u.login, a.status, a.perms, a.days, a.expires, a.created_at FROM friend_access a JOIN users u ON u.id=a.friend_id WHERE a.owner_id=%s AND a.status IN ('pending','accepted') ORDER BY a.created_at DESC", (uid,))
+            cur.execute("SELECT a.id, u.login, a.status, a.perms, a.days, a.expires, a.created_at, a.chat FROM friend_access a JOIN users u ON u.id=a.friend_id WHERE a.owner_id=%s AND a.status IN ('pending','accepted') ORDER BY a.created_at DESC", (uid,))
             sharing = []
-            for aid, fl, st, perms, days, exp, cr in cur.fetchall():
-                sharing.append({'id': aid, 'login': fl, 'status': st, 'perms': _tags(perms), 'days': days, 'expires': exp, 'created': cr, 'session': _session(cur, aid, now), 'reason': ''})
-            cur.execute("SELECT a.id, a.owner_id, u.login, a.perms, a.days, a.expires FROM friend_access a JOIN users u ON u.id=a.owner_id WHERE a.friend_id=%s AND a.status='accepted' ORDER BY a.updated_at DESC", (uid,))
+            for aid, fl, st, perms, days, exp, cr, chat in cur.fetchall():
+                sharing.append({'id': aid, 'login': fl, 'status': st, 'perms': _tags(perms), 'days': days, 'expires': exp, 'created': cr, 'session': _session(cur, aid, now), 'reason': '', 'chat': bool(chat)})
+            cur.execute("SELECT a.id, a.owner_id, u.login, a.perms, a.days, a.expires, a.chat FROM friend_access a JOIN users u ON u.id=a.owner_id WHERE a.friend_id=%s AND a.status='accepted' ORDER BY a.updated_at DESC", (uid,))
             shared = []
-            for aid, oid, ol, perms, days, exp in cur.fetchall():
+            for aid, oid, ol, perms, days, exp, chat in cur.fetchall():
                 row = _access(cur, aid)
                 reason = _reason(cur, row, now)
                 busy = _active_edit(cur, oid, now)
-                shared.append({'id': aid, 'login': ol, 'perms': _tags(perms), 'days': days, 'expires': exp, 'reason': reason, 'busy_by': (busy[1] if busy and busy[0] != aid else ''), 'mine_active': bool(busy and busy[0] == aid)})
-            cur.execute("SELECT a.id, u.login, a.perms, a.days, a.created_at FROM friend_access a JOIN users u ON u.id=a.owner_id WHERE a.friend_id=%s AND a.status='pending' AND a.created_at>%s ORDER BY a.created_at DESC", (uid, now - INVITE_TTL))
-            inv = [{'id': i, 'login': ol, 'perms': _tags(p), 'days': d, 'created': cr} for i, ol, p, d, cr in cur.fetchall()]
-        return {'pro': pro, 'sharing': sharing, 'shared': shared, 'invites_in': inv, 'server_time': now}
+                shared.append({'id': aid, 'login': ol, 'perms': _tags(perms), 'days': days, 'expires': exp, 'reason': reason, 'busy_by': (busy[1] if busy and busy[0] != aid else ''), 'mine_active': bool(busy and busy[0] == aid), 'chat': bool(chat)})
+            cur.execute("SELECT a.id, u.login, a.perms, a.days, a.created_at, a.chat FROM friend_access a JOIN users u ON u.id=a.owner_id WHERE a.friend_id=%s AND a.status='pending' AND a.created_at>%s ORDER BY a.created_at DESC", (uid, now - INVITE_TTL))
+            inv = [{'id': i, 'login': ol, 'perms': _tags(p), 'days': d, 'created': cr, 'chat': bool(ch)} for i, ol, p, d, cr, ch in cur.fetchall()]
+        return {'pro': pro, 'sharing': sharing, 'shared': shared, 'invites_in': inv, 'server_time': now, 'mutual': True}
 
     @app.post('/api/friends/invite')
     def f_invite(body: InviteIn, request: Request):
@@ -296,20 +333,18 @@ def install_friends_routes(app):
             uid, login = who(request, cur)
             _throttle('inv:%d' % uid, 20, 3600)
             me = _user(cur, uid)
-            if not _is_pro(cur, uid, me[0], me[1], now):
-                raise HTTPException(403, 'Доступ друзьям — функция тарифа Pro')
-            cur.execute('SELECT id FROM users WHERE lower(login)=lower(%s)', (body.login.strip(),))
+            if any(perms.values()) and not _is_pro(cur, uid, me[0], me[1], now):
+                raise HTTPException(403, 'Открыть разделы можно на тарифе Pro. Поставьте «Скрыть» во всех разделах, чтобы просто добавить в друзья')
+            cur.execute('SELECT id FROM users WHERE lower(login)=lower(%s)', (body.login.strip().lstrip('@'),))
             row = cur.fetchone()
             if row and row[0] == uid:
                 raise HTTPException(422, 'Нельзя пригласить самого себя')
             if not row:
                 raise HTTPException(404, 'Пользователь с таким логином не найден. Проверьте написание')
             fid = row[0]
-            cur.execute("SELECT COUNT(*) FROM friend_access WHERE owner_id=%s AND status IN ('pending','accepted') AND friend_id<>%s", (uid, fid))
-            if cur.fetchone()[0] >= MAX_OUT:
-                raise HTTPException(409, 'Можно дать доступ не более чем %d друзьям' % MAX_OUT)
+            _limits(cur, uid, fid, perms)
             new_exp = (now + body.days * DAY) if body.days else None
-            cur.execute("INSERT INTO friend_access (owner_id, friend_id, status, perms, days, expires, created_at, updated_at) VALUES (%s,%s,'pending',%s,%s,NULL,%s,%s) ON CONFLICT (owner_id, friend_id) DO UPDATE SET status=CASE WHEN friend_access.status='accepted' THEN 'accepted' ELSE 'pending' END, perms=EXCLUDED.perms, days=EXCLUDED.days, expires=CASE WHEN friend_access.status='accepted' THEN %s::bigint ELSE NULL::bigint END, created_at=CASE WHEN friend_access.status='accepted' THEN friend_access.created_at ELSE EXCLUDED.created_at END, updated_at=EXCLUDED.updated_at RETURNING id", (uid, fid, json.dumps(perms), body.days, now, now, new_exp))
+            cur.execute("INSERT INTO friend_access (owner_id, friend_id, status, perms, days, expires, created_at, updated_at, chat) VALUES (%s,%s,'pending',%s,%s,NULL,%s,%s,%s) ON CONFLICT (owner_id, friend_id) DO UPDATE SET status=CASE WHEN friend_access.status='accepted' THEN 'accepted' ELSE 'pending' END, perms=EXCLUDED.perms, days=EXCLUDED.days, chat=EXCLUDED.chat, expires=CASE WHEN friend_access.status='accepted' THEN %s::bigint ELSE NULL::bigint END, created_at=CASE WHEN friend_access.status='accepted' THEN friend_access.created_at ELSE EXCLUDED.created_at END, updated_at=EXCLUDED.updated_at RETURNING id", (uid, fid, json.dumps(perms), body.days, now, now, body.chat, new_exp))
             aid = cur.fetchone()[0]
             _log(cur, aid, uid, fid, 'invite', json.dumps(perms))
         return {'ok': True}
@@ -328,6 +363,7 @@ def install_friends_routes(app):
                 exp = (now + row[5] * DAY) if row[5] else None
                 cur.execute("UPDATE friend_access SET status='accepted', expires=%s, updated_at=%s WHERE id=%s", (exp, now, row[0]))
                 _log(cur, row[0], row[1], uid, 'accept')
+                _mutual(cur, uid, row[1], now)
             else:
                 cur.execute("UPDATE friend_access SET status='declined', updated_at=%s WHERE id=%s", (now, row[0]))
                 _log(cur, row[0], row[1], uid, 'decline')
@@ -342,8 +378,13 @@ def install_friends_routes(app):
             row = _access(cur, body.id)
             if not row or row[1] != uid or row[3] not in ('pending', 'accepted'):
                 raise HTTPException(404, 'Доступ не найден')
+            if any(perms.values()):
+                me = _user(cur, uid)
+                if not _is_pro(cur, uid, me[0], me[1], now):
+                    raise HTTPException(403, 'Открыть разделы можно на тарифе Pro. Поставьте «Скрыть» во всех разделах, чтобы оставить только дружбу и чат')
+                _limits(cur, uid, row[2], perms)
             exp = ((now + body.days * DAY) if body.days else None) if row[3] == 'accepted' else None
-            cur.execute('UPDATE friend_access SET perms=%s, days=%s, expires=%s, updated_at=%s WHERE id=%s', (json.dumps(perms), body.days, exp, now, row[0]))
+            cur.execute('UPDATE friend_access SET perms=%s, days=%s, expires=%s, updated_at=%s, chat=COALESCE(%s, chat) WHERE id=%s', (json.dumps(perms), body.days, exp, now, body.chat, row[0]))
             _log(cur, row[0], uid, row[2], 'update', json.dumps(perms))
         return {'ok': True}
 
@@ -433,6 +474,21 @@ def install_friends_routes(app):
             cur.execute("UPDATE friend_sessions SET closed=TRUE, closed_by='owner' WHERE access_id=%s", (row[0],))
             _log(cur, row[0], uid, row[2], 'kick')
         return {'ok': True}
+
+    @app.get('/api/friends/avatars')
+    def f_avatars(request: Request):
+        """Аватары друзей: готовый пресет (p:N) или фото data:image. Только для тех, с кем есть запись доступа."""
+        with A._conn() as c, c.cursor() as cur:
+            uid, login = who(request, cur)
+            cur.execute("SELECT DISTINCT u.id, u.login FROM friend_access a JOIN users u ON u.id = CASE WHEN a.owner_id=%s THEN a.friend_id ELSE a.owner_id END WHERE (a.owner_id=%s OR a.friend_id=%s) AND a.status IN ('pending','accepted')", (uid, uid, uid))
+            peers = {pid: pl for pid, pl in cur.fetchall()}
+            out = {}
+            if peers:
+                cur.execute('SELECT user_id, substring(data from %s) FROM user_data WHERE user_id = ANY(%s)', ('"setup_avatar"\\s*:\\s*"([^"]+)"', list(peers.keys())))
+                for pid, v in cur.fetchall():
+                    if v and AVATAR_RE.match(v):
+                        out[peers[pid].lower()] = v
+        return {'avatars': out}
 
     @app.get('/api/friends/lock')
     def f_lock(request: Request):

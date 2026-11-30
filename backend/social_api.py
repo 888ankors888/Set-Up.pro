@@ -4,7 +4,8 @@
 владелец доступа) и «Войти в другой аккаунт» (kind='mine', получатель доступа). Группа — только способ
 организации; права выдаются как раньше, но владелец может одним действием применить права ко всей группе.
 
-Чат доступен между двумя аккаунтами, если между ними есть принятый доступ в любую сторону.
+Чат доступен между друзьями (принятая запись доступа в любую сторону), если ни один из двоих не выключил
+чат в своей записи (friend_access.chat).
 Сообщения хранятся парой (меньший id, больший id), на пару хранится не более KEEP последних сообщений.
 """
 import json
@@ -63,15 +64,15 @@ def _clean_name(name):
 
 
 def _peers(cur, uid):
-    """{id собеседника: логин} для всех, с кем есть принятый доступ в любую сторону."""
-    cur.execute("SELECT a.owner_id, a.friend_id, uo.login, uf.login FROM friend_access a JOIN users uo ON uo.id=a.owner_id JOIN users uf ON uf.id=a.friend_id WHERE a.status='accepted' AND (a.owner_id=%s OR a.friend_id=%s)", (uid, uid))
-    out = {}
-    for oid, fid, ol, fl in cur.fetchall():
-        if oid == uid:
-            out[fid] = fl
-        else:
-            out[oid] = ol
-    return out
+    """{id собеседника: логин} для всех друзей, с кем чат не выключен ни одной из сторон."""
+    cur.execute("SELECT a.owner_id, a.friend_id, uo.login, uf.login, a.chat FROM friend_access a JOIN users uo ON uo.id=a.owner_id JOIN users uf ON uf.id=a.friend_id WHERE a.status='accepted' AND (a.owner_id=%s OR a.friend_id=%s)", (uid, uid))
+    out, off = {}, set()
+    for oid, fid, ol, fl, chat in cur.fetchall():
+        pid, pl = (fid, fl) if oid == uid else (oid, ol)
+        out[pid] = pl
+        if not chat:
+            off.add(pid)
+    return {k: v for k, v in out.items() if k not in off}
 
 
 def _peer(cur, uid, login):
@@ -79,7 +80,7 @@ def _peer(cur, uid, login):
     for pid, pl in _peers(cur, uid).items():
         if pl.lower() == lg:
             return pid, pl
-    raise HTTPException(404, 'Чат доступен только с теми, у кого есть общий доступ')
+    raise HTTPException(404, 'Чат с этим человеком недоступен: вы не друзья или чат выключен')
 
 
 def _pair(a, b):
@@ -114,6 +115,7 @@ class GPerms(BaseModel):
     id: int
     perms: dict
     days: int | None = Field(default=None, ge=1, le=3650)
+    chat: bool | None = None
 
 
 class SendIn(BaseModel):
@@ -222,9 +224,13 @@ def install_social_routes(app):
             rows = cur.fetchall()
             if not rows:
                 raise HTTPException(422, 'В группе нет участников')
+            if any(perms.values()):
+                me = FR._user(cur, uid)
+                if not FR._is_pro(cur, uid, me[0], me[1], now):
+                    raise HTTPException(403, 'Открыть разделы можно на тарифе Pro')
             for aid, st, fid in rows:
                 exp = ((now + body.days * DAY) if body.days else None) if st == 'accepted' else None
-                cur.execute('UPDATE friend_access SET perms=%s, days=%s, expires=%s, updated_at=%s WHERE id=%s', (json.dumps(perms), body.days, exp, now, aid))
+                cur.execute('UPDATE friend_access SET perms=%s, days=%s, expires=%s, updated_at=%s, chat=COALESCE(%s, chat) WHERE id=%s', (json.dumps(perms), body.days, exp, now, body.chat, aid))
                 FR._log(cur, aid, uid, fid, 'update', 'group:' + json.dumps(perms))
         return {'ok': True, 'count': len(rows)}
 
