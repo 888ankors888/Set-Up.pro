@@ -22,6 +22,10 @@
   autoStyle.id = 'goals-autosave-style';
   autoStyle.textContent = 'html:root body .goals-questionnaire-block [data-save-block],html:root body #app button[onclick="saveForm()"],html:root body .goals-questionnaire-block [data-block-save-status]{display:none!important}html:root body .goals-questionnaire-block .goals-compact-actions:not(:has(>.btn:not([data-save-block]):not(.goals-save-all))){display:none!important}.gq-autonote{margin:14px 0 0;font-size:11.5px;line-height:1.4;color:var(--mu);opacity:.6;text-align:center}.gq-autonote.err{color:#ff8a7a;opacity:.9}';
   document.head.appendChild(autoStyle);
+  const trimStyle = document.createElement('style');
+  trimStyle.id = 'goals-about-trim-style';
+  trimStyle.textContent = 'html:root body #goals-questionnaire-about label[for="act"],html:root body #goals-questionnaire-about #act,html:root body #goals-questionnaire-about #food-goals-form>h2,html:root body #goals-questionnaire-about #food-goals-form>p.mu,html:root body #goals-questionnaire-about #food-goals-form>label[for="food-body-goal"],html:root body #goals-questionnaire-about #food-body-goal,html:root body #goals-questionnaire-about #food-body-description{display:none!important}';
+  document.head.appendChild(trimStyle);
   let flatQueued = false;
   function flatDock() {
     flatQueued = false;
@@ -65,6 +69,11 @@
   }
   function ensureNotes() {
     ids.forEach(id => { const b = document.getElementById('goals-questionnaire-' + id); if (b) noteOf(b); });
+    const ab = document.getElementById('goals-questionnaire-about');
+    if (ab) {
+      const hp = ab.querySelector(':scope>p.mu');
+      if (hp && /главный ориентир/i.test(hp.textContent)) hp.textContent = 'Ваши данные. Ответы можно изменить позже.';
+    }
   }
   function autoSave(id) {
     if (!authed()) return;
