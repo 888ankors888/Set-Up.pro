@@ -146,7 +146,8 @@ async function openRecipe(name, meal) {
   const catGuess = '';
   const st = steps(name, catGuess);
   const info = cardInfo();
-  if (!rd) {
+  if (!rd || !rd.isConnected) {
+    document.querySelectorAll('#fr-recipe').forEach(x => x.remove());
     rd = document.createElement('dialog');
     rd.id = 'fr-recipe';
     document.body.appendChild(rd);
@@ -171,7 +172,7 @@ async function openRecipe(name, meal) {
     '<button type="button" class="fr-btn" data-fr="eda2">🛵 Заказать блюдо</button></div>';
   rd.__name = name;
   rd.__ing = ing.list;
-  if (!rd.open) rd.showModal();
+  if (!rd.open) { try { rd.showModal(); } catch (er) { rd.show(); } }
 }
 
 document.addEventListener('click', e => {
@@ -179,7 +180,7 @@ document.addEventListener('click', e => {
   if (!b) return;
   const act = b.dataset.fr;
   if (act === 'fav') { const nm = b.dataset.key; toggleLabel(b, nm); return; }
-  if (act === 'recipe') { e.preventDefault(); e.stopPropagation(); const c = cardInfo(); if (c) openRecipe(c.name, c.meal); return; }
+  if (act === 'recipe') { e.preventDefault(); e.stopPropagation(); const c = cardInfo(); if (c) openRecipe(c.name, c.meal).catch(er => { say('Не удалось открыть рецепт'); try { console.error(er); } catch (x) {} }); else say('Не удалось открыть рецепт'); return; }
   if (act === 'eda') { e.preventDefault(); const c = cardInfo(); if (c) window.open(eda(c.name), '_blank', 'noopener'); return; }
   if (!rd || !rd.contains(b)) return;
   e.preventDefault();
