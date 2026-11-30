@@ -94,7 +94,7 @@
     const root=document.getElementById('goals-questionnaire-sport');
     if(root&&!root.querySelector('#sport-ai-button')){
       const actions=document.createElement('div');actions.style.marginTop='20px';
-      actions.innerHTML='<button type="button" class="btn s" id="sport-ai-button">Анализ спортивной анкеты через ИИ</button><p class="subtle">Анализ цели, опыта, доступного времени и ограничений по текущим ответам. Можно заполнить частично. Ответы передаются GigaChat только с подтверждения. Анкета не сохраняется автоматически, программа тренировок не создаётся и не изменяется.</p><div id="sport-ai-result" role="status" aria-live="polite" hidden></div>';
+      actions.innerHTML='<button type="button" class="btn s" id="sport-ai-button">Анализ спортивной анкеты через ИИ</button><div id="sport-ai-result" role="status" aria-live="polite" hidden></div>';
       root.appendChild(actions);
     }
     for(const kind of ['nutrition','sport']){
