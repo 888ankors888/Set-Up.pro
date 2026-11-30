@@ -11,8 +11,15 @@
   const authed = () => { try { return !!JSON.parse(localStorage.getItem('setup_auth')); } catch (e) { return false; } };
   const style = document.createElement('style');
   style.id = 'goals-questionnaire-gate-style';
-  style.textContent = '.goals-questionnaire-block{position:relative}.goals-questionnaire-block>.eyebrow,.goals-questionnaire-block>h2{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.gq-toggle{display:flex;align-items:center;gap:12px;width:100%;padding:2px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.gq-tx{flex:1;min-width:0}.gq-n{display:block;font-size:12px;opacity:.7}.gq-t{display:block;font-size:22px;font-weight:700;line-height:1.25}.gq-toggle svg{flex:none}.gq-chev{transition:transform .2s}.goals-questionnaire-block:not(.gq-closed) .gq-chev{transform:rotate(180deg)}.gq-locked .gq-toggle{opacity:.7}.gq-lock{display:none;margin:8px 0 0;font-size:13px;color:var(--mu)}.gq-msg>.gq-lock{display:block!important}.gq-closed>:not(.gq-toggle):not(.gq-lock){display:none!important}.gq-prereg>:not(.gq-toggle):not(.gq-reg):not(.gq-fallback){display:none!important}.gq-prereg>.gq-toggle{cursor:default}.gq-prereg .gq-chev{display:none}.gq-reg,.gq-fallback{margin:14px 0 0}';
+  style.textContent = '.goals-questionnaire-block{position:relative}.goals-questionnaire-block>.eyebrow,.goals-questionnaire-block>h2{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.gq-toggle{display:flex;align-items:center;gap:12px;width:100%;padding:2px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.gq-tx{flex:1;min-width:0}.gq-n{display:block;font-size:12px;opacity:.7}.gq-t{display:block;font-size:22px;font-weight:700;line-height:1.25}.gq-toggle svg{flex:none}.gq-chev{transition:transform .2s}.goals-questionnaire-block:not(.gq-closed) .gq-chev{transform:rotate(180deg)}.gq-locked .gq-toggle{opacity:.7}.gq-lock{display:none;margin:8px 0 0;font-size:13px;color:var(--mu)}.gq-msg>.gq-lock{display:block!important}.gq-closed>:not(.gq-toggle):not(.gq-lock){display:none!important}.gq-prereg>:not(.gq-toggle):not(.gq-reg):not(.gq-fallback){display:none!important}.gq-prereg>.gq-toggle{cursor:default}.gq-prereg .gq-chev{display:none}.gq-reg,.gq-fallback{display:block!important;margin:14px 0 0}.gq-fallback input{display:block;width:100%;box-sizing:border-box;margin:0 0 10px}';
   document.head.appendChild(style);
+  function authForm() {
+    const box = document.createElement('section');
+    box.className = 'card ac-top gq-fallback';
+    box.id = 'ac-top';
+    box.innerHTML = '<h2 style="margin:0 0 6px">Аккаунт</h2><p class="mu" data-t>Создайте аккаунт, чтобы продолжить работу с другого устройства. Нужны только логин и пароль.</p><form data-mode="register"><input name="l" autocomplete="username" autocapitalize="none" placeholder="Логин" required minlength="3" maxlength="40"><input name="p" type="password" autocomplete="new-password" placeholder="Пароль (от 6 символов)" required minlength="6" maxlength="128"><p class="ac-err" role="alert" style="color:#ff6b57;font-size:13px;min-height:16px;margin:4px 0"></p><button class="btn" data-go>Зарегистрироваться</button><button type="button" class="btn s" data-sw style="margin-top:8px">У меня уже есть аккаунт</button></form>';
+    return box;
+  }
   function build(block, id, index) {
     const toggle = document.createElement('button');
     toggle.type = 'button';
@@ -28,7 +35,7 @@
   }
   function apply() {
     const registered = authed();
-    const top = document.getElementById('ac-top');
+    const real = [...document.querySelectorAll('#ac-top')].find(n => !n.classList.contains('gq-fallback'));
     ids.forEach((id, index) => {
       const block = document.getElementById('goals-questionnaire-' + id);
       if (!block) return;
@@ -43,27 +50,19 @@
       toggle.setAttribute('aria-disabled', String(locked || prereg));
       toggle.querySelector('.gq-ico').innerHTML = locked ? LOCK : (prereg ? '' : CHEV);
       const fallback = block.querySelector(':scope>.gq-fallback');
-      if (prereg && top) {
+      const anchor = block.querySelector(':scope>.gq-lock').nextSibling;
+      if (prereg && real) {
         if (fallback) fallback.remove();
-        if (top.parentElement !== block) {
-          top.classList.add('gq-reg');
-          block.insertBefore(top, block.querySelector(':scope>.gq-lock').nextSibling);
+        if (real.parentElement !== block) {
+          real.classList.add('gq-reg');
+          block.insertBefore(real, anchor);
         }
-      } else if (prereg && !fallback) {
-        const box = document.createElement('div');
-        box.className = 'gq-fallback';
-        box.innerHTML = '<p class="mu">Войдите в аккаунт или создайте новый — нужны только логин и пароль.</p><div class="tools"><button type="button" class="btn" data-gq-auth="register">Зарегистрироваться</button><button type="button" class="btn s" data-gq-auth="login">Войти</button></div>';
-        block.insertBefore(box, block.querySelector(':scope>.gq-lock').nextSibling);
-      } else if (!prereg && fallback) fallback.remove();
+      } else if (prereg) {
+        if (!fallback) block.insertBefore(authForm(), anchor);
+      } else if (fallback) fallback.remove();
     });
   }
   document.addEventListener('click', e => {
-    const auth = e.target.closest && e.target.closest('[data-gq-auth]');
-    if (auth) {
-      if (window.setupAccount && window.setupAccount.open) window.setupAccount.open(auth.dataset.gqAuth);
-      else { try { toast('Сервис аккаунтов пока недоступен'); } catch (err) {} }
-      return;
-    }
     const toggle = e.target.closest && e.target.closest('.gq-toggle');
     if (!toggle) return;
     const id = toggle.dataset.gq, block = toggle.closest('.goals-questionnaire-block');
