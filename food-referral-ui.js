@@ -3,7 +3,7 @@
    Также подгружает food-friends.js (раздел «Совместный доступ», группы контактов и мини-чат).
    Здесь же: неяркий карандаш справа от @логина и кнопка «Добавить приложение на экран телефона» (меню логина и окно реферальной программы).
    Также: окно «Совместный доступ» (#ff-sheet) сразу при открытии на всю страницу: верх под шапкой (#fd-bar), бока по ширине,
-   низ по верху нижнего меню (если открыта клавиатура — низ над клавиатурой). Окно открывается как немодальное (show вместо showModal),
+   низ по верху нижнего меню с зазором 3 px (если открыта клавиатура — низ над клавиатурой). Окно открывается как немодальное (show вместо showModal),
    поэтому меню лежит поверх окна и нажимается; страница под окном не прокручивается. */
 (() => {
 'use strict';
@@ -29,7 +29,7 @@ css.textContent = '.fa-acts{display:flex;gap:8px;flex:none}.fa-gear.fr-share svg
   '#ff-sheet[open]{position:fixed!important;z-index:50!important;left:0!important;right:0!important;width:100%!important;max-width:100%!important;margin:0!important;height:auto!important;max-height:none!important;transform:none!important;animation:none!important;display:flex!important;flex-direction:column;box-sizing:border-box!important}html:has(#ff-sheet[open]),html:has(#ff-sheet[open]) body{overflow:hidden!important;overscroll-behavior:none}';
 document.head.appendChild(css);
 
-/* Окно «Совместный доступ» сразу на всю страницу: верх под шапкой, низ по верху меню или над клавиатурой */
+/* Окно «Совместный доступ» сразу на всю страницу: верх под шапкой, низ по верху меню (зазор 3 px) или над клавиатурой */
 function fitFf() {
   const d = document.getElementById('ff-sheet');
   if (!d || !d.open) return;
@@ -43,7 +43,7 @@ function fitFf() {
   if (kb > 100) bot = Math.round(kb);
   else {
     const dock = document.querySelector('#nav .setup-wordnav');
-    if (dock) { const r = dock.getBoundingClientRect(); if (r.height > 0 && r.top > ih / 2) bot = Math.max(0, Math.round(ih - r.top)); }
+    if (dock) { const r = dock.getBoundingClientRect(); if (r.height > 0 && r.top > ih / 2) bot = Math.max(0, Math.round(ih - r.top) + 3); }
   }
   d.style.setProperty('top', top + 'px', 'important');
   d.style.setProperty('bottom', bot + 'px', 'important');
