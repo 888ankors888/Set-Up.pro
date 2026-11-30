@@ -2,8 +2,8 @@
    открывается через food-referral.js по атрибуту data-fr="open"). Кнопка настроек (шестерёнка) удалена.
    Также подгружает food-friends.js (раздел «Совместный доступ», группы контактов и мини-чат).
    Здесь же: неяркий карандаш справа от @логина и кнопка «Добавить приложение на экран телефона» (меню логина и окно реферальной программы).
-   Также: окно «Совместный доступ» (#ff-sheet) сразу при открытии на всю страницу: верх под шапкой (#fd-bar), бока по ширине,
-   низ по верху нижнего меню с зазором 3 px (если открыта клавиатура — низ над клавиатурой). Окно открывается как немодальное (show вместо showModal),
+   Также: окно «Совместный доступ» (#ff-sheet) сразу при открытии на всю страницу: верх под шапкой (#fd-bar) или, если шапки нет, под верхней безопасной областью экрана (вырез/статус-бар), бока впритык к краям экрана,
+   низ по верху нижнего меню с зазором 3 px (если открыта клавиатура — низ над клавиатурой). Крестик закрытия в правом верхнем углу скрыт: окно закрывается нажатием на пункт меню. Окно открывается как немодальное (show вместо showModal),
    поэтому меню лежит поверх окна и нажимается; страница под окном не прокручивается. */
 (() => {
 'use strict';
@@ -26,18 +26,19 @@ const HOME_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const css = document.createElement('style');
 css.id = 'food-referral-ui-style';
 css.textContent = '.fa-acts{display:flex;gap:8px;flex:none}.fa-gear.fr-share svg,.fa-gear.fd-access svg{width:19px;height:19px}#fa-sheet [data-fr="open"]{display:none!important}.fa-pen{display:inline-block;width:15px;height:15px;margin-left:8px;vertical-align:middle;color:#98b5aa;opacity:.5;cursor:pointer;-webkit-tap-highlight-color:transparent}.fa-pen svg{display:block;width:100%;height:100%}#fa-sheet .fa-item svg.fh-ic,#fr-sheet .fr-b svg.fh-ic{width:20px;height:20px;flex:none}#fr-sheet .fr-b[data-fh]{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px}#fh-sheet .fh-steps{margin:0 0 8px;padding-left:20px;line-height:1.5;font-size:14.5px}#fh-sheet .fh-steps li{margin:0 0 6px}' +
-  '#ff-sheet[open]{position:fixed!important;z-index:50!important;left:0!important;right:0!important;width:100%!important;max-width:100%!important;margin:0!important;height:auto!important;max-height:none!important;transform:none!important;animation:none!important;display:flex!important;flex-direction:column;box-sizing:border-box!important}html:has(#ff-sheet[open]),html:has(#ff-sheet[open]) body{overflow:hidden!important;overscroll-behavior:none}';
+  '#ff-sheet[open]{position:fixed!important;z-index:50!important;left:0!important;right:0!important;width:100%!important;max-width:100%!important;margin:0!important;height:auto!important;max-height:none!important;transform:none!important;animation:none!important;display:flex!important;flex-direction:column;box-sizing:border-box!important;border-left:0!important;border-right:0!important;border-radius:0!important}html:has(#ff-sheet[open]),html:has(#ff-sheet[open]) body{overflow:hidden!important;overscroll-behavior:none}' +
+  '#ff-sheet .fp-x,#ff-sheet [data-fd="close"]{display:none!important}#ff-sheet .fp-head{padding-top:14px!important}';
 document.head.appendChild(css);
 
-/* Окно «Совместный доступ» сразу на всю страницу: верх под шапкой, низ по верху меню (зазор 3 px) или над клавиатурой */
+/* Окно «Совместный доступ» сразу на всю страницу: верх под шапкой (или под верхней безопасной областью экрана), низ по верху меню (зазор 3 px) или над клавиатурой */
 function fitFf() {
   const d = document.getElementById('ff-sheet');
   if (!d || !d.open) return;
   const vv = window.visualViewport;
   const ih = window.innerHeight;
-  let top = 0;
+  let top = 'env(safe-area-inset-top, 0px)';
   const hd = document.querySelector('#fd-bar,#fd-strip');
-  if (hd) { const r = hd.getBoundingClientRect(); if (r.height > 0 && r.height < 200 && r.top <= 1) top = Math.round(r.bottom); }
+  if (hd) { const r = hd.getBoundingClientRect(); if (r.height > 0 && r.height < 200 && r.top <= 1) top = Math.round(r.bottom) + 'px'; }
   const kb = vv ? Math.max(0, ih - vv.height - vv.offsetTop) : 0;
   let bot = 0;
   if (kb > 100) bot = Math.round(kb);
@@ -45,7 +46,7 @@ function fitFf() {
     const dock = document.querySelector('#nav .setup-wordnav');
     if (dock) { const r = dock.getBoundingClientRect(); if (r.height > 0 && r.top > ih / 2) bot = Math.max(0, Math.round(ih - r.top) + 3); }
   }
-  d.style.setProperty('top', top + 'px', 'important');
+  d.style.setProperty('top', top, 'important');
   d.style.setProperty('bottom', bot + 'px', 'important');
 }
 if (window.visualViewport) { window.visualViewport.addEventListener('resize', fitFf); window.visualViewport.addEventListener('scroll', fitFf); }
