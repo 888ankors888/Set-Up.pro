@@ -1,4 +1,4 @@
-/* Компактные неоновые шапки страниц «Спорт», «Питание», «Привычки»: без большого слогана, со значком раздела. */
+/* Compact neon page headers for Sport, Eat and Habits: no big slogan, with a section icon. */
 (() => {
 'use strict';
 if (window.setupPageHeadings) return;
@@ -23,6 +23,7 @@ html:root:root:root:root:root:root body .setup-header-cap .eyebrow[data-ph=sport
 html:root:root:root:root:root:root body .setup-header-cap .eyebrow[data-ph=sport]::before{background-color:#38e8ff;box-shadow:0 0 14px rgba(56,232,255,.7)}
 html:root:root:root:root:root:root body .setup-header-cap .eyebrow[data-ph=habit]{border-color:rgba(187,107,217,.5);background:linear-gradient(100deg,rgba(187,107,217,.2),rgba(187,107,217,.05));box-shadow:0 0 18px rgba(187,107,217,.25),inset 0 0 14px rgba(187,107,217,.08);color:#dca0f0!important;text-shadow:0 0 12px rgba(187,107,217,.6)}
 html:root:root:root:root:root:root body .setup-header-cap .eyebrow[data-ph=habit]::before{background-color:#bb6bd9;box-shadow:0 0 14px rgba(187,107,217,.7)}
+html:root:root:root:root:root:root body .setup-header-cap .eyebrow[data-ph=up]{border-color:rgba(255,138,42,.5);background:linear-gradient(100deg,rgba(255,138,42,.2),rgba(255,138,42,.05));box-shadow:0 0 18px rgba(255,138,42,.3),inset 0 0 14px rgba(255,138,42,.08);color:#ffb27a!important;text-shadow:0 0 12px rgba(255,138,42,.65);font-size:9px!important;letter-spacing:.03em}
 html:root:root:root:root:root:root body .setup-header-cap .eyebrow[data-ph]::before{width:20px;height:20px;background-size:12px}
 html:root:root:root:root body :is(.setup-page-heading,[data-setup-section-header],[data-setup-sport-header]){display:flex!important;align-items:center;gap:12px;margin:-16px 0 14px!important;padding:0!important}
 html:root:root:root:root body :is(.setup-page-heading,[data-setup-section-header],[data-setup-sport-header])>div:not(.eyebrow){display:contents}
@@ -43,6 +44,8 @@ html:root:root:root:root:root:root:root:root body .setup-header-cap .eyebrow[dat
 @media(max-width:380px){html:root:root:root:root body .eyebrow[data-ph]{letter-spacing:.1em;font-size:11px!important}}
 `;
 const st = document.createElement('style'); st.id = 'setup-page-headings-css'; st.textContent = css; document.head.append(st);
+const UP_TEXT = 'Комьюнити • Связи • Результат';
+const upOpen = () => { const d = document.getElementById('ff-sheet'); return !!(d && d.open); };
 let q = false;
 function run() {
   q = false;
@@ -53,10 +56,11 @@ function run() {
   });
   let src = null;
   document.querySelectorAll('.setup-page-heading .eyebrow[data-ph],[data-setup-section-header] .eyebrow[data-ph],[data-setup-sport-header] .eyebrow[data-ph],#app>header>.eyebrow[data-ph]').forEach(e => { if (!src && e.offsetParent !== null) src = e; });
+  const upOn = upOpen();
   document.querySelectorAll('.brand:not(.big),main>.setup-home').forEach(b => {
     let cap = b.querySelector('.setup-header-cap');
     if (!cap) { cap = document.createElement('div'); cap.className = 'setup-header-cap'; b.append(cap); }
-    const k = src ? src.dataset.ph : '', t = src ? src.textContent.trim() : '';
+    const k = upOn ? 'up' : (src ? src.dataset.ph : ''), t = upOn ? UP_TEXT : (src ? src.textContent.trim() : '');
     let pill = cap.firstElementChild;
     if (!k) { if (pill) pill.remove(); return; }
     if (!pill) { pill = document.createElement('span'); pill.className = 'eyebrow'; cap.append(pill); }
@@ -66,5 +70,7 @@ function run() {
 }
 const sched = () => { if (!q) { q = true; requestAnimationFrame(run); } };
 new MutationObserver(sched).observe(document.documentElement, {childList: true, subtree: true, characterData: true});
+new MutationObserver(sched).observe(document.documentElement, {attributes: true, attributeFilter: ['open'], subtree: true});
+document.addEventListener('close', sched, true);
 run();
 })();
