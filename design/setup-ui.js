@@ -1144,6 +1144,8 @@ function updateNotch(animated = true) {
         const dur = flyOrb(from, cx);
         flightFrom = from;
         flyUntil = Date.now() + dur;
+        // Новое меню: панель ещё пустая (прозрачная), поэтому сразу рисуем её с выемкой на точке вылета
+        if (!curvePath.getAttribute('d')) drawNotch(w, h, from);
         notchTimer = setTimeout(() => drawNotch(w, h, cx), dur * 0.75);
       } else {
         drawNotch(w, h, cx);
