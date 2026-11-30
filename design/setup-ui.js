@@ -898,7 +898,7 @@ function drawNotch(w, h, cx) {
   const upRect = upBtn?.getBoundingClientRect();
   const barRect = bar.getBoundingClientRect();
   const upCx = upRect ? upRect.left + upRect.width / 2 - barRect.left : w - 48;
-  const S = Math.min(100, shoulderFor(w, habitsCx));
+  const S = Math.min(90, Math.max(48, (upCx - cx) / 2 - 4), shoulderFor(w, habitsCx));
   const { fullFillD, topBorderD } = generateNotchPaths(w, h, [{ cx, S }, { cx: upCx, S: 46 }]);
   curvePath.setAttribute('d', fullFillD);
   if (neonTopBorder) neonTopBorder.setAttribute('d', topBorderD);
