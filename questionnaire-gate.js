@@ -82,5 +82,30 @@
     const previous = render;
     render = function () { const result = previous.apply(this, arguments); try { apply(); } catch (e) {} return result; };
   }
+  function welcome() {
+    let state = '';
+    try { state = localStorage.getItem('setup_onboard') || ''; } catch (e) { return false; }
+    const later = [...document.querySelectorAll('.fr-back [data-fr="later"]')][0];
+    if (later) { later.click(); return true; }
+    if (state !== 'pending') return false;
+    try { localStorage.setItem('setup_onboard', 'done'); } catch (e) {}
+    return true;
+  }
+  function firstOpen() {
+    if (window.__gqFirstOpen) return;
+    let state = '';
+    try { state = localStorage.getItem('setup_onboard') || ''; } catch (e) { return; }
+    const shown = !!document.querySelector('.fr-back [data-fr="later"]');
+    if (state !== 'pending' && !shown) return;
+    window.__gqFirstOpen = true;
+    welcome();
+    if (!authed()) {
+      try {
+        if (typeof tab !== 'undefined' && tab !== 'goals') { tab = 'goals'; render(); window.scrollTo(0, 0); }
+      } catch (e) {}
+    }
+  }
+  firstOpen();
+  new MutationObserver(() => { if (document.querySelector('.fr-back [data-fr="later"]')) welcome(); }).observe(document.body, { childList: true });
   apply();
 })();
