@@ -289,6 +289,23 @@ html body #nav .setup-wordnav {
 html body #nav .setup-wordnav > button.setup-menu-trigger.sqm-open .setup-brand-icon {
   transform: rotate(45deg) !important;
 }
+/* Up: подпись на одной линии с подписями других пунктов, шар того же стиля */
+html:root:root:root:root:root:root:root body #nav .setup-wordnav > button.setup-up-trigger .setup-brand-label {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  top: 64px !important;
+  width: 100% !important;
+  font-size: 10.5px !important;
+  font-weight: 400 !important;
+  line-height: 1.15 !important;
+}
+@media (max-width: 999px) {
+  html:root:root:root:root:root:root:root body #nav .setup-wordnav > button.setup-up-trigger .setup-brand-label {
+    top: 33px !important;
+    font-size: 12px !important;
+  }
+}
 `;
 
 // Three identical glowing spheres; only the icon in the middle differs.
@@ -541,6 +558,14 @@ const SPHERE_SVGS = {
   swap('tracker', [['#b4ff6b', '#e3b0f5'], ['#76e86c', '#bb6bd9'], ['#2ba859', '#7a36a0'], ['#4ce66d', '#bb6bd9']]);
 })();
 window.setupSphereSvgs = SPHERE_SVGS;
+
+// Шар «Up»: тот же корпус, неоновая сетка, блики и свечение, что у трёх шаров, но в оранжевой палитре; в центре белая стрелка вверх.
+const UP_ARROW = '<g transform="translate(256 256) scale(0.68) translate(-256 -256)" fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round"><path d="M 256 350 L 256 160" stroke-width="13"/><path d="M 190 226 L 256 160 L 322 226" stroke-width="13"/></g>';
+const UP_SPHERE_SVG = (() => {
+  let t = SPHERE_SVGS.eat;
+  for (const [a, b] of [['#b4ff6b', '#ffd9a8'], ['#76e86c', '#ff9a42'], ['#2ba859', '#c2500f'], ['#4ce66d', '#ff8a2a']]) t = t.split(a).join(b);
+  return t.replace(/<!-- Fork and knife[\s\S]*?<\/g>/, UP_ARROW);
+})();
 
 
 // Each inline SVG gets its own id namespace so the spheres never share gradients/filters/masks
@@ -884,7 +909,7 @@ function generateNotchPaths(w, h, notches) {
   const curves = segments.map((n, i) => {
     const curve = `C ${n.ls + n.a} 0, ${n.cx - BOWL_TIGHT} ${BOWL_DEPTH}, ${n.cx} ${BOWL_DEPTH} C ${n.cx + BOWL_TIGHT} ${BOWL_DEPTH}, ${n.rs - n.a} 0, ${n.rs} 0`;
     const next = segments[i + 1];
-    return curve + (next ? ` L ${next.ls} 0` : '');
+    return curve + (next && next.ls >= n.rs ? ` L ${next.ls} 0` : '');
   }).join(' ');
   const topBorderD = `${startD} ${curves} ${endD}`;
   const fullFillD = `M -20 0 L ${first.ls} 0 ${curves} L ${w + 20} 0 L ${w + 20} ${h + 20} L -20 ${h + 20} Z`;
@@ -898,8 +923,12 @@ function drawNotch(w, h, cx) {
   const upRect = upBtn?.getBoundingClientRect();
   const barRect = bar.getBoundingClientRect();
   const upCx = upRect ? upRect.left + upRect.width / 2 - barRect.left : w - 48;
-  const S = Math.min(90, Math.max(48, (upCx - cx) / 2 - 4), shoulderFor(w, habitsCx));
-  const { fullFillD, topBorderD } = generateNotchPaths(w, h, [{ cx, S }, { cx: upCx, S: 46 }]);
+  const gap = upCx - cx;
+  // Выемка Up сужается, если рядом активный пункт, чтобы две выемки не накладывались (и не рисовался лишний штрих между ними)
+  const upS = Math.min(46, Math.max(28, gap / 2 - 4));
+  let S = Math.min(90, Math.max(48, gap / 2 - 4), shoulderFor(w, habitsCx));
+  if (S + upS + 4 > gap) S = Math.max(28, gap - upS - 4);
+  const { fullFillD, topBorderD } = generateNotchPaths(w, h, [{ cx, S }, { cx: upCx, S: upS }]);
   curvePath.setAttribute('d', fullFillD);
   if (neonTopBorder) neonTopBorder.setAttribute('d', topBorderD);
   if (clipRect) {
@@ -991,7 +1020,7 @@ function mount() {
   upShare.dataset.setupLabel = 'Up';
   upShare.setAttribute('aria-label', 'Up — совместный доступ');
   upShare.title = 'Совместный доступ';
-  upShare.innerHTML = '<svg class="setup-up-sphere" viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="setupUpOrange" cx="34%" cy="24%" r="76%"><stop offset="0" stop-color="#ffd29a"/><stop offset=".34" stop-color="#ff9a42"/><stop offset=".72" stop-color="#ed6b19"/><stop offset="1" stop-color="#9f390d"/></radialGradient><linearGradient id="setupUpArrow" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff0df"/></linearGradient></defs><circle cx="50" cy="50" r="46" fill="url(#setupUpOrange)" stroke="#ffbf83" stroke-width="2"/><ellipse cx="34" cy="22" rx="18" ry="9" fill="#fff" opacity=".22" transform="rotate(-25 34 22)"/><path d="M50 72V31m-17 17 17-17 17 17" fill="none" stroke="url(#setupUpArrow)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M31 77h38" stroke="#7b2c0a" stroke-width="3" stroke-linecap="round" opacity=".45"/></svg><span class="setup-brand-label">Up</span>';
+  upShare.innerHTML = uniqueSvg(UP_SPHERE_SVG, 'sph-up').replace('<svg ', '<svg class="setup-up-sphere" aria-hidden="true" focusable="false" ') + '<span class="setup-brand-label">Up</span>';
   upShare.addEventListener('click', () => {
     if (window.FoodFriends && typeof window.FoodFriends.open === 'function') window.FoodFriends.open();
   });
