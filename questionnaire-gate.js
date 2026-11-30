@@ -5,6 +5,7 @@
   const ids = ['about', 'nutrition', 'sport', 'habits'];
   const titles = { about: 'О вас', nutrition: 'Питание', sport: 'Спорт', habits: 'Привычки' };
   const LOCK_TEXT = 'Можно заполнить после регистрации';
+  const NOTE = 'Изменения сохраняются автоматически';
   const CHEV = '<svg class="gq-chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   const LOCK = '<svg class="gq-lockic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   const open = new Set(['about']);
@@ -17,6 +18,10 @@
   orbStyle.id = 'goals-hide-orb-style';
   orbStyle.textContent = 'html:root:root:root body:has(#goals-questionnaire-about) #nav .setup-nav-orb,html:root:root:root body:has(#goals-questionnaire-about) #nav .setup-nav-glow{display:none!important}html:root:root:root:root:root:root:root body:has(#goals-questionnaire-about) #nav .setup-wordnav>button:not(.setup-menu-trigger).orb-under .setup-brand-icon,html:root:root:root:root:root:root:root body:has(#goals-questionnaire-about) #nav .setup-wordnav>button:not(.setup-menu-trigger).on .setup-brand-icon{opacity:1!important;transform:none!important}html:root:root:root:root:root:root:root body:has(#goals-questionnaire-about) #nav .setup-wordnav>button:not(.setup-menu-trigger).on .setup-brand-label{font-weight:400!important;text-shadow:none!important}';
   document.head.appendChild(orbStyle);
+  const autoStyle = document.createElement('style');
+  autoStyle.id = 'goals-autosave-style';
+  autoStyle.textContent = 'html:root body .goals-questionnaire-block [data-save-block],html:root body #app button[onclick="saveForm()"],html:root body .goals-questionnaire-block [data-block-save-status]{display:none!important}html:root body .goals-questionnaire-block .goals-compact-actions:not(:has(>.btn:not([data-save-block]):not(.goals-save-all))){display:none!important}.gq-autonote{margin:14px 0 0;font-size:11.5px;line-height:1.4;color:var(--mu);opacity:.6;text-align:center}.gq-autonote.err{color:#ff8a7a;opacity:.9}';
+  document.head.appendChild(autoStyle);
   let flatQueued = false;
   function flatDock() {
     flatQueued = false;
@@ -37,6 +42,86 @@
   new MutationObserver(scheduleFlat).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['d', 'viewBox'] });
   window.addEventListener('resize', scheduleFlat);
   scheduleFlat();
+
+  /* Автосохранение блоков анкеты */
+  const pend = new Map();
+  const mute = fn => {
+    const orig = window.toast;
+    if (typeof orig !== 'function') return fn();
+    window.toast = function () {};
+    try { return fn(); } finally { window.toast = orig; }
+  };
+  function noteOf(block) {
+    let n = block.querySelector(':scope>.gq-autonote');
+    if (!n) {
+      n = document.createElement('p');
+      n.className = 'gq-autonote';
+      n.setAttribute('role', 'status');
+      n.setAttribute('aria-live', 'polite');
+      n.textContent = NOTE;
+      block.appendChild(n);
+    }
+    return n;
+  }
+  function ensureNotes() {
+    ids.forEach(id => { const b = document.getElementById('goals-questionnaire-' + id); if (b) noteOf(b); });
+  }
+  function autoSave(id) {
+    if (!authed()) return;
+    const block = document.getElementById('goals-questionnaire-' + id);
+    if (!block) return;
+    const status = block.querySelector('[data-block-save-status]');
+    if (status) status.textContent = '';
+    let ok = false, msg = '';
+    try {
+      if (typeof S !== 'undefined' && !S.profile && typeof saveForm === 'function') {
+        mute(() => saveForm());
+        ok = !!S.profile;
+        if (!ok) msg = 'заполните основные поля анкеты';
+      } else if (typeof window.foodSaveQuestionnaireBlock === 'function') {
+        mute(() => window.foodSaveQuestionnaireBlock(id));
+        const t = (status ? status.textContent : '').trim();
+        ok = /сохранён$/.test(t);
+        if (!ok) msg = t;
+      }
+    } catch (e) { msg = 'ошибка сохранения'; }
+    const cur = document.getElementById('goals-questionnaire-' + id);
+    const n = cur ? noteOf(cur) : null;
+    if (!n) return;
+    clearTimeout(n.__t);
+    if (ok) {
+      n.classList.remove('err');
+      n.textContent = 'Сохранено автоматически';
+      n.__t = setTimeout(() => { n.textContent = NOTE; }, 2500);
+    } else {
+      n.classList.add('err');
+      n.textContent = msg ? 'Не сохранено: ' + msg : NOTE;
+    }
+  }
+  function onEdit(e) {
+    const t = e.target;
+    if (!t || !t.closest || !/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return;
+    const block = t.closest('.goals-questionnaire-block');
+    if (!block || t.closest('#fa-box,#ac-top,.gq-fallback,.fa-box')) return;
+    if (!authed()) return;
+    const id = block.id.replace('goals-questionnaire-', '');
+    if (!ids.includes(id)) return;
+    clearTimeout(pend.get(id));
+    pend.set(id, setTimeout(() => { pend.delete(id); autoSave(id); }, 1200));
+  }
+  function flush() {
+    [...pend].forEach(([id, tm]) => { clearTimeout(tm); pend.delete(id); autoSave(id); });
+  }
+  document.addEventListener('input', onEdit, true);
+  document.addEventListener('change', onEdit, true);
+  document.addEventListener('pointerdown', e => {
+    if (!pend.size) return;
+    if (e.target && e.target.closest && e.target.closest('.goals-questionnaire-block')) return;
+    flush();
+  }, true);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+  window.addEventListener('pagehide', flush);
+
   function authForm() {
     const box = document.createElement('section');
     box.className = 'card ac-top gq-fallback';
@@ -85,6 +170,7 @@
         if (!fallback) block.insertBefore(authForm(), anchor);
       } else if (fallback) fallback.remove();
     });
+    ensureNotes();
   }
   document.addEventListener('click', e => {
     const toggle = e.target.closest && e.target.closest('.gq-toggle');
