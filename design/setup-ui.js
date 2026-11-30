@@ -66,6 +66,29 @@ html body #nav .setup-wordnav {
   display: block;
 }
 
+/* ===== Blur layer behind the plus menu: only the header, the bottom menu and the plus menu stay sharp ===== */
+.sqm-blur {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(2, 9, 7, 0.28);
+  -webkit-backdrop-filter: blur(9px);
+  backdrop-filter: blur(9px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.28s ease, visibility 0.28s;
+}
+.sqm-blur.is-on {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+html:root body:has(.sqm-blur.is-on) :is(.brand:not(.big), main > .setup-home) {
+  position: relative;
+  z-index: 70;
+}
+
 /* ===== Quick actions popover (opened by the neon plus), small, anchored to the right corner ===== */
 .sqm {
   --sqm-lime: #B6FF3B;
@@ -684,6 +707,18 @@ function close() {
 /* ===== Quick actions popover ===== */
 let quick = null;
 let quickOpen = false;
+let blurEl = null;
+
+function ensureBlur() {
+  if (blurEl && blurEl.isConnected) return blurEl;
+  document.getElementById('setup-quick-blur')?.remove();
+  blurEl = document.createElement('div');
+  blurEl.id = 'setup-quick-blur';
+  blurEl.className = 'sqm-blur';
+  blurEl.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(blurEl);
+  return blurEl;
+}
 
 const Q_ICON = {
   data: '<rect x="2.5" y="4.5" width="19" height="15" rx="3.5" fill="currentColor" fill-opacity="0.12"/><circle cx="8.5" cy="10.2" r="2.1"/><path d="M5.5 15.8a3.2 3.2 0 0 1 6 0"/><path d="M14.5 9.5h4"/><path d="M14.5 13h3"/>',
@@ -779,6 +814,7 @@ function refreshQuickWater() {
 
 function openQuick() {
   ensureQuick();
+  ensureBlur().classList.add('is-on');
   refreshQuickWater();
   quickOpen = true;
   quick.classList.remove('is-closed');
@@ -791,6 +827,7 @@ function openQuick() {
 
 function closeQuick() {
   quickOpen = false;
+  if (blurEl) blurEl.classList.remove('is-on');
   if (quick) {
     quick.classList.add('is-closed');
     quick.setAttribute('aria-hidden', 'true');
@@ -1054,6 +1091,7 @@ function mount() {
   bar.append(up, panel);
   nav.append(bar);
   ensureQuick();
+  ensureBlur();
   if (quickOpen) {
     up.setAttribute('aria-expanded', 'true');
     up.classList.add('sqm-open');
@@ -1280,7 +1318,7 @@ function start() {
   render();
 
   const observer = new MutationObserver(records => {
-    if (records.some(r => !bar?.contains(r.target) && !(quick && quick.contains(r.target)))) schedule();
+    if (records.some(r => !bar?.contains(r.target) && !(quick && quick.contains(r.target)) && !(blurEl && blurEl.contains(r.target)))) schedule();
   });
   observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'disabled', 'aria-current'] });
 
