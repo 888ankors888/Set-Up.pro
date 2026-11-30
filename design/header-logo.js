@@ -107,15 +107,28 @@ function build() {
   return a;
 }
 
-const GLOW = {sport:'56,232,255', eat:'184,255,44', tracker:'187,107,217'};
+const GLOW = {sport:'56,232,255', eat:'184,255,44', tracker:'187,107,217', up:'255,138,42'};
+
+/* Orange Up sphere: same body as the Eat sphere, orange palette and a white up arrow (same as the bottom menu). */
+const UP_ARROW = '<g transform="translate(256 256) scale(0.68) translate(-256 -256)" fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round"><path d="M 256 350 L 256 160" stroke-width="13"/><path d="M 190 226 L 256 160 L 322 226" stroke-width="13"/></g>';
+function upSvg() {
+  const eat = (window.setupSphereSvgs || {}).eat;
+  if (!eat) return null;
+  let t = eat;
+  for (const [a, b] of [['#b4ff6b', '#ffd9a8'], ['#76e86c', '#ff9a42'], ['#2ba859', '#c2500f'], ['#4ce66d', '#ff8a2a']]) t = t.split(a).join(b);
+  return t.replace(/<!-- Fork and knife[\s\S]*?<\/g>/, UP_ARROW);
+}
+const upOpen = () => { const d = document.getElementById('ff-sheet'); return !!(d && d.open); };
+
 function syncOrbs() {
   const tab = document.documentElement.dataset.setupSphere || '', svgs = window.setupSphereSvgs || {};
-  const key = svgs[tab] ? tab : '';
+  const up = upOpen() ? upSvg() : null;
+  const key = up ? 'up' : (svgs[tab] ? tab : '');
   document.querySelectorAll('i.setup-logo-orb').forEach(orb => {
     if (orb.dataset.sphere === key && orb.firstElementChild) return;
     orb.dataset.sphere = key;
     const id = 'sl' + (++serial);
-    const src = key ? svgs[key] : SVG;
+    const src = key === 'up' ? up : (key ? svgs[key] : SVG);
     orb.innerHTML = src.replace(/(id="|url\(#)(sphereGrad|rimLight|neonGrad|checkWhiteGrad|glossTop|glossSide|neonGlow|checkShadow|mazeCutout|sphereClip)/g, '$1' + id + '-$2');
     const c = GLOW[key] || '76,230,109';
     if (key) { orb.style.filter = 'none'; orb.style.borderRadius = '50%'; orb.style.overflow = 'hidden'; orb.style.boxShadow = '0 3px 8px rgba(0,0,0,.5), 0 0 12px rgba(' + c + ',.5)'; const sv = orb.firstElementChild; if (sv) sv.style.setProperty('overflow', 'hidden', 'important'); }
@@ -138,6 +151,9 @@ function schedule() { if (!queued) { queued = true; requestAnimationFrame(apply)
 function start() {
   apply();
   new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+  /* The Up window (#ff-sheet, a dialog) opened or closed: watch its open attribute */
+  new MutationObserver(schedule).observe(document.body, { attributes: true, attributeFilter: ['open'], subtree: true });
+  document.addEventListener('close', schedule, true);
   window.addEventListener('pageshow', schedule);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
