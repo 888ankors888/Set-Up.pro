@@ -987,6 +987,8 @@ function mount() {
   const upShare = document.createElement('button');
   upShare.type = 'button';
   upShare.className = 'setup-up-trigger';
+  upShare.dataset.setupDecorated = 'true';
+  upShare.dataset.setupLabel = 'Up';
   upShare.setAttribute('aria-label', 'Up — совместный доступ');
   upShare.title = 'Совместный доступ';
   upShare.innerHTML = '<svg class="setup-up-sphere" viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="setupUpOrange" cx="34%" cy="24%" r="76%"><stop offset="0" stop-color="#ffd29a"/><stop offset=".34" stop-color="#ff9a42"/><stop offset=".72" stop-color="#ed6b19"/><stop offset="1" stop-color="#9f390d"/></radialGradient><linearGradient id="setupUpArrow" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff0df"/></linearGradient></defs><circle cx="50" cy="50" r="46" fill="url(#setupUpOrange)" stroke="#ffbf83" stroke-width="2"/><ellipse cx="34" cy="22" rx="18" ry="9" fill="#fff" opacity=".22" transform="rotate(-25 34 22)"/><path d="M50 72V31m-17 17 17-17 17 17" fill="none" stroke="url(#setupUpArrow)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M31 77h38" stroke="#7b2c0a" stroke-width="3" stroke-linecap="round" opacity=".45"/></svg><span class="setup-brand-label">Up</span>';
