@@ -654,6 +654,7 @@ let nav, bar, panel, up, svgDoc, curvePath, neonTopBorder, clipRect, orb, orbInn
 let currentCx = null;
 let currentTab = null;
 let notchTimer = null;
+let flyUntil = 0;
 let upActive = false;
 const targets = new Map();
 const workout = /\/workouts\.html$/.test(location.pathname);
@@ -1123,6 +1124,9 @@ function updateNotch(animated = true) {
       const tabName = activeBtn.dataset.setupDestination;
       const isDifferent = currentCx !== null && Math.abs(currentCx - cx) > 4;
 
+      // Пока шар летит к этой же кнопке, перерисовка меню (после смены раздела) не трогает полёт и не рисует выемку раньше времени — для всех пунктов одинаково
+      if (!animated && Date.now() < flyUntil && currentCx !== null && !isDifferent) return;
+
       bar.style.setProperty('--orb-x', `${cx}px`);
       bar.querySelectorAll(':scope > [data-setup-destination]').forEach(b => b.classList.toggle('orb-under', b === activeBtn));
       clearTimeout(notchTimer);
@@ -1131,6 +1135,7 @@ function updateNotch(animated = true) {
       if (animated && isDifferent && typeof orb.animate === 'function') {
         const prev = currentCx;
         const dur = flyOrb(prev, cx);
+        flyUntil = Date.now() + dur;
         notchTimer = setTimeout(() => drawNotch(w, h, cx), dur * 0.75);
       } else {
         drawNotch(w, h, cx);
