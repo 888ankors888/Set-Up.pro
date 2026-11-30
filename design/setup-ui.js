@@ -1065,7 +1065,7 @@ function mount() {
 function flyOrb(prevCx, cx) {
   const dur = 410;
   const dist = cx - prevCx;
-  const lift = 43;
+  const lift = 33;
   const N = 80;
   const move = [];
   for (let i = 0; i <= N; i++) {
