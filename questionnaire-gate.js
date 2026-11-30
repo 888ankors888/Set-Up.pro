@@ -15,7 +15,7 @@
   document.head.appendChild(style);
   const orbStyle = document.createElement('style');
   orbStyle.id = 'goals-hide-orb-style';
-  orbStyle.textContent = 'html:root:root:root body:has(#goals-questionnaire-about) #nav .setup-nav-orb,html:root:root:root body:has(#goals-questionnaire-about) #nav .setup-nav-glow{display:none!important}';
+  orbStyle.textContent = 'html:root:root:root body:has(#goals-questionnaire-about) #nav .setup-nav-orb,html:root:root:root body:has(#goals-questionnaire-about) #nav .setup-nav-glow{display:none!important}html:root:root:root:root:root:root:root body:has(#goals-questionnaire-about) #nav .setup-wordnav>button:not(.setup-menu-trigger).orb-under .setup-brand-icon,html:root:root:root:root:root:root:root body:has(#goals-questionnaire-about) #nav .setup-wordnav>button:not(.setup-menu-trigger).on .setup-brand-icon{opacity:1!important;transform:none!important}html:root:root:root:root:root:root:root body:has(#goals-questionnaire-about) #nav .setup-wordnav>button:not(.setup-menu-trigger).on .setup-brand-label{font-weight:400!important;text-shadow:none!important}';
   document.head.appendChild(orbStyle);
   let flatQueued = false;
   function flatDock() {
