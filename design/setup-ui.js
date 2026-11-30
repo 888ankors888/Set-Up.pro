@@ -870,41 +870,36 @@ function shoulderFor(w, cx) {
 
 // Same wave on every tab (the one used for "Habits"). Where it does not fit next to the panel edge
 // ("Sport"), the wave simply continues past the edge and is clipped by the rounded panel outline.
-function generateNotchPaths(w, h, cx, S) {
+function generateNotchPaths(w, h, notches) {
   const BOWL_DEPTH = window.innerWidth < 1000 ? BOWL_DEPTH_MOBILE : BOWL_DEPTH_DESKTOP;
-  const a = S * 0.63;
-  const ls = cx - S, rs = cx + S;
-  const leftFits = ls >= 16, rightFits = rs <= w - 16;
-
-  const startD = leftFits ? `M 0 16 C 0 6 6 0 16 0 L ${ls} 0` : `M ${ls} 0`;
+  const items = notches.slice().sort((a, b) => a.cx - b.cx);
+  const segments = items.map(({ cx, S }) => {
+    const ls = cx - S, rs = cx + S, a = S * 0.63;
+    return { cx, ls, rs, a };
+  });
+  const first = segments[0], last = segments[segments.length - 1];
+  const leftFits = first.ls >= 16, rightFits = last.rs <= w - 16;
+  const startD = leftFits ? `M 0 16 C 0 6 6 0 16 0 L ${first.ls} 0` : `M ${first.ls} 0`;
   const endD = rightFits ? `L ${w - 16} 0 C ${w - 6} 0 ${w} 6 ${w} 16` : '';
-
-  const topBorderD = `
-    ${startD}
-    C ${ls + a} 0, ${cx - BOWL_TIGHT} ${BOWL_DEPTH}, ${cx} ${BOWL_DEPTH}
-    C ${cx + BOWL_TIGHT} ${BOWL_DEPTH}, ${rs - a} 0, ${rs} 0
-    ${endD}
-  `;
-
-  const fullFillD = `
-    M -20 0
-    L ${ls} 0
-    C ${ls + a} 0, ${cx - BOWL_TIGHT} ${BOWL_DEPTH}, ${cx} ${BOWL_DEPTH}
-    C ${cx + BOWL_TIGHT} ${BOWL_DEPTH}, ${rs - a} 0, ${rs} 0
-    L ${w + 20} 0
-    L ${w + 20} ${h + 20}
-    L -20 ${h + 20}
-    Z
-  `;
-
+  const curves = segments.map((n, i) => {
+    const curve = `C ${n.ls + n.a} 0, ${n.cx - BOWL_TIGHT} ${BOWL_DEPTH}, ${n.cx} ${BOWL_DEPTH} C ${n.cx + BOWL_TIGHT} ${BOWL_DEPTH}, ${n.rs - n.a} 0, ${n.rs} 0`;
+    const next = segments[i + 1];
+    return curve + (next ? ` L ${next.ls} 0` : '');
+  }).join(' ');
+  const topBorderD = `${startD} ${curves} ${endD}`;
+  const fullFillD = `M -20 0 L ${first.ls} 0 ${curves} L ${w + 20} 0 L ${w + 20} ${h + 20} L -20 ${h + 20} Z`;
   return { fullFillD, topBorderD };
 }
 
 function drawNotch(w, h, cx) {
   const habitsBtn = bar.querySelector(':scope > [data-setup-destination="tracker"]');
   const habitsCx = habitsBtn ? habitsBtn.offsetLeft + habitsBtn.offsetWidth / 2 : cx;
-  const S = shoulderFor(w, habitsCx);
-  const { fullFillD, topBorderD } = generateNotchPaths(w, h, cx, S);
+  const upBtn = bar.querySelector(':scope > .setup-up-trigger');
+  const upRect = upBtn?.getBoundingClientRect();
+  const barRect = bar.getBoundingClientRect();
+  const upCx = upRect ? upRect.left + upRect.width / 2 - barRect.left : w - 48;
+  const S = Math.min(100, shoulderFor(w, habitsCx));
+  const { fullFillD, topBorderD } = generateNotchPaths(w, h, [{ cx, S }, { cx: upCx, S: 46 }]);
   curvePath.setAttribute('d', fullFillD);
   if (neonTopBorder) neonTopBorder.setAttribute('d', topBorderD);
   if (clipRect) {
@@ -988,6 +983,17 @@ function mount() {
   bar.appendChild(orb);
 
   bar.append(button('sport', 'Спорт'), button('eat', 'Питание'), button('tracker', 'Привычки'));
+
+  const upShare = document.createElement('button');
+  upShare.type = 'button';
+  upShare.className = 'setup-up-trigger';
+  upShare.setAttribute('aria-label', 'Up — совместный доступ');
+  upShare.title = 'Совместный доступ';
+  upShare.innerHTML = '<svg class="setup-up-sphere" viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="setupUpOrange" cx="34%" cy="24%" r="76%"><stop offset="0" stop-color="#ffd29a"/><stop offset=".34" stop-color="#ff9a42"/><stop offset=".72" stop-color="#ed6b19"/><stop offset="1" stop-color="#9f390d"/></radialGradient><linearGradient id="setupUpArrow" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff0df"/></linearGradient></defs><circle cx="50" cy="50" r="46" fill="url(#setupUpOrange)" stroke="#ffbf83" stroke-width="2"/><ellipse cx="34" cy="22" rx="18" ry="9" fill="#fff" opacity=".22" transform="rotate(-25 34 22)"/><path d="M50 72V31m-17 17 17-17 17 17" fill="none" stroke="url(#setupUpArrow)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M31 77h38" stroke="#7b2c0a" stroke-width="3" stroke-linecap="round" opacity=".45"/></svg><span class="setup-brand-label">Up</span>';
+  upShare.addEventListener('click', () => {
+    if (window.FoodFriends && typeof window.FoodFriends.open === 'function') window.FoodFriends.open();
+  });
+  bar.appendChild(upShare);
 
   up = document.createElement('button');
   up.type = 'button';
