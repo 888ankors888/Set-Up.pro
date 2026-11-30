@@ -17,6 +17,26 @@
   orbStyle.id = 'goals-hide-orb-style';
   orbStyle.textContent = 'html:root:root:root body:has(#goals-questionnaire-about) #nav .setup-nav-orb,html:root:root:root body:has(#goals-questionnaire-about) #nav .setup-nav-glow{display:none!important}';
   document.head.appendChild(orbStyle);
+  let flatQueued = false;
+  function flatDock() {
+    flatQueued = false;
+    if (!document.getElementById('goals-questionnaire-about')) return;
+    const svg = document.querySelector('#nav .setup-dock-svg');
+    if (!svg) return;
+    const vb = (svg.getAttribute('viewBox') || '').trim().split(/\s+/).map(Number);
+    const w = vb[2], h = vb[3];
+    if (!(w > 0) || !(h > 0)) return;
+    const ps = svg.querySelectorAll(':scope > path');
+    if (ps.length < 2) return;
+    const fill = 'M -20 0 L ' + (w + 20) + ' 0 L ' + (w + 20) + ' ' + (h + 20) + ' L -20 ' + (h + 20) + ' Z';
+    const top = 'M 0 16 C 0 6 6 0 16 0 L ' + (w - 16) + ' 0 C ' + (w - 6) + ' 0 ' + w + ' 6 ' + w + ' 16';
+    if (ps[0].getAttribute('d') !== fill) ps[0].setAttribute('d', fill);
+    if (ps[1].getAttribute('d') !== top) ps[1].setAttribute('d', top);
+  }
+  function scheduleFlat() { if (flatQueued) return; flatQueued = true; requestAnimationFrame(flatDock); }
+  new MutationObserver(scheduleFlat).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['d', 'viewBox'] });
+  window.addEventListener('resize', scheduleFlat);
+  scheduleFlat();
   function authForm() {
     const box = document.createElement('section');
     box.className = 'card ac-top gq-fallback';
