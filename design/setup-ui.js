@@ -289,22 +289,12 @@ html body #nav .setup-wordnav {
 html body #nav .setup-wordnav > button.setup-menu-trigger.sqm-open .setup-brand-icon {
   transform: rotate(45deg) !important;
 }
-/* Up: подпись на одной линии с подписями других пунктов, шар того же стиля */
-html:root:root:root:root:root:root:root body #nav .setup-wordnav > button.setup-up-trigger .setup-brand-label {
-  position: absolute !important;
-  left: 0 !important;
-  right: 0 !important;
-  top: 64px !important;
-  width: 100% !important;
-  font-size: 10.5px !important;
-  font-weight: 400 !important;
-  line-height: 1.15 !important;
+/* Up: когда шар стоит на пункте Up, свечение шара и подсветка оранжевые */
+html:root:root:root body #nav:has(.setup-sphere-layer.is-on[data-sphere="up"]) .setup-nav-orb {
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55), 0 0 18px rgba(255, 138, 42, 0.55) !important;
 }
-@media (max-width: 999px) {
-  html:root:root:root:root:root:root:root body #nav .setup-wordnav > button.setup-up-trigger .setup-brand-label {
-    top: 33px !important;
-    font-size: 12px !important;
-  }
+html:root:root:root body #nav:has(.setup-sphere-layer.is-on[data-sphere="up"]) .setup-nav-glow {
+  background: radial-gradient(circle, rgba(255, 138, 42, 0.4) 0%, rgba(255, 138, 42, 0) 70%) !important;
 }
 `;
 
@@ -560,12 +550,14 @@ const SPHERE_SVGS = {
 window.setupSphereSvgs = SPHERE_SVGS;
 
 // Шар «Up»: тот же корпус, неоновая сетка, блики и свечение, что у трёх шаров, но в оранжевой палитре; в центре белая стрелка вверх.
+// Это тот же летающий шар меню: он переезжает на пункт Up так же, как на остальные пункты (в SPHERE_SVGS для внешних скриптов не добавляется).
 const UP_ARROW = '<g transform="translate(256 256) scale(0.68) translate(-256 -256)" fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round"><path d="M 256 350 L 256 160" stroke-width="13"/><path d="M 190 226 L 256 160 L 322 226" stroke-width="13"/></g>';
 const UP_SPHERE_SVG = (() => {
   let t = SPHERE_SVGS.eat;
   for (const [a, b] of [['#b4ff6b', '#ffd9a8'], ['#76e86c', '#ff9a42'], ['#2ba859', '#c2500f'], ['#4ce66d', '#ff8a2a']]) t = t.split(a).join(b);
   return t.replace(/<!-- Fork and knife[\s\S]*?<\/g>/, UP_ARROW);
 })();
+const ORB_SVGS = Object.assign({}, SPHERE_SVGS, { up: UP_SPHERE_SVG });
 
 
 // Each inline SVG gets its own id namespace so the spheres never share gradients/filters/masks
@@ -616,6 +608,14 @@ const ICON_ART = {
       <path d="M 194 258 L 240 304 L 322 208" stroke-width="30"/>
     </g>`
   },
+  // Up: white arrow pointing up (the sphere shows the same arrow)
+  up: {
+    viewBox: '146 146 220 220',
+    body: `<g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 256 350 L 256 160" stroke-width="17"/>
+      <path d="M 190 226 L 256 160 L 322 226" stroke-width="17"/>
+    </g>`
+  },
   // Menu: neon lime plus with a glow (rotates into a cross while the quick menu is open)
   menu: {
     viewBox: '0 0 24 24',
@@ -654,6 +654,7 @@ let nav, bar, panel, up, svgDoc, curvePath, neonTopBorder, clipRect, orb, orbInn
 let currentCx = null;
 let currentTab = null;
 let notchTimer = null;
+let upActive = false;
 const targets = new Map();
 const workout = /\/workouts\.html$/.test(location.pathname);
 
@@ -837,10 +838,30 @@ function quickAction(key) {
   }
 }
 
+// Пункт Up: шар переезжает на Up, под ним выемка, открывается «Совместный доступ»; после закрытия окна шар возвращается на текущий раздел.
+function setUp(flag) {
+  upActive = flag;
+  applyOn();
+  updateNotch(true);
+}
+
 function choose(name) {
   pending = null;
   close();
   closeQuick();
+
+  if (name === 'up') {
+    if (!(window.FoodFriends && typeof window.FoodFriends.open === 'function')) return;
+    setUp(true);
+    window.FoodFriends.open();
+    setTimeout(() => {
+      const d = document.getElementById('ff-sheet');
+      if (upActive && !(d && d.open)) setUp(false);
+    }, 1500);
+    return;
+  }
+  upActive = false;
+
   try {
     sessionStorage.setItem('setup_active_tab', name);
   } catch (e) {}
@@ -916,19 +937,12 @@ function generateNotchPaths(w, h, notches) {
   return { fullFillD, topBorderD };
 }
 
+// Выемка одна и только под шаром: под любым пунктом (включая Up) та же плавная волна, на остальных местах линия прямая.
 function drawNotch(w, h, cx) {
   const habitsBtn = bar.querySelector(':scope > [data-setup-destination="tracker"]');
   const habitsCx = habitsBtn ? habitsBtn.offsetLeft + habitsBtn.offsetWidth / 2 : cx;
-  const upBtn = bar.querySelector(':scope > .setup-up-trigger');
-  const upRect = upBtn?.getBoundingClientRect();
-  const barRect = bar.getBoundingClientRect();
-  const upCx = upRect ? upRect.left + upRect.width / 2 - barRect.left : w - 48;
-  const gap = upCx - cx;
-  // Выемка Up сужается, если рядом активный пункт, чтобы две выемки не накладывались (и не рисовался лишний штрих между ними)
-  const upS = Math.min(46, Math.max(28, gap / 2 - 4));
-  let S = Math.min(90, Math.max(48, gap / 2 - 4), shoulderFor(w, habitsCx));
-  if (S + upS + 4 > gap) S = Math.max(28, gap - upS - 4);
-  const { fullFillD, topBorderD } = generateNotchPaths(w, h, [{ cx, S }, { cx: upCx, S: upS }]);
+  const S = Math.min(90, shoulderFor(w, habitsCx));
+  const { fullFillD, topBorderD } = generateNotchPaths(w, h, [{ cx, S }]);
   curvePath.setAttribute('d', fullFillD);
   if (neonTopBorder) neonTopBorder.setAttribute('d', topBorderD);
   if (clipRect) {
@@ -941,8 +955,9 @@ function drawNotch(w, h, cx) {
 
 // Instant sphere swap: no fade or scale animation, the right sphere is simply shown
 function setSphere(tab) {
-  if (!orbInner || !SPHERE_SVGS[tab]) return;
-  if (document.documentElement.dataset.setupSphere !== tab) { document.documentElement.dataset.setupSphere = tab; window.dispatchEvent(new CustomEvent('setup-sphere', {detail:tab})); }
+  if (!orbInner || !ORB_SVGS[tab]) return;
+  // Пункт Up не меняет оформление страницы (раздел остаётся прежним), поэтому событие и атрибут для него не ставятся
+  if (tab !== 'up' && document.documentElement.dataset.setupSphere !== tab) { document.documentElement.dataset.setupSphere = tab; window.dispatchEvent(new CustomEvent('setup-sphere', {detail:tab})); }
   orbInner.querySelectorAll('.setup-sphere-layer').forEach(layer => {
     layer.classList.toggle('is-on', layer.dataset.sphere === tab);
   });
@@ -1001,30 +1016,17 @@ function mount() {
   orb.className = 'setup-nav-orb';
   orbInner = document.createElement('div');
   orbInner.className = 'setup-nav-orb-inner';
-  for (const key of ['sport', 'eat', 'tracker']) {
+  for (const key of ['sport', 'eat', 'tracker', 'up']) {
     const layer = document.createElement('div');
     layer.className = 'setup-sphere-layer';
     layer.dataset.sphere = key;
-    layer.innerHTML = uniqueSvg(SPHERE_SVGS[key], 'sph-' + key);
+    layer.innerHTML = uniqueSvg(ORB_SVGS[key], 'sph-' + key);
     orbInner.appendChild(layer);
   }
   orb.appendChild(orbInner);
   bar.appendChild(orb);
 
-  bar.append(button('sport', 'Спорт'), button('eat', 'Питание'), button('tracker', 'Привычки'));
-
-  const upShare = document.createElement('button');
-  upShare.type = 'button';
-  upShare.className = 'setup-up-trigger';
-  upShare.dataset.setupDecorated = 'true';
-  upShare.dataset.setupLabel = 'Up';
-  upShare.setAttribute('aria-label', 'Up — совместный доступ');
-  upShare.title = 'Совместный доступ';
-  upShare.innerHTML = uniqueSvg(UP_SPHERE_SVG, 'sph-up').replace('<svg ', '<svg class="setup-up-sphere" aria-hidden="true" focusable="false" ') + '<span class="setup-brand-label">Up</span>';
-  upShare.addEventListener('click', () => {
-    if (window.FoodFriends && typeof window.FoodFriends.open === 'function') window.FoodFriends.open();
-  });
-  bar.appendChild(upShare);
+  bar.append(button('sport', 'Спорт'), button('eat', 'Питание'), button('tracker', 'Привычки'), button('up', 'Up'));
 
   up = document.createElement('button');
   up.type = 'button';
@@ -1091,7 +1093,7 @@ function updateNotch(animated = true) {
 
   svgDoc.setAttribute('viewBox', `0 0 ${w} ${h}`);
 
-  let activeBtn = bar.querySelector(':scope > [data-setup-destination].on:not(.setup-menu-trigger)');
+  let activeBtn = upActive ? bar.querySelector(':scope > [data-setup-destination="up"]') : bar.querySelector(':scope > [data-setup-destination].on:not(.setup-menu-trigger)');
   if (!activeBtn) {
     let saved = null;
     try {
@@ -1100,7 +1102,7 @@ function updateNotch(animated = true) {
     if (saved) {
       activeBtn = bar.querySelector(`:scope > [data-setup-destination="${saved}"]`);
     }
-    if (!activeBtn && currentTab) {
+    if (!activeBtn && currentTab && currentTab !== 'up') {
       activeBtn = bar.querySelector(`:scope > [data-setup-destination="${currentTab}"]`);
     }
     if (!activeBtn) {
@@ -1186,6 +1188,21 @@ function sportHeader() {
   if (heading.textContent !== copy[1]) heading.textContent = copy[1];
 }
 
+// Подсветка пунктов меню: пока шар на Up, активен только Up; иначе активен текущий раздел.
+function applyOn() {
+  if (!bar) return;
+  for (const b of bar.querySelectorAll('[data-setup-destination]')) {
+    const name = b.dataset.setupDestination;
+    const isUp = name === 'up';
+    const target = targets.get(name);
+    const on = isUp ? upActive : (!upActive && (workout ? name === 'sport' : active(target)));
+    const disabled = isUp ? false : (!workout && (!target?.isConnected || !!target.disabled));
+    if (b.disabled !== disabled) b.disabled = disabled;
+    if (b.classList.contains('on') !== on) b.classList.toggle('on', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  }
+}
+
 function render() {
   queued = false;
   let current = document.getElementById('nav');
@@ -1210,13 +1227,7 @@ function render() {
       targets.set(name, b);
     }
   }
-  for (const b of bar.querySelectorAll('[data-setup-destination]')) {
-    const name = b.dataset.setupDestination, target = targets.get(name), on = workout ? name === 'sport' : active(target);
-    const disabled = !workout && (!target?.isConnected || !!target.disabled);
-    if (b.disabled !== disabled) b.disabled = disabled;
-    if (b.classList.contains('on') !== on) b.classList.toggle('on', on);
-    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
-  }
+  applyOn();
   const extra = !workout && ['questionnaire', 'report', 'settings'].some(n => active(targets.get(n)));
   if (up.classList.contains('on') !== extra) up.classList.toggle('on', extra);
 
@@ -1266,6 +1277,10 @@ function start() {
       up?.focus();
     }
   });
+  // Окно «Совместный доступ» закрылось: шар возвращается на текущий раздел
+  document.addEventListener('close', e => {
+    if (upActive && e.target && e.target.id === 'ff-sheet') setUp(false);
+  }, true);
 
   window.addEventListener('resize', () => updateNotch(false));
   window.addEventListener('load', () => setTimeout(() => updateNotch(false), 50));
