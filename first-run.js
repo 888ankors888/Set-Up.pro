@@ -142,7 +142,7 @@ function ask(html, onChoice) {
 const skipAll = () => { set('done'); clearCoach(); };
 function endTour(n, m) {
   clearCoach(); snapFor = '';
-  if (n === 'report' || n === 'profile') { try { localStorage['setup_seen_' + n] = '1'; } catch (e) {} }
+  if (n === 'report' || n === 'profile') { try { localStorage['setup_seen_' + n] = '1'; } catch (e) { } }
   if (m === 'h') { set('done'); if (typeof toast === 'function') toast('Обучение по разделу пройдено'); return; }
   if (n === 'goals') { set('offer'); return; }
   const i = ORDER.indexOf(n); set(i < ORDER.length - 1 ? 'intro:' + ORDER[i + 1] : 'fin');
@@ -206,17 +206,28 @@ function syncHelp() {
   if (!show) { if (helpBtn) { helpBtn.remove(); helpBtn = null; } return; }
   if (helpBtn && helpBtn.dataset.n !== n) { helpBtn.remove(); helpBtn = null; }
   if (!helpBtn) {
-    helpBtn = document.createElement('button'); helpBtn.type = 'button'; helpBtn.className = 'fr-help'; helpBtn.dataset.n = n; helpBtn.innerHTML = '<span>Пройти обучение</span><small>' + NAMES[n] + '</small>'; helpBtn.setAttribute('aria-label', 'Пройти обучение по разделу ' + NAMES[n]); 
+    helpBtn = document.createElement('button'); helpBtn.type = 'button'; helpBtn.className = 'fr-help'; helpBtn.dataset.n = n; helpBtn.innerHTML = '<span>Пройти обучение</span><small>' + NAMES[n] + '</small>'; helpBtn.setAttribute('aria-label', 'Пройти обучение по разделу ' + NAMES[n]);
     helpBtn.addEventListener('click', () => { const k = pageTour(); if (k) { snapFor = ''; setStep(k, 0, 'h'); } });
     document.body.append(helpBtn);
   }
+}
+/* Первое открытие без окна приветствия: без аккаунта сразу «Мои данные», с аккаунтом остаётся «Питание». */
+function skipWelcome() {
+  set('done');
+  try {
+    if (!localStorage.getItem('setup_auth') && typeof tab !== 'undefined' && tab !== 'goals') {
+      tab = 'goals';
+      if (typeof render === 'function') render();
+      window.scrollTo(0, 0);
+    }
+  } catch (e) {}
 }
 function tick() {
   const st = get();
   syncHelp();
   if (st === 'done' || st === '') { if (coach) clearCoach(); return; }
   if (typeof S === 'undefined' || !S.profile || (typeof editing !== 'undefined' && editing)) return;
-  if (st === 'pending') showModal();
+  if (st === 'pending') skipWelcome();
   else if (st === 'hint') startHint();
   else if (st === 'offer') offer();
   else if (st === 'fin') finish();
