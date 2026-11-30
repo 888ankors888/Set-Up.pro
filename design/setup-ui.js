@@ -655,6 +655,8 @@ let currentCx = null;
 let currentTab = null;
 let notchTimer = null;
 let flyUntil = 0;
+let flightFrom = null;
+let forceFly = false;
 let upActive = false;
 const targets = new Map();
 const workout = /\/workouts\.html$/.test(location.pathname);
@@ -1122,19 +1124,25 @@ function updateNotch(animated = true) {
 
     if (cx && !isNaN(cx) && cx > 0) {
       const tabName = activeBtn.dataset.setupDestination;
-      const isDifferent = currentCx !== null && Math.abs(currentCx - cx) > 4;
+      // Если меню было пересоздано прямо во время перелёта, шар в новом меню снова летит с точки вылета (а не пропадает и появляется на новом месте)
+      let from = currentCx;
+      if (forceFly && Date.now() < flyUntil && flightFrom !== null) from = flightFrom;
+      const isDifferent = from !== null && Math.abs(from - cx) > 4;
 
       // Пока шар летит к этой же кнопке, перерисовка меню (после смены раздела) не трогает полёт и не рисует выемку раньше времени — для всех пунктов одинаково
-      if (!animated && Date.now() < flyUntil && currentCx !== null && !isDifferent) return;
+      if (!animated && !forceFly && Date.now() < flyUntil && currentCx !== null && !isDifferent) return;
+
+      const fly = animated || forceFly;
+      forceFly = false;
 
       bar.style.setProperty('--orb-x', `${cx}px`);
       bar.querySelectorAll(':scope > [data-setup-destination]').forEach(b => b.classList.toggle('orb-under', b === activeBtn));
       clearTimeout(notchTimer);
       setSphere(tabName);
 
-      if (animated && isDifferent && typeof orb.animate === 'function') {
-        const prev = currentCx;
-        const dur = flyOrb(prev, cx);
+      if (fly && isDifferent && typeof orb.animate === 'function') {
+        const dur = flyOrb(from, cx);
+        flightFrom = from;
         flyUntil = Date.now() + dur;
         notchTimer = setTimeout(() => drawNotch(w, h, cx), dur * 0.75);
       } else {
@@ -1218,9 +1226,12 @@ function render() {
   }
   if (!current) return;
   if (nav !== current || !bar?.isConnected) {
+    const rebuilt = !!bar;
     nav = current;
     targets.clear();
     mount();
+    // Меню пересоздано (сайт перерисовал навигацию при смене раздела): новый шар должен продолжить перелёт с прежнего места
+    if (rebuilt && currentCx !== null) forceFly = true;
   }
   nav.setAttribute('aria-label', 'Основная навигация');
   for (const b of nav.querySelectorAll('button')) {
