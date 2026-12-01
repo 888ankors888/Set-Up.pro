@@ -60,3 +60,9 @@ html:root:root:root:root:root body .setup-calendar .sc-cap::first-letter{text-tr
 html:root:root:root:root:root body .setup-calendar .sc-cap{color:#c8f560;font-weight:600}
 html:root:root:root:root:root:root:root body:has(#nav):has(.setup-calendar){padding-top:calc(62px + env(safe-area-inset-top,0px))!important}
 html:root:root:root:root:root body .setup-calendar{margin-top:4px!important}
+/* Блок с датой и календарём: сразу под шапкой, без лишних отступов сверху (спорт, питание, привычки) */
+html:root:root:root:root:root:root:root:root:root body:has(#nav) .w:has(.setup-calendar){padding-top:0!important;margin-top:0!important}
+html:root:root:root:root:root:root:root:root:root body:has(#nav) #sport-section{padding-top:0!important;margin-top:0!important}
+html:root:root:root:root:root:root:root:root:root body:has(#nav) .brand:not(.big){margin-bottom:0!important}
+html:root:root:root:root:root:root:root:root:root body:has(#nav) .setup-calendar{margin-top:0!important}
+html:root:root:root:root:root:root:root:root:root body:has(#nav) :is(.setup-page-heading,[data-setup-section-header],[data-setup-sport-header]){margin:0!important}
