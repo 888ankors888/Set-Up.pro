@@ -54,6 +54,11 @@ function fitFf() {
   let top = 'env(safe-area-inset-top, 0px)';
   const hd = document.querySelector('#fd-bar,#fd-strip');
   if (hd) { const r = hd.getBoundingClientRect(); if (r.height > 0 && r.height < 200 && r.top <= 1) top = Math.round(r.bottom) + 'px'; }
+  else {
+    /* Закреплённая шапка с логотипом (.brand): верх окна строго под ней */
+    const br = document.querySelector('.brand:not(.big), main > .setup-home');
+    if (br) { const r = br.getBoundingClientRect(); if (r.height > 0 && r.height < 200 && r.top <= 1) top = Math.ceil(r.bottom) + 'px'; }
+  }
   const kb = vv ? Math.max(0, ih - vv.height - vv.offsetTop) : 0;
   let bot = 0;
   if (kb > 100) bot = Math.round(kb);
