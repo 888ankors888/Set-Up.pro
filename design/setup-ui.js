@@ -66,7 +66,7 @@ html body #nav .setup-wordnav {
   display: block;
 }
 
-/* ===== Section «Быстрые действия» (opened by the neon plus, a full page like Sport / Eat / Habits) ===== */
+/* ===== Page «Быстрые действия» (opened by the neon plus; the plus itself is not a section) ===== */
 .sqm {
   --sqm-lime: #B6FF3B;
   --sqm-aqua: #38bdf8;
@@ -282,15 +282,14 @@ html.setup-up-open, html.setup-up-open body { overflow: hidden; }
 }
 .sqm-reset.is-on { opacity: 1; pointer-events: auto; transform: scale(1); }
 .sqm-reset svg { width: 12px; height: 12px; }
-/* While the Up section is active, the orb carries the plus, so the plus icon of the button hides under it */
-html:root:root:root:root:root:root:root body #nav .setup-wordnav > button.setup-menu-trigger.orb-under .setup-brand-icon {
-  opacity: 0 !important;
-  transform: translateY(14px) scale(0.4) !important;
+/* The Menu button is a neon plus; it turns into a cross while the page is open */
+html body #nav .setup-wordnav > button.setup-menu-trigger.sqm-open .setup-brand-icon {
+  transform: rotate(45deg) !important;
 }
 `;
 
-// Four identical glowing spheres; only the icon in the middle differs.
-// Icons (barbell, fork and knife, check, plus) are drawn in solid white.
+// Three identical glowing spheres; only the icon in the middle differs.
+// Icons (barbell, fork and knife) are drawn in solid white and scaled to 68% around the sphere centre.
 // (A gradient stroke on a perfectly horizontal/vertical line has a zero-size bounding box and is not rendered.)
 const SPHERE_SVGS = {
   tracker: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><radialGradient id="sphereGrad" cx="38%" cy="28%" r="70%" fx="32%" fy="22%"><stop offset="0%" stop-color="#454a4e"/><stop offset="25%" stop-color="#1b1e21"/><stop offset="70%" stop-color="#090a0c"/><stop offset="100%" stop-color="#000000"/></radialGradient><radialGradient id="rimLight" cx="50%" cy="92%" r="45%"><stop offset="0%" stop-color="#2c3e35" stop-opacity="0.7"/><stop offset="100%" stop-color="#000000" stop-opacity="0"/></radialGradient><linearGradient id="neonGrad" x1="20%" y1="15%" x2="80%" y2="85%"><stop offset="0%" stop-color="#b4ff6b"/><stop offset="45%" stop-color="#76e86c"/><stop offset="100%" stop-color="#2ba859"/></linearGradient><linearGradient id="checkWhiteGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ffffff"/><stop offset="60%" stop-color="#f2f7f3"/><stop offset="100%" stop-color="#d2ded6"/></linearGradient><linearGradient id="glossTop" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.55"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0.0"/></linearGradient><linearGradient id="glossSide" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.35"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0.0"/></linearGradient><filter id="neonGlow" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="5" result="blur1"/><feGaussianBlur stdDeviation="12" result="blur2"/><feMerge><feMergeNode in="blur2"/><feMergeNode in="blur1"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="checkShadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity="0.85"/><feDropShadow dx="0" dy="0" stdDeviation="6" flood-color="#b4ff6b" flood-opacity="0.3"/></filter><mask id="mazeCutout"><rect x="0" y="0" width="512" height="512" fill="#ffffff"/><circle cx="256" cy="256" r="96" fill="#000000"/><path transform="translate(256 256) scale(0.5) translate(-260 -251)" d="M 168 256 L 230 318 L 352 184" fill="none" stroke="#000000" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/></mask><clipPath id="sphereClip"><circle cx="256" cy="256" r="236"/></clipPath></defs><g clip-path="url(#sphereClip)"><circle cx="256" cy="256" r="236" fill="url(#sphereGrad)"/><circle cx="256" cy="256" r="236" fill="url(#rimLight)"/><circle cx="256" cy="256" r="175" fill="#4ce66d" opacity="0.12" filter="url(#neonGlow)"/><g mask="url(#mazeCutout)"><g fill="none" stroke="url(#neonGrad)" stroke-linecap="round" stroke-linejoin="round" filter="url(#neonGlow)"><path d="M 244 90 A 166 166 0 0 0 90 244 L 122 244" stroke-width="11"/><path d="M 268 90 A 166 166 0 0 1 422 244" stroke-width="11"/><path d="M 90 268 A 166 166 0 0 0 244 422 L 244 390" stroke-width="11"/><path d="M 422 268 A 166 166 0 0 1 268 422 L 268 390" stroke-width="11"/><path d="M 244 122 A 134 134 0 0 0 122 244" stroke-width="11"/><path d="M 268 122 A 134 134 0 0 1 390 244 L 358 244" stroke-width="11"/><path d="M 122 268 A 134 134 0 0 0 220 385" stroke-width="11"/><path d="M 390 268 A 134 134 0 0 1 292 385" stroke-width="11"/><path d="M 162 215 A 104 104 0 0 1 350 215" stroke-width="11"/><path d="M 154 268 A 104 104 0 0 0 358 268" stroke-width="11"/><circle cx="145" cy="215" r="7" fill="#0d1210" stroke-width="4.5"/><circle cx="404" cy="212" r="7" fill="#0d1210" stroke-width="4.5"/><circle cx="185" cy="340" r="7" fill="#0d1210" stroke-width="4.5"/><circle cx="332" cy="336" r="7" fill="#0d1210" stroke-width="4.5"/></g></g><!-- Check mark, half of the original size, centred on the sphere --><g transform="translate(256 256) scale(0.5) translate(-260 -251)" filter="url(#checkShadow)"><path d="M 168 256 L 230 318 L 352 184" fill="none" stroke="url(#checkWhiteGrad)" stroke-width="38" stroke-linecap="square" stroke-linejoin="miter"/><path d="M 170 248 L 230 308 L 348 178" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter" opacity="0.85"/></g><path d="M 118 112 C 165 44, 347 44, 394 112 C 345 78, 167 78, 118 112 Z" fill="url(#glossTop)"/><path d="M 65 170 C 44 215, 44 275, 62 315 C 66 270, 68 215, 86 175 Z" fill="url(#glossSide)"/><circle cx="256" cy="256" r="235" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="2"/></g></svg>`,
@@ -301,8 +300,6 @@ const SPHERE_SVGS = {
   const swap = (key, m) => { let t = SPHERE_SVGS[key]; for (const [a, b] of m) t = t.split(a).join(b); SPHERE_SVGS[key] = t; };
   swap('sport', [['#b4ff6b', '#a6f6ff'], ['#76e86c', '#38e8ff'], ['#2ba859', '#0a9fbd'], ['#4ce66d', '#38e8ff']]);
   swap('tracker', [['#b4ff6b', '#e3b0f5'], ['#76e86c', '#bb6bd9'], ['#2ba859', '#7a36a0'], ['#4ce66d', '#bb6bd9']]);
-  // Up: the lime sphere of Eat with a solid white plus instead of the fork and knife
-  SPHERE_SVGS.up = SPHERE_SVGS.eat.replace(/<!-- Fork and knife[\s\S]*?<\/g>/, '<g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-width="28"><path d="M256 166V346M166 256H346"/></g>');
 })();
 window.setupSphereSvgs = SPHERE_SVGS;
 
@@ -334,7 +331,7 @@ const ICON_ART = {
     viewBox: '70 70 372 372',
     body: `<g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round"><circle cx="256" cy="256" r="170" stroke-width="17"/><circle cx="256" cy="256" r="124" stroke-width="17"/><path d="M 194 258 L 240 304 L 322 208" stroke-width="30"/></g>`
   },
-  // Menu: neon lime plus with a glow (the Up section; the plus hides under the orb while the section is active)
+  // Menu: neon lime plus with a glow (rotates into a cross while the page is open)
   menu: {
     viewBox: '0 0 24 24',
     body: `<g fill="none" stroke="#C8FF5A" stroke-linecap="round" stroke-width="2.8"><path d="M12 4.5v15M4.5 12h15"/></g>`,
@@ -370,10 +367,8 @@ let nav, bar, panel, up, svgDoc, curvePath, neonTopBorder, clipRect, orb, orbInn
 let currentCx = null;
 let currentTab = null;
 let notchTimer = null;
-let forcedUp = false;
 const targets = new Map();
 const workout = /\/workouts\.html$/.test(location.pathname);
-const FAMILY = ['questionnaire', 'report', 'settings'];
 
 function kind(b) {
   if (b.dataset.setupNavKind) return b.dataset.setupNavKind;
@@ -391,16 +386,11 @@ function active(b) {
   return !!b && (b.classList.contains('on') || b.classList.contains('active') || b.getAttribute('aria-current') === 'page');
 }
 
-// Pages of the Up family (data, reports, settings) are reached from the Up section: the orb stays over the plus
-function isExtra() {
-  return !workout && FAMILY.some(n => active(targets.get(n)));
-}
-
 function close() {
   if (panel) panel.hidden = true;
 }
 
-/* ===== Up section (quick actions page) ===== */
+/* ===== Page «Быстрые действия» ===== */
 let quick = null;
 let quickOpen = false;
 
@@ -497,26 +487,21 @@ function refreshQuickWater() {
   quick.querySelector('#sqm-reset').classList.toggle('is-on', ml > 0);
 }
 
-function openUp() {
+function openQuick() {
   ensureQuick();
   refreshQuickWater();
   quickOpen = true;
-  forcedUp = false;
   quick.classList.remove('is-closed');
   quick.setAttribute('aria-hidden', 'false');
   quick.scrollTop = 0;
   document.documentElement.classList.add('setup-up-open');
   if (up) {
     up.setAttribute('aria-expanded', 'true');
-    up.classList.add('sqm-open', 'on');
-    up.setAttribute('aria-current', 'page');
+    up.classList.add('sqm-open');
   }
-  if (bar) bar.querySelectorAll(':scope > [data-setup-destination]:not(.setup-menu-trigger)').forEach(b => b.classList.remove('on'));
-  updateNotch(true);
-  schedule();
 }
 
-function closeUp() {
+function closeQuick() {
   quickOpen = false;
   if (quick) {
     quick.classList.add('is-closed');
@@ -529,16 +514,8 @@ function closeUp() {
   }
 }
 
-function closeQuick() {
-  closeUp();
-}
-
-// The section to return to when the plus is pressed again (or Esc)
-function backTarget() {
-  let t = null;
-  try { t = sessionStorage.getItem('setup_active_tab'); } catch (e) {}
-  if (t && t !== 'up' && targets.get(t)?.isConnected) return t;
-  return 'eat';
+function toggleQuick() {
+  if (quickOpen) closeQuick(); else openQuick();
 }
 
 function quickAction(key) {
@@ -557,6 +534,7 @@ function quickAction(key) {
     }
     return;
   }
+  closeQuick();
   const openMeal = meal => setTimeout(() => {
     if (typeof window.foodOpenMealWindow === 'function') window.foodOpenMealWindow(meal);
   }, 160);
@@ -579,11 +557,7 @@ function quickAction(key) {
 function choose(name) {
   pending = null;
   close();
-  if (name === 'up') {
-    openUp();
-    return;
-  }
-  closeUp();
+  closeQuick();
   try {
     sessionStorage.setItem('setup_active_tab', name);
   } catch (e) {}
@@ -594,19 +568,15 @@ function choose(name) {
     return;
   }
 
-  const target = targets.get(name);
-  forcedUp = FAMILY.includes(name) && !!target?.isConnected;
-  const clickedBtn = bar?.querySelector(`:scope > [data-setup-destination="${name}"]`);
-  if (forcedUp) {
-    bar?.querySelectorAll(':scope > [data-setup-destination]:not(.setup-menu-trigger)').forEach(btn => btn.classList.remove('on'));
-    updateNotch(true);
-  } else if (clickedBtn && !clickedBtn.classList.contains('setup-menu-trigger')) {
-    bar.querySelectorAll(':scope > [data-setup-destination]:not(.setup-menu-trigger)').forEach(btn => {
+  const clickedBtn = bar?.querySelector(`[data-setup-destination="${name}"]`);
+  if (clickedBtn && !clickedBtn.classList.contains('setup-menu-trigger')) {
+    bar.querySelectorAll('[data-setup-destination]:not(.setup-menu-trigger)').forEach(btn => {
       btn.classList.toggle('on', btn === clickedBtn);
     });
     updateNotch(true);
   }
 
+  const target = targets.get(name);
   if (target?.isConnected) {
     target.click();
     schedule();
@@ -641,7 +611,7 @@ function shoulderFor(w, cx) {
 }
 
 // Same wave on every tab (the one used for "Habits"). Where it does not fit next to the panel edge
-// ("Sport", "Up"), the wave simply continues past the edge and is clipped by the rounded panel outline.
+// ("Sport"), the wave simply continues past the edge and is clipped by the rounded panel outline.
 function generateNotchPaths(w, h, cx, S) {
   const BOWL_DEPTH = window.innerWidth < 1000 ? BOWL_DEPTH_MOBILE : BOWL_DEPTH_DESKTOP;
   const a = S * 0.63;
@@ -749,7 +719,7 @@ function mount() {
   orb.className = 'setup-nav-orb';
   orbInner = document.createElement('div');
   orbInner.className = 'setup-nav-orb-inner';
-  for (const key of ['sport', 'eat', 'tracker', 'up']) {
+  for (const key of ['sport', 'eat', 'tracker']) {
     const layer = document.createElement('div');
     layer.className = 'setup-sphere-layer';
     layer.dataset.sphere = key;
@@ -764,15 +734,14 @@ function mount() {
   up = document.createElement('button');
   up.type = 'button';
   up.className = 'setup-menu-trigger';
-  up.dataset.setupDestination = 'up';
   up.dataset.setupDecorated = 'true';
   up.setAttribute('aria-expanded', 'false');
   up.setAttribute('aria-controls', 'setup-quick-menu');
-  up.setAttribute('aria-label', 'Быстрые действия');
-  up.title = 'Быстрые действия';
+  up.setAttribute('aria-label', 'Меню');
+  up.title = 'Меню';
   up.appendChild(createSvgIcon('menu'));
 
-  // The old drop-up panel is kept (hidden) only for compatibility
+  // The old drop-up panel is kept (hidden) only for compatibility; the plus button opens the quick-actions page
   panel = document.createElement('div');
   panel.id = 'setup-up-panel';
   panel.className = 'setup-up-panel';
@@ -780,17 +749,14 @@ function mount() {
   panel.setAttribute('role', 'menu');
   panel.append(button('questionnaire', 'Моя анкета'), button('report', 'Отчёты'), button('settings', 'Настройки'));
 
-  // Up works like the other sections; pressing it again (while its page is open) goes back to the previous section
-  up.addEventListener('click', () => {
-    if (quickOpen) choose(backTarget()); else choose('up');
-  });
+  up.addEventListener('click', toggleQuick);
 
   bar.append(up, panel);
   nav.append(bar);
   ensureQuick();
   if (quickOpen) {
     up.setAttribute('aria-expanded', 'true');
-    up.classList.add('sqm-open', 'on');
+    up.classList.add('sqm-open');
   }
 }
 
@@ -830,18 +796,16 @@ function updateNotch(animated = true) {
 
   svgDoc.setAttribute('viewBox', `0 0 ${w} ${h}`);
 
-  let activeBtn = (quickOpen || forcedUp || isExtra())
-    ? up
-    : bar.querySelector(':scope > [data-setup-destination].on:not(.setup-menu-trigger)');
+  let activeBtn = bar.querySelector(':scope > [data-setup-destination].on:not(.setup-menu-trigger)');
   if (!activeBtn) {
     let saved = null;
     try {
       saved = sessionStorage.getItem('setup_active_tab');
     } catch (e) {}
-    if (saved && saved !== 'up') {
+    if (saved) {
       activeBtn = bar.querySelector(`:scope > [data-setup-destination="${saved}"]`);
     }
-    if (!activeBtn && currentTab && currentTab !== 'up') {
+    if (!activeBtn && currentTab) {
       activeBtn = bar.querySelector(`:scope > [data-setup-destination="${currentTab}"]`);
     }
     if (!activeBtn) {
@@ -951,21 +915,15 @@ function render() {
       targets.set(name, b);
     }
   }
-  const extra = isExtra();
-  if (forcedUp && !extra && !quickOpen) forcedUp = false;
   for (const b of bar.querySelectorAll('[data-setup-destination]')) {
-    const name = b.dataset.setupDestination;
-    if (name === 'up') continue;
-    const target = targets.get(name);
-    const on = (quickOpen || forcedUp || extra) && !FAMILY.includes(name) ? false : (workout ? name === 'sport' && !quickOpen : active(target));
+    const name = b.dataset.setupDestination, target = targets.get(name), on = workout ? name === 'sport' : active(target);
     const disabled = !workout && (!target?.isConnected || !!target.disabled);
     if (b.disabled !== disabled) b.disabled = disabled;
     if (b.classList.contains('on') !== on) b.classList.toggle('on', on);
     if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   }
-  const upOn = quickOpen || extra;
-  if (up.classList.contains('on') !== upOn) up.classList.toggle('on', upOn);
-  if (upOn) up.setAttribute('aria-current', 'page'); else up.removeAttribute('aria-current');
+  const extra = !workout && ['questionnaire', 'report', 'settings'].some(n => active(targets.get(n)));
+  if (up.classList.contains('on') !== extra) up.classList.toggle('on', extra);
 
   if (pending && targets.get(pending)?.isConnected && !targets.get(pending).disabled) {
     const name = pending;
@@ -1007,7 +965,7 @@ function start() {
   });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && quickOpen) {
-      choose(backTarget());
+      closeQuick();
       up?.focus();
     }
   });
