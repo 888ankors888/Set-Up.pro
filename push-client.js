@@ -37,7 +37,7 @@ function draw() {
   b.id = 'pc-banner';
   b.dataset.k = kind;
   const t = document.createElement('span');
-  t.textContent = kind === 'enable' ? 'Включите уведомления о сообщениях и приглашениях' : kind === 'denied' ? 'Уведомления выключены. Включите их для Set-Up в настройках телефона.' : 'Чтобы получать уведомления, добавьте Set-Up на экран «Домой» и откройте приложение с иконки.';
+  t.textContent = kind === 'enable' ? 'Включите уведомления о сообщениях и приглашениях' : kind === 'nosup' ? 'Этот телефон не даёт включить уведомления. Нужен iOS 16.4 или новее: удалите иконку и добавьте Set-Up на экран «Домой» заново.' : kind === 'denied' ? 'Уведомления выключены. Включите их для Set-Up в настройках телефона.' : 'Чтобы получать уведомления, добавьте Set-Up на экран «Домой» и откройте приложение с иконки.';
   b.append(t);
   if (kind === 'enable') {
     const btn = document.createElement('button');
@@ -57,21 +57,23 @@ async function badge() {
   } catch (e) {}
 }
 
+const tmo = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
+
 async function refresh() {
   let k = '';
   if (auth()) {
-    if (!sup) { if (ios && !standalone) k = 'ios'; }
+    if (!sup) k = standalone ? 'nosup' : (ios ? 'ios' : '');
     else if (Notification.permission === 'denied') k = 'denied';
-    else {
+    else if (Notification.permission === 'default') { k = 'enable'; kind = k; draw(); }
+    if (sup && Notification.permission === 'granted') {
       let sub = null;
-      try { sub = await (await reg()).pushManager.getSubscription(); } catch (e) {}
-      if (Notification.permission === 'granted' && sub) {
-        if (!synced) { synced = true; api('/api/push/subscribe', sub.toJSON()).catch(() => {}); }
-      } else k = 'enable';
+      try { sub = await tmo((async () => (await reg()).pushManager.getSubscription())(), 4000); } catch (e) {}
+      if (sub) { if (!synced) { synced = true; api('/api/push/subscribe', sub.toJSON()).catch(() => {}); } }
+      else k = 'enable';
     }
   } else if (sup) {
     try {
-      const sub = await (await reg()).pushManager.getSubscription();
+      const sub = await tmo((async () => (await reg()).pushManager.getSubscription())(), 4000);
       if (sub) { await api('/api/push/unsubscribe', { endpoint: sub.endpoint }, true); await sub.unsubscribe(); }
     } catch (e) {}
     synced = false;
