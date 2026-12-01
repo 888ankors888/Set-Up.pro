@@ -277,9 +277,9 @@ function syncFriendSheetViewport() {
   if (!d || !d.open) return;
   const root = document.documentElement;
   const brand = document.querySelector('#app .brand, .brand');
-  const header = brand && (brand.closest('header,.topbar,.app-header,.site-header') || brand.parentElement);
-  const topRect = header && header.getBoundingClientRect ? header.getBoundingClientRect() : null;
-  const top = topRect && topRect.bottom > 0 && topRect.top < 80 ? Math.max(0, topRect.bottom) : 0;
+  /* Шапка закреплена и совпадает с самим .brand; родитель (main) намного выше и давал top=0. */
+  const topRect = brand && brand.getBoundingClientRect ? brand.getBoundingClientRect() : null;
+  const top = topRect && topRect.height && topRect.bottom > 0 && topRect.top < 80 ? Math.ceil(topRect.bottom) : 0;
   const nav = document.getElementById('nav');
   const navRect = nav && nav.getBoundingClientRect ? nav.getBoundingClientRect() : null;
   const vv = window.visualViewport;
