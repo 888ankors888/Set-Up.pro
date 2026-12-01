@@ -5,7 +5,7 @@ if (window.__setupUpChatUi) return;
 window.__setupUpChatUi = true;
 const css = document.createElement('style');
 css.id = 'setup-up-chat-css';
-css.textContent = ['#ff-sheet{top:calc(var(--ff-top,0px) + 20px)!important}',
+css.textContent = ['#ff-sheet{top:calc(var(--ff-top,0px) + 100px)!important}',
   '#ff-sheet .fd-sw .fd-go{display:none!important}',
   '#ff-sheet .fd-sw .fd-cb{position:static;width:auto;height:auto;min-width:0;padding:0;border:0;background:none;pointer-events:none}',
   '#ff-sheet .fd-sw .fd-cb svg{display:none}',
