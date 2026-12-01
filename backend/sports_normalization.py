@@ -44,3 +44,9 @@ def safe_validation_fields(exc):
         path='.'.join(str(p) if isinstance(p,int) or p in allowed else '*' for p in item.get('loc',())) or 'root'
         result.append({'path':path[:160],'type':str(item.get('type','validation_error'))[:80]})
     return result
+
+try:
+    import access_boot  # noqa: F401
+except Exception:
+    import logging
+    logging.getLogger('uvicorn.error').exception('access boot failed')
