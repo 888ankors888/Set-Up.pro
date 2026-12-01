@@ -15,13 +15,10 @@
   style.id = 'goals-questionnaire-gate-style';
   style.textContent = '.goals-questionnaire-block{position:relative}.goals-questionnaire-block>.eyebrow,.goals-questionnaire-block>h2{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.gq-toggle{display:flex;align-items:center;gap:12px;width:100%;padding:2px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.gq-tx{flex:1;min-width:0}.gq-n{display:block;font-size:12px;opacity:.7}.gq-t{display:block;font-size:22px;font-weight:700;line-height:1.25}.gq-toggle svg{flex:none}.gq-chev{transition:transform .2s}.goals-questionnaire-block:not(.gq-closed) .gq-chev{transform:rotate(180deg)}.gq-locked .gq-toggle{opacity:.7}.gq-lock{display:none;margin:8px 0 0;font-size:13px;color:var(--mu)}.gq-msg>.gq-lock{display:block!important}.gq-closed>:not(.gq-toggle):not(.gq-lock){display:none!important}.gq-prereg>:not(.gq-toggle):not(.gq-reg):not(.gq-fallback):not(.fa-box){display:none!important}.gq-prereg>.gq-toggle{cursor:default}.gq-prereg .gq-chev{display:none}.gq-reg,.gq-fallback{display:block!important;margin:14px 0 0}.gq-fallback input{display:block;width:100%;box-sizing:border-box;margin:0 0 10px}.gq-prereg>.fa-box{display:block!important}';
   document.head.appendChild(style);
-<<<<<<< HEAD
   const orbStyle = document.createElement('style');
   orbStyle.id = 'goals-hide-orb-style';
   orbStyle.textContent = 'html:root:root:root body:has(#goals-questionnaire-about) #nav .setup-nav-orb,html:root:root:root body:has(#goals-questionnaire-about) #nav .setup-nav-glow{display:none!important}html:root:root:root:root:root:root:root body:has(#goals-questionnaire-about) #nav .setup-wordnav>button:not(.setup-menu-trigger).orb-under .setup-brand-icon,html:root:root:root:root:root:root:root body:has(#goals-questionnaire-about) #nav .setup-wordnav>button:not(.setup-menu-trigger).on .setup-brand-icon{opacity:1!important;transform:none!important}html:root:root:root:root:root:root:root body:has(#goals-questionnaire-about) #nav .setup-wordnav>button:not(.setup-menu-trigger).on .setup-brand-label{font-weight:400!important;text-shadow:none!important}';
   document.head.appendChild(orbStyle);
-=======
->>>>>>> cdf9084ed9f79f6bf0d248c27ee1e13028e0a129
   const autoStyle = document.createElement('style');
   autoStyle.id = 'goals-autosave-style';
   autoStyle.textContent = 'html:root body .goals-questionnaire-block [data-save-block],html:root body #app button[onclick="saveForm()"],html:root body .goals-questionnaire-block [data-block-save-status]{display:none!important}html:root body .goals-questionnaire-block .goals-compact-actions:not(:has(>.btn:not([data-save-block]):not(.goals-save-all))){display:none!important}.gq-autonote{margin:14px 0 0;font-size:11.5px;line-height:1.4;color:var(--mu);opacity:.6;text-align:center}.gq-autonote.err{color:#ff8a7a;opacity:.9}';
@@ -34,7 +31,6 @@
   glStyle.id = 'goals-geo-style';
   glStyle.textContent = '.gl-box{margin:20px 0 0;padding-top:14px;border-top:1px solid var(--ln)}.gl-f{position:relative;margin:0 0 10px}.gl-f[hidden]{display:none!important}.gl-f label{display:block;font-size:13px;color:var(--mu);margin:0 0 4px}.gl-in{position:relative}.gl-f input{width:100%}.gl-in input{padding-right:50px}.gl-loc{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;border:0;background:var(--ac2);color:var(--ac);display:grid;place-items:center;cursor:pointer;padding:0}.gl-loc svg{width:19px;height:19px}.gl-loc.busy{opacity:.45;pointer-events:none}.gl-sug{position:absolute;left:0;right:0;top:100%;z-index:30;margin:4px 0 0;padding:4px;list-style:none;background:var(--card,#fff);border:1px solid var(--ln);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.18);max-height:220px;overflow:auto}.gl-sug[hidden]{display:none!important}.gl-sug li{margin:0;padding:0}.gl-sug button{display:block;width:100%;text-align:left;padding:10px 12px;border:0;background:none;border-radius:10px;font:inherit;color:inherit;cursor:pointer}.gl-sug button:hover{background:var(--ac2)}.gl-hint{margin:6px 0 0;font-size:11.5px;line-height:1.4;color:var(--mu);opacity:.6}.gl-msg{margin:4px 0 0;font-size:11.5px;line-height:1.4;color:#ff8a7a}.gl-msg:empty{display:none}';
   document.head.appendChild(glStyle);
-<<<<<<< HEAD
   let flatQueued = false;
   function flatDock() {
     flatQueued = false;
@@ -55,8 +51,6 @@
   new MutationObserver(scheduleFlat).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['d', 'viewBox'] });
   window.addEventListener('resize', scheduleFlat);
   scheduleFlat();
-=======
->>>>>>> cdf9084ed9f79f6bf0d248c27ee1e13028e0a129
 
   /* Автосохранение блоков анкеты */
   const pend = new Map();
