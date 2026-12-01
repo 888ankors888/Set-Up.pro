@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Set-Up · Администратор</title>
+<style>
+:root{--bg:#06130f;--s1:#0d2620;--s2:#123229;--s3:#17413a;--ln:rgba(178,232,207,.16);--lime:#c6f85c;--tx:#eef7f2;--mu:#98b5aa;--bad:#ff7a7a;--warn:#ffcf5c;--ok:#5ee6a0;--blue:#6bc7ff}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(120% 40% at 50% -10%,rgba(198,248,92,.12),transparent 60%),var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;padding:0 0 40px;min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1000px;margin:0 auto;padding:0 14px}
+header.top{position:sticky;top:0;z-index:20;background:rgba(6,19,15,.88);backdrop-filter:blur(14px);border-bottom:1px solid var(--ln);padding:calc(10px + env(safe-area-inset-top)) 0 10px}
+.bar{display:flex;align-items:center;gap:10px}
+.logo{font-weight:900;letter-spacing:-.02em;font-size:18px}.logo b{color:var(--lime)}
+.who{margin-left:auto;color:var(--mu);font-size:12.5px}
+.btn{border:1px solid var(--ln);background:linear-gradient(160deg,var(--s3),var(--s1));border-radius:12px;padding:8px 13px;cursor:pointer;font-weight:700;font-size:13px}
+.btn.pri{background:linear-gradient(135deg,#dcff85,#b5ec3f);color:#0a1914;border:0}
+.btn.bad{color:var(--bad)}
+.btn:disabled{opacity:.5}
+nav.tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 0 0;scrollbar-width:none}
+nav.tabs button{flex:none;border:1px solid var(--ln);background:var(--s1);border-radius:999px;padding:8px 15px;font-weight:700;font-size:13px;color:var(--mu);cursor:pointer}
+nav.tabs button.on{background:var(--lime);color:#0a1914;border-color:var(--lime)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.kpi{background:linear-gradient(160deg,var(--s2),var(--s1));border:1px solid var(--ln);border-radius:18px;padding:14px}
+.kpi small{display:block;color:var(--mu);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}
+.kpi b{display:block;font-size:26px;letter-spacing:-.03em;margin-top:2px}
+.kpi i{font-style:normal;font-size:12px;color:var(--mu)}
+.card{background:linear-gradient(180deg,var(--s1),#0a1d18);border:1px solid var(--ln);border-radius:20px;padding:16px;margin:12px 0}
+.card h3{margin:0 0 10px;font-size:15px}
+.two{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:760px){.two{grid-template-columns:1fr 1fr}}
+.chart{display:flex;align-items:flex-end;gap:3px;height:110px}
+.chart div{flex:1;min-width:3px;background:linear-gradient(180deg,var(--lime),#5aa63a);border-radius:3px 3px 0 0;min-height:2px}
+.chart-l{display:flex;justify-content:space-between;color:var(--mu);font-size:11px;margin-top:4px}
+.frow{margin:8px 0}.frow span{display:flex;justify-content:space-between;font-size:13px;margin-bottom:3px}
+.frow em{display:block;height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}.frow em i{display:block;height:100%;background:linear-gradient(90deg,var(--lime),#7fd14b);border-radius:99px}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:800;border:1px solid transparent}
+.s-free{background:rgba(152,181,170,.14);color:var(--mu)}.s-trial{background:rgba(107,199,255,.15);color:var(--blue)}.s-paid{background:rgba(94,230,160,.15);color:var(--ok)}.s-vip{background:rgba(198,248,92,.18);color:var(--lime)}.s-expired{background:rgba(255,207,92,.16);color:var(--warn)}.s-blocked{background:rgba(255,122,122,.16);color:var(--bad)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--ln);background:var(--s2);border-radius:14px;padding:9px 12px;cursor:pointer;font-size:13px;font-weight:700}
+.chip b{color:var(--lime);margin-left:6px}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 8px}
+.filters input{grid-column:1/-1}
+input,select,textarea{width:100%;background:var(--s2);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;outline:0}
+input:focus,select:focus,textarea:focus{border-color:var(--lime)}
+.user{display:grid;grid-template-columns:1fr auto;gap:4px 10px;background:var(--s1);border:1px solid var(--ln);border-radius:16px;padding:12px 14px;margin:8px 0;cursor:pointer}
+.user:active{transform:scale(.99)}
+.user b{font-size:15px;overflow-wrap:anywhere}.user small{color:var(--mu);font-size:12px}
+.user .m{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;color:var(--mu);font-size:12px}
+.tag{display:inline-block;background:rgba(198,248,92,.12);color:var(--lime);border-radius:8px;padding:1px 7px;font-size:11px;margin-right:4px}
+dialog{width:min(520px,calc(100vw - 16px));max-height:92dvh;overflow-y:auto;border:1px solid var(--ln);border-radius:24px;background:linear-gradient(180deg,#0d2620,#07150f);color:var(--tx);padding:18px}
+dialog::backdrop{background:rgba(2,9,7,.78);backdrop-filter:blur(6px)}
+.dh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px}.dh h2{margin:0;font-size:20px;overflow-wrap:anywhere}
+label{display:block;color:var(--mu);font-size:12px;margin:10px 0 4px}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px}.kv span{color:var(--mu)}
+.pay{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--ln);padding:8px 0;font-size:13px}
+.err{color:var(--bad);font-size:13px;min-height:18px}
+.empty{color:var(--mu);text-align:center;padding:22px}
+.gate{max-width:380px;margin:12vh auto 0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#163d30;border:1px solid var(--ln);border-radius:14px;padding:10px 16px;font-size:14px;display:none;z-index:99}
+.note{color:var(--mu);font-size:12px;margin-top:6px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<dialog id="dlg"></dialog>
+<div id="toast"></div>
+<script src="admin.js?v=1"></script>
+<script src="admin-ext.js?v=1"></script>
+<script src="admin-promo.js?v=1"></script>
+<script src="admin-support.js?v=1"></script>
+<script src="admin-bulk.js?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+/* Compact neon page headers for Sport, Eat and Habits: no big slogan, with a section icon. */
+(() => {
+'use strict';
+if (window.setupPageHeadings) return;
+window.setupPageHeadings = true;
+const ic = d => "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23071108' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'>" + d + "</svg>\")";
+const ICONS = {
+  sport: ic("<path d='M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11'/>"),
+  eat: ic("<path d='M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 3c-2 2-3 5-3 8h3v10'/>"),
+  habit: ic("<circle cx='12' cy='12' r='9'/><path d='m8 12.5 2.8 2.8L16 9.5'/>")
+};
+const css = `
+html:root:root:root:root body :is(.setup-page-heading,[data-setup-section-header],[data-setup-sport-header]) h1{display:none!important}
+html:root:root:root:root:root:root body :is(.setup-page-heading,[data-setup-section-header],[data-setup-sport-header]):has(.eyebrow[data-ph]){position:absolute!important;height:0!important;width:0!important;margin:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}
+html:root:root:root:root:root:root:root:root body:has(#nav) time.setup-header-date,html:root:root:root:root:root:root:root:root body time.setup-header-date{display:none!important;width:0!important;margin:0!important}
+html:root:root:root:root:root:root body .setup-header-cap{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;margin:0 6px}
+html:root:root:root:root:root:root body .setup-header-cap:empty{display:none}
+html:root:root:root:root:root:root body .setup-header-cap::before,html:root:root:root:root:root:root body .setup-header-cap::after{content:none}
+html:root:root:root:root:root:root body .setup-header-cap::before{background:linear-gradient(270deg,rgba(184,255,44,.55),rgba(56,232,255,.18) 60%,transparent)}
+html:root:root:root:root:root:root body .setup-header-cap::after{background:linear-gradient(90deg,rgba(184,255,44,.55),rgba(56,232,255,.18) 60%,transparent)}
+html:root:root:root:root:root:root body .setup-header-cap .eyebrow[data-ph]{flex:1 1 auto;min-width:0;justify-content:center;font-style:normal!important;font-size:10px!important;letter-spacing:.08em;gap:6px;padding:4px 10px 4px 4px;overflow:hidden;text-overflow:ellipsis}
+html:root:root:root:root:root:root body .setup-header-cap .eyebrow[data-ph=sport]{border-color:rgba(56,232,255,.45);background:linear-gradient(100deg,rgba(56,232,255,.18),rgba(56,232,255,.04));box-shadow:0 0 18px rgba(56,232,255,.22),inset 0 0 14px rgba(56,232,255,.07);color:#7df0ff!important;text-shadow:0 0 12px rgba(56,232,255,.55)}
+html:root:root:root:root:root:root body .setup-header-cap .eyebrow[data-ph=sport]::before{background-color:#38e8ff;box-shadow:0 0 14px rgba(56,232,255,.7)}
+html:root:root:root:root:root:root body .setup-header-cap .eyebrow[data-ph=habit]{border-color:rgba(187,107,217,.5);background:linear-gradient(100deg,rgba(187,107,217,.2),rgba(187,107,217,.05));box-shadow:0 0 18px rgba(187,107,217,.25),inset 0 0 14px rgba(187,107,217,.08);color:#dca0f0!important;text-shadow:0 0 12px rgba(187,107,217,.6)}
+html:root:root:root:root:root:root body .setup-header-cap .eyebrow[data-ph=habit]::before{background-color:#bb6bd9;box-shadow:0 0 14px rgba(187,107,217,.7)}
+html:root:root:root:root:root:root body .setup-header-cap .eyebrow[data-ph=up]{border-color:rgba(255,138,42,.5);background:linear-gradient(100deg,rgba(255,138,42,.2),rgba(255,138,42,.05));box-shadow:0 0 18px rgba(255,138,42,.3),inset 0 0 14px rgba(255,138,42,.08);color:#ffb27a!important;text-shadow:0 0 12px rgba(255,138,42,.65);font-size:9px!important;letter-spacing:.03em}
+html:root:root:root:root:root:root body .setup-header-cap .eyebrow[data-ph]::before{width:20px;height:20px;background-size:12px}
+html:root:root:root:root body :is(.setup-page-heading,[data-setup-section-header],[data-setup-sport-header]){display:flex!important;align-items:center;gap:12px;margin:-16px 0 14px!important;padding:0!important}
+html:root:root:root:root body :is(.setup-page-heading,[data-setup-section-header],[data-setup-sport-header])>div:not(.eyebrow){display:contents}
+html:root:root:root:root body .eyebrow[data-ph]{position:relative;display:inline-flex!important;align-items:center;gap:10px;flex:none;margin:0!important;padding:6px 16px 6px 7px;border-radius:999px;border:1px solid rgba(184,255,44,.38);background:linear-gradient(100deg,rgba(184,255,44,.16),rgba(56,232,255,.05) 70%,rgba(184,255,44,.02));box-shadow:0 0 20px rgba(184,255,44,.2),inset 0 0 14px rgba(184,255,44,.07);color:#d6ff6e!important;font-size:12px!important;font-weight:800;letter-spacing:.16em;text-transform:uppercase;text-shadow:0 0 12px rgba(184,255,44,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);white-space:nowrap}
+.eyebrow[data-ph]::before{content:"";flex:none;width:26px;height:26px;border-radius:50%;background-color:#c8f560;background-repeat:no-repeat;background-position:center;background-size:15px;box-shadow:0 0 14px rgba(184,255,44,.7)}
+.eyebrow[data-ph=sport]::before{background-image:${ICONS.sport}}
+.eyebrow[data-ph=eat]::before{background-image:${ICONS.eat}}
+.eyebrow[data-ph=habit]::before{background-image:${ICONS.habit}}
+.eyebrow[data-ph]::after{content:"";position:absolute;right:-6px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:#b8ff2c;box-shadow:0 0 10px #b8ff2c;animation:phpulse 2.6s ease-in-out infinite;display:none}
+:is(.setup-page-heading,[data-setup-section-header],[data-setup-sport-header]):has(>.eyebrow[data-ph])::before{content:"";flex:1;min-width:20px;height:1px;background:linear-gradient(270deg,rgba(184,255,44,.55),rgba(56,232,255,.18) 60%,transparent)}
+:is(.setup-page-heading,[data-setup-section-header],[data-setup-sport-header]):has(>.eyebrow[data-ph])::after{content:"";flex:1;min-width:20px;height:1px;background:linear-gradient(90deg,rgba(184,255,44,.55),rgba(56,232,255,.18) 60%,transparent)}
+:is(.setup-page-heading):has(>div>.eyebrow[data-ph])>div::before{content:"";flex:1;min-width:20px;height:1px;background:linear-gradient(270deg,rgba(184,255,44,.55),rgba(56,232,255,.18) 60%,transparent)}
+:is(.setup-page-heading):has(>div>.eyebrow[data-ph])>div::after{content:"";flex:1;min-width:20px;height:1px;background:linear-gradient(90deg,rgba(184,255,44,.55),rgba(56,232,255,.18) 60%,transparent)}
+html:root:root:root:root body .setup-page-heading>.tag{margin-left:auto;flex:none}
+html:root:root:root:root:root:root:root:root body .setup-header-cap .eyebrow[data-ph]::before{content:none!important;display:none!important;width:0!important;height:0!important}
+html:root:root:root:root:root:root:root:root body .setup-header-cap .eyebrow[data-ph]{padding:4px 12px!important}
+@keyframes phpulse{0%,100%{opacity:.4}50%{opacity:1}}
+@media(max-width:380px){html:root:root:root:root body .eyebrow[data-ph]{letter-spacing:.1em;font-size:11px!important}}
+`;
+const st = document.createElement('style'); st.id = 'setup-page-headings-css'; st.textContent = css; document.head.append(st);
+const UP_TEXT = 'Комьюнити • Связи • Результат';
+const upOpen = () => { const d = document.getElementById('ff-sheet'); return !!(d && d.open); };
+let q = false;
+function run() {
+  q = false;
+  document.querySelectorAll('.setup-page-heading .eyebrow,[data-setup-section-header] .eyebrow,[data-setup-sport-header] .eyebrow,#app>header>.eyebrow').forEach(e => {
+    const t = (e.textContent || '').toLowerCase();
+    const k = /спорт|трениров/.test(t) ? 'sport' : /питани|еда|еды/.test(t) ? 'eat' : /привыч/.test(t) ? 'habit' : '';
+    if (k && e.dataset.ph !== k) e.dataset.ph = k;
+  });
+  let src = null;
+  document.querySelectorAll('.setup-page-heading .eyebrow[data-ph],[data-setup-section-header] .eyebrow[data-ph],[data-setup-sport-header] .eyebrow[data-ph],#app>header>.eyebrow[data-ph]').forEach(e => { if (!src && e.offsetParent !== null) src = e; });
+  const upOn = upOpen();
+  document.querySelectorAll('.brand:not(.big),main>.setup-home').forEach(b => {
+    let cap = b.querySelector('.setup-header-cap');
+    if (!cap) { cap = document.createElement('div'); cap.className = 'setup-header-cap'; b.append(cap); }
+    const k = upOn ? 'up' : (src ? src.dataset.ph : ''), t = upOn ? UP_TEXT : (src ? src.textContent.trim() : '');
+    let pill = cap.firstElementChild;
+    if (!k) { if (pill) pill.remove(); return; }
+    if (!pill) { pill = document.createElement('span'); pill.className = 'eyebrow'; cap.append(pill); }
+    if (pill.dataset.ph !== k) pill.dataset.ph = k;
+    if (pill.textContent !== t) pill.textContent = t;
+  });
+}
+const sched = () => { if (!q) { q = true; requestAnimationFrame(run); } };
+new MutationObserver(sched).observe(document.documentElement, {childList: true, subtree: true, characterData: true});
+new MutationObserver(sched).observe(document.documentElement, {attributes: true, attributeFilter: ['open'], subtree: true});
+document.addEventListener('close', sched, true);
+run();
+})();
+
+(() => {
+'use strict';
+if (window.__setupPushBoot) return;
+window.__setupPushBoot = true;
+if (!document.querySelector('link[rel="manifest"]')) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.json?v=2'; document.head.append(l); }
+const s = document.createElement('script'); s.src = 'push-client.js?v=5'; s.defer = true; document.head.append(s);
+})();
