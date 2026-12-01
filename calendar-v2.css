@@ -66,3 +66,8 @@ html:root:root:root:root:root:root:root:root:root body:has(#nav) #sport-section{
 html:root:root:root:root:root:root:root:root:root body:has(#nav) .brand:not(.big){margin-bottom:0!important}
 html:root:root:root:root:root:root:root:root:root body:has(#nav) .setup-calendar{margin-top:0!important}
 html:root:root:root:root:root:root:root:root:root body:has(#nav) :is(.setup-page-heading,[data-setup-section-header],[data-setup-sport-header]){margin:0!important}
+/* Спорт: пустой #app перед секцией и блоки спорта не должны давать отступ сверху */
+html:root:root:root:root:root:root:root:root:root body:has(#nav) #app:has(+ #sport-section:not([hidden])){padding-bottom:0!important;margin-bottom:0!important;min-height:0!important}
+html:root:root:root:root:root:root:root:root:root body:has(#nav) #sport-section:not([hidden])>:is(#sport-calendar,#sport-message){margin-top:0!important;padding-top:0!important}
+html:root:root:root:root:root:root:root:root:root body:has(#nav) #sport-message:empty{display:none!important}
+html:root:root:root:root:root:root:root:root:root body:has(#nav) #sport-hub{padding-top:0!important}
