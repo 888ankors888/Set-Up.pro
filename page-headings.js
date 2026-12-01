@@ -84,16 +84,12 @@ document.addEventListener('close', sched, true);
 run();
 })();
 
-/* Up как полноценный раздел: окно друзей (#ff-sheet) открывается не модально, а как страница между шапкой и нижним меню.
-   Нижнее меню остаётся активным; при переходе на любой другой пункт или через «+» страница Up закрывается.
-   Если пользователь не вошла в аккаунт, вместо друзей показывается окно входа (вход через скрытую форму account.js, как в food-account.js). */
 (() => {
 'use strict';
 if (window.__setupUpSection) return;
 window.__setupUpSection = true;
 const root = document.documentElement;
 const authNow = () => { try { return JSON.parse(localStorage.getItem('setup_auth')); } catch (e) { return null; } };
-const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const syncBounds = () => {
   const brand = document.querySelector('#app .brand, .brand');
   const header = brand && (brand.closest('header,.topbar,.app-header,.site-header') || brand.parentElement);
@@ -131,8 +127,6 @@ document.addEventListener('touchend', e => {
   y0 = null;
   if (dy > 90 && window.FoodFriends && typeof window.FoodFriends.open === 'function') window.FoodFriends.open();
 }, {passive: true});
-
-/* Окно входа для гостя */
 let busy = false;
 const guestSheet = () => {
   let d = document.getElementById('ff-sheet');
@@ -231,6 +225,46 @@ if (!wrapOpen()) {
   const iv = setInterval(() => { if (wrapOpen()) clearInterval(iv); }, 100);
   setTimeout(() => clearInterval(iv), 20000);
 }
+})();
+
+(() => {
+'use strict';
+if (window.__setupAboutTrim) return;
+window.__setupAboutTrim = true;
+const authNow = () => { try { return JSON.parse(localStorage.getItem('setup_auth')); } catch (e) { return null; } };
+const st = document.createElement('style');
+st.id = 'setup-about-trim-css';
+st.textContent = '#goals-questionnaire-about [hidden]{display:none!important}h1.up-guest{display:flex!important;align-items:center;justify-content:space-between;gap:12px}h1.up-guest::after{content:"Гость";flex:none;padding:6px 14px;border-radius:999px;border:1px solid rgba(178,232,207,.35);background:rgba(255,255,255,.06);color:#c6dccf;font:700 13px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:0;text-transform:none;-webkit-text-fill-color:#c6dccf}';
+document.head.append(st);
+let qa = false;
+const trim = () => {
+  qa = false;
+  const about = document.getElementById('goals-questionnaire-about');
+  if (about) {
+    about.querySelectorAll('p').forEach(p => { if (!p.hidden && /Ответы можно изменить позже/.test(p.textContent)) p.hidden = true; });
+    const act = about.querySelector('#act');
+    if (act) {
+      if (!act.hidden) act.hidden = true;
+      const l = act.previousElementSibling;
+      if (l && l.tagName === 'LABEL' && !l.hidden) l.hidden = true;
+    }
+    const tw = about.querySelector('#tw');
+    if (tw) {
+      const box = tw.parentElement;
+      if (box && box !== about && !box.hidden) box.hidden = true;
+    }
+  }
+  const guest = !authNow();
+  document.querySelectorAll('#app h1').forEach(h => {
+    const isProfile = /^(Мои данные|Мои цели)$/.test(h.textContent.trim());
+    if (isProfile && guest) { if (!h.classList.contains('up-guest')) h.classList.add('up-guest'); }
+    else if (h.classList.contains('up-guest')) h.classList.remove('up-guest');
+  });
+};
+const schedTrim = () => { if (!qa) { qa = true; requestAnimationFrame(trim); } };
+new MutationObserver(schedTrim).observe(document.documentElement, {childList: true, subtree: true});
+setInterval(schedTrim, 1500);
+trim();
 })();
 
 (() => {
