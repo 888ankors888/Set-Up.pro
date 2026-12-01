@@ -268,7 +268,7 @@ function habitState() {
 }
 
 /* ---------- состояние UI ---------- */
-let lastDay = '', root = null, sess = loadSess(), ticker = null, wasVisible = false;
+let lastDay = '', root = null, sess = (() => { const x = loadSess(); if (x && Date.now() - (x.startedAt || 0) > 12 * 36e5) { try { localStorage.removeItem(SKEY); } catch (e) {} return null; } return x; })(), ticker = null, wasVisible = false;
 const ui = {screen: sess ? 'workout' : 'dash', sel: null, body: 'front', muscle: null, day: (new Date().getDay() + 6) % 7, modal: null, draft: null, q: '', aq: '', ap: null, libm: 'all', ptab: 'ready', np: {name:'', sel:[], cfg:{}, edit:null}, pg: 'all', cfg: null, pv: null, back: null, result: null, ai: {goal:'hyper',eq:'gym',min:45,focus:[]}};
 const mode = () => hub().mode;
 
@@ -674,6 +674,7 @@ function modalHtml() {
   const m = ui.modal; if (!m) return '';
   const pro = mode() === 'pro';
   if (m === 'addmenu') return addHtml();
+  if (m === 'delmenu') return sheet('Удалить тренировку', `<p class="sh-mu" style="margin-bottom:14px">Тренировка повторяется в плане. Что удалить?</p><button class="sh-btn big" data-act="delone">Только на эту дату</button><button class="sh-btn red big" style="margin-top:8px" data-act="delall">Эту и все будущие</button>`);
   if (m === 'plan') {
     const h = hub(), t = wdOf(todayS());
     return sheet('План недели', `<p class="sh-mu" style="margin-bottom:6px">Назначьте программу на каждый день. По плану она появится в карточке дня, и её можно сразу запустить.</p>${WDL.map((n2, i) => `<div class="sh-item"><b style="min-width:110px;${String(i) === t ? 'color:var(--lime)' : ''}">${n2}</b><select data-plan="${i}"><option value="">Не задано</option><option value="rest"${h.plan[i] === 'rest' ? ' selected' : ''}>День отдыха</option>${h.workouts.filter(z => !z.forDate).map(x => `<option value="${x.id}"${h.plan[i] === x.id ? ' selected' : ''}>${esc(x.title)}</option>`).join('')}</select></div>`).join('')}<div class="sh-row" style="margin-top:14px"><button class="sh-btn ghost" style="flex:1" data-act="manual">Создать программу</button><button class="sh-btn" style="flex:1" data-act="rclose">Готово</button></div>`);
@@ -988,11 +989,13 @@ function onClick(ev) {
     case 'favs': ui.modal = 'favs'; paint(true); break;
     case 'favpick': assignDate(id); setSel(id); toast2('Программа добавлена на ' + dateLabel(selDay())); ui.modal = null; paint(true); break;
     case 'delplan': { const h = hub(), d = selDay(), wid = planOf(h, d);
-      if (id && id !== wid && (h.extra[d] || []).includes(id)) { if (!confirm('Удалить тренировку из плана на эту дату?')) break; setHub(x => { x.extra[d] = (x.extra[d] || []).filter(z => z !== id); if (!x.extra[d].length) delete x.extra[d]; }); paint(true); break; }
-      if (!wid || wid === 'rest') break;
+      if (id && (h.extra[d] || []).includes(id)) {
+        setHub(x => { x.extra[d] = (x.extra[d] || []).filter(z => z !== id); if (!x.extra[d].length) delete x.extra[d]; });
+        toast2('Удалено из плана'); paint(true); break; }
+      if (!wid || wid === 'rest' || (id && id !== wid)) { ui.sel = null; ui.selDay = null; toast2('Убрано'); paint(true); break; }
       const dup = h.repeats.some(r => r.wid === wid) || Object.keys(h.dated).some(k => k > d && h.dated[k] === wid) || Object.keys(h.plan).some(k => h.plan[k] === wid);
       if (dup) { ui.modal = 'delmenu'; paint(true); break; }
-      if (!confirm('Удалить тренировку из плана на эту дату?')) break; setHub(x => { dropPrimary(x, d); }); paint(true); break; }
+      setHub(x => { dropPrimary(x, d); }); toast2('Удалено из плана'); paint(true); break; }
     case 'delone': { const d = selDay(); setHub(x => { dropPrimary(x, d); }); ui.modal = null; paint(true); toast2('Удалена тренировка на эту дату'); break; }
     case 'delall': { const d = selDay(); setHub(x => { const wid = planOf(x, d); x.repeats = x.repeats.filter(r => r.wid !== wid); Object.keys(x.dated).forEach(k => { if (k >= d && x.dated[k] === wid) delete x.dated[k]; }); Object.keys(x.plan).forEach(k => { if (x.plan[k] === wid) x.plan[k] = 'rest'; }); dropPrimary(x, d); }); ui.modal = null; paint(true); toast2('Удалены эта и все будущие тренировки'); break; }
     case 'undate': setHub(h => { delete h.dated[selDay()]; }); paint(true); break;
