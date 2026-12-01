@@ -71,3 +71,5 @@ html:root:root:root:root:root:root:root:root:root body:has(#nav) #app:has(+ #spo
 html:root:root:root:root:root:root:root:root:root body:has(#nav) #sport-section:not([hidden])>:is(#sport-calendar,#sport-message){margin-top:0!important;padding-top:0!important}
 html:root:root:root:root:root:root:root:root:root body:has(#nav) #sport-message:empty{display:none!important}
 html:root:root:root:root:root:root:root:root:root body:has(#nav) #sport-hub{padding-top:0!important}
+html:root:root:root:root:root:root:root:root:root:root body:has(#nav) #app:has(+ #sport-section:not([hidden])){padding-top:0!important;margin-top:0!important}
+html:root:root:root:root:root:root:root:root:root:root body:has(#nav) #app:has(+ #sport-section:not([hidden]))>:not(.brand):not(header){display:none!important}
