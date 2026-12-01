@@ -674,7 +674,7 @@ function modalHtml() {
   const m = ui.modal; if (!m) return '';
   const pro = mode() === 'pro';
   if (m === 'addmenu') return addHtml();
-  if (m === 'delmenu') return sheet('Удалить тренировку', `<p class="sh-mu" style="margin-bottom:14px">Тренировка повторяется в плане. Что удалить?</p><button class="sh-btn big" data-act="delone">Только на эту дату</button><button class="sh-btn red big" style="margin-top:8px" data-act="delall">Эту и все будущие</button>`);
+  if (m === 'delmenu') return sheet('Удалить тренировку', `<p class="sh-mu" style="margin-bottom:14px">Эта тренировка повторяется по дням. Удалить только эту или эту и все следующие повторения?</p><button class="sh-btn big" data-act="delone">Только эту</button><button class="sh-btn red big" style="margin-top:8px" data-act="delall">Эту и все следующие</button>`);
   if (m === 'plan') {
     const h = hub(), t = wdOf(todayS());
     return sheet('План недели', `<p class="sh-mu" style="margin-bottom:6px">Назначьте программу на каждый день. По плану она появится в карточке дня, и её можно сразу запустить.</p>${WDL.map((n2, i) => `<div class="sh-item"><b style="min-width:110px;${String(i) === t ? 'color:var(--lime)' : ''}">${n2}</b><select data-plan="${i}"><option value="">Не задано</option><option value="rest"${h.plan[i] === 'rest' ? ' selected' : ''}>День отдыха</option>${h.workouts.filter(z => !z.forDate).map(x => `<option value="${x.id}"${h.plan[i] === x.id ? ' selected' : ''}>${esc(x.title)}</option>`).join('')}</select></div>`).join('')}<div class="sh-row" style="margin-top:14px"><button class="sh-btn ghost" style="flex:1" data-act="manual">Создать программу</button><button class="sh-btn" style="flex:1" data-act="rclose">Готово</button></div>`);
@@ -988,16 +988,19 @@ function onClick(ev) {
     case 'dayex': ui.q = ''; ui.modal = 'dayex'; paint(true); break;
     case 'favs': ui.modal = 'favs'; paint(true); break;
     case 'favpick': assignDate(id); setSel(id); toast2('Программа добавлена на ' + dateLabel(selDay())); ui.modal = null; paint(true); break;
-    case 'delplan': { const h = hub(), d = selDay(), wid = planOf(h, d);
-      if (id && (h.extra[d] || []).includes(id)) {
-        setHub(x => { x.extra[d] = (x.extra[d] || []).filter(z => z !== id); if (!x.extra[d].length) delete x.extra[d]; });
-        toast2('Удалено из плана'); paint(true); break; }
-      if (!wid || wid === 'rest' || (id && id !== wid)) { ui.sel = null; ui.selDay = null; toast2('Убрано'); paint(true); break; }
-      const dup = h.repeats.some(r => r.wid === wid) || Object.keys(h.dated).some(k => k > d && h.dated[k] === wid) || Object.keys(h.plan).some(k => h.plan[k] === wid);
+    case 'delplan': { const h = hub(), d = selDay(), wid = planOf(h, d), wo = h.workouts.find(z => z.id === id), sg = wo ? wSig(wo) : null;
+      const exL = h.extra[d] || [], pw = wid && wid !== 'rest' ? h.workouts.find(z => z.id === wid) : null;
+      const exId = exL.includes(id) ? id : (sg ? exL.find(z => { const q = h.workouts.find(y => y.id === z); return q && wSig(q) === sg; }) : null);
+      const isPrim = !exId && pw && (id === wid || (sg && wSig(pw) === sg));
+      const clr = () => { ui.sel = null; ui.selDay = null; };
+      if (exId) { setHub(x => { x.extra[d] = (x.extra[d] || []).filter(z => z !== exId); if (!x.extra[d].length) delete x.extra[d]; }); clr(); toast2('Удалено из плана'); paint(true); break; }
+      if (!isPrim) { if (!wid) setHub(x => { x.dated[d] = 'rest'; }); clr(); toast2('Убрано'); paint(true); break; }
+      const ids = h.workouts.filter(z => wSig(z) === wSig(pw)).map(z => z.id);
+      const dup = h.repeats.some(r => ids.includes(r.wid)) || Object.keys(h.dated).some(k => k > d && ids.includes(h.dated[k])) || Object.keys(h.plan).some(k => ids.includes(h.plan[k]));
       if (dup) { ui.modal = 'delmenu'; paint(true); break; }
-      setHub(x => { dropPrimary(x, d); }); toast2('Удалено из плана'); paint(true); break; }
-    case 'delone': { const d = selDay(); setHub(x => { dropPrimary(x, d); }); ui.modal = null; paint(true); toast2('Удалена тренировка на эту дату'); break; }
-    case 'delall': { const d = selDay(); setHub(x => { const wid = planOf(x, d); x.repeats = x.repeats.filter(r => r.wid !== wid); Object.keys(x.dated).forEach(k => { if (k >= d && x.dated[k] === wid) delete x.dated[k]; }); Object.keys(x.plan).forEach(k => { if (x.plan[k] === wid) x.plan[k] = 'rest'; }); dropPrimary(x, d); }); ui.modal = null; paint(true); toast2('Удалены эта и все будущие тренировки'); break; }
+      setHub(x => { dropPrimary(x, d); }); clr(); toast2('Удалено из плана'); paint(true); break; }
+    case 'delone': { const d = selDay(); setHub(x => { dropPrimary(x, d); }); ui.sel = null; ui.selDay = null; ui.modal = null; paint(true); toast2('Удалена тренировка на эту дату'); break; }
+    case 'delall': { const d = selDay(); setHub(x => { const wid = planOf(x, d), pw = x.workouts.find(z => z.id === wid), ids = pw ? x.workouts.filter(z => wSig(z) === wSig(pw)).map(z => z.id) : [wid]; x.repeats = x.repeats.filter(r => !ids.includes(r.wid)); Object.keys(x.dated).forEach(k => { if (k >= d && ids.includes(x.dated[k])) delete x.dated[k]; }); Object.keys(x.plan).forEach(k => { if (ids.includes(x.plan[k])) x.plan[k] = 'rest'; }); dropPrimary(x, d); }); ui.sel = null; ui.selDay = null; ui.modal = null; paint(true); toast2('Удалены эта и все следующие тренировки'); break; }
     case 'undate': setHub(h => { delete h.dated[selDay()]; }); paint(true); break;
     case 'repeat': { const h = hub(), x = h.sessions.find(z => z.id === id); if (!x) break; let w = h.workouts.find(z => z.id === x.workoutId); if (!w) { w = {id:uid('w'),title:x.title,src:'manual',tags:[...new Set(x.exercises.flatMap(e => e.muscles))],exercises:x.exercises.map(e => { const l = find(e.name) || {}; return {id:uid('e'),name:e.name,muscles:e.muscles,tempo:l.tempo || '2-0-1',restSec:l.rest || 90,sets:e.sets.map(z => ({id:uid('s'),type:z.type,weight:z.weight,reps:z.reps,rir:z.rir,done:false}))}; })}; setHub(hh => { hh.workouts.push(w); }); } if (isFuture()) { assignDate(w.id); toast2('Тренировка добавлена в план'); paint(true); } else { if (sess && !confirm('Текущая тренировка будет заменена. Продолжить?')) break; startSess(w); } break; }
     case 'favdel': if (confirm('Удалить программу?')) { setHub(h => { h.workouts = h.workouts.filter(x => x.id !== id); h.repeats = h.repeats.filter(x => x.wid !== id); }); if (ui.sel === id) ui.sel = null; paint(true); } break;
