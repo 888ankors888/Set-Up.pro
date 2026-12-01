@@ -85,12 +85,15 @@ run();
 })();
 
 /* Up как полноценный раздел: окно друзей (#ff-sheet) открывается не модально, а как страница между шапкой и нижним меню.
-   Нижнее меню остаётся активным; при переходе на любой другой пункт или через «+» страница Up закрывается. */
+   Нижнее меню остаётся активным; при переходе на любой другой пункт или через «+» страница Up закрывается.
+   Если пользователь не вошла в аккаунт, вместо друзей показывается окно входа (вход через скрытую форму account.js, как в food-account.js). */
 (() => {
 'use strict';
 if (window.__setupUpSection) return;
 window.__setupUpSection = true;
 const root = document.documentElement;
+const authNow = () => { try { return JSON.parse(localStorage.getItem('setup_auth')); } catch (e) { return null; } };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const syncBounds = () => {
   const brand = document.querySelector('#app .brand, .brand');
   const header = brand && (brand.closest('header,.topbar,.app-header,.site-header') || brand.parentElement);
@@ -109,7 +112,7 @@ HTMLDialogElement.prototype.showModal = function () {
 };
 const st = document.createElement('style');
 st.id = 'setup-up-section-css';
-st.textContent = '#ff-sheet{z-index:59}#ff-sheet::backdrop{display:none}#ff-sheet .fp-head{flex:none;position:relative;z-index:2}#ff-sheet .fp-x{position:relative;z-index:3}';
+st.textContent = '#ff-sheet{z-index:59}#ff-sheet::backdrop{display:none}#ff-sheet .fp-head{flex:none;position:relative;z-index:2}#ff-sheet .fp-x{position:relative;z-index:3}#ff-sheet input[type=password]{display:block;width:100%;padding:12px;border-radius:12px;border:1px solid rgba(178,232,207,.25);background:#08140f;color:#fff;font-size:16px;margin:4px 0;box-sizing:border-box}#ff-sheet .up-guest-p{margin:0 0 12px;font-size:14px;line-height:1.45;color:#c6dccf}#ff-sheet .up-alt{margin:12px 0 0;text-align:center;font-size:14px}#ff-sheet .up-alt a{color:#c6f85c;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}';
 document.head.append(st);
 window.addEventListener('setup-sphere', e => {
   const d = e.detail, t = d && typeof d === 'object' ? d.tab : d;
@@ -128,6 +131,106 @@ document.addEventListener('touchend', e => {
   y0 = null;
   if (dy > 90 && window.FoodFriends && typeof window.FoodFriends.open === 'function') window.FoodFriends.open();
 }, {passive: true});
+
+/* Окно входа для гостя */
+let busy = false;
+const guestSheet = () => {
+  let d = document.getElementById('ff-sheet');
+  if (d) return d;
+  const base = document.getElementById('food-plan-style');
+  if (base && !document.getElementById('ff-sheet-style')) {
+    const s = document.createElement('style');
+    s.id = 'ff-sheet-style';
+    s.textContent = base.textContent.replace(/#fp-sheet/g, '#ff-sheet');
+    document.head.appendChild(s);
+  }
+  d = document.createElement('dialog');
+  d.id = 'ff-sheet';
+  document.body.appendChild(d);
+  return d;
+};
+const setErr = (m) => { const p = document.getElementById('up-err'); if (p) p.textContent = m || ''; };
+const setBusy = (b) => { busy = b; const btn = document.getElementById('up-submit'); if (btn) { btn.disabled = b; btn.textContent = b ? 'Подождите…' : 'Войти'; } };
+const showGuest = () => {
+  const d = guestSheet();
+  d.innerHTML = '<div class="fp-grab"></div><div class="fp-head"><div><h3>Вход в аккаунт</h3><div class="fp-sub">Раздел Up</div></div><button type="button" class="fp-x" data-up="close" aria-label="Закрыть">✕</button></div>' +
+    '<div class="fp-body"><p class="up-guest-p">Этот раздел предназначен для коммуникации с другими пользователями: друзья, чат и совместный доступ к разделам. Для этого необходимо войти в аккаунт.</p>' +
+    '<input type="text" id="up-l" placeholder="@Логин" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="41">' +
+    '<input type="password" id="up-p" placeholder="Пароль (от 6 символов)" autocomplete="current-password" maxlength="128">' +
+    '<p class="fd-err" id="up-err" role="alert"></p>' +
+    '<button type="button" class="fp-btn pri" id="up-submit" data-up="submit">Войти</button>' +
+    '<p class="up-alt"><a role="button" tabindex="0" data-up="register">Создать новый аккаунт</a></p></div>';
+  if (!d.open) { syncBounds(); d.show(); }
+};
+const submitLogin = () => {
+  if (busy) return;
+  const l = (document.getElementById('up-l').value || '').replace(/\s/g, '').replace(/^@+/, '');
+  const p = document.getElementById('up-p').value || '';
+  if (l.length < 3) { setErr('Логин: минимум 3 символа'); return; }
+  if (p.length < 6) { setErr('Пароль: минимум 6 символов'); return; }
+  const f = document.querySelector('#ac-top form');
+  if (!f) { setErr('Форма входа недоступна. Откройте «Мои данные» и войдите там.'); return; }
+  const er = f.querySelector('.ac-err');
+  if (er) er.textContent = '';
+  f.dataset.mode = 'login';
+  f.l.value = l; f.p.value = p;
+  setErr(''); setBusy(true);
+  f.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+  const t0 = Date.now();
+  const iv = setInterval(() => {
+    if (authNow()) {
+      clearInterval(iv); busy = false;
+      const d = document.getElementById('ff-sheet');
+      if (d) d.remove();
+      if (window.FoodFriends && typeof window.FoodFriends.open === 'function') window.FoodFriends.open();
+      return;
+    }
+    const e2 = document.querySelector('#ac-top .ac-err');
+    const txt = e2 && e2.textContent.trim();
+    if (txt) {
+      clearInterval(iv); setBusy(false);
+      setErr(/Неверный логин или пароль/i.test(txt) ? 'Такого аккаунта нет или пароль неверный.' : txt);
+    } else if (Date.now() - t0 > 25000) {
+      clearInterval(iv); setBusy(false); setErr('Нет ответа от сервера, попробуйте ещё раз');
+    }
+  }, 200);
+};
+const goProfile = () => {
+  const d = document.getElementById('ff-sheet');
+  if (d && d.open) d.close();
+  setTimeout(() => {
+    const b = Array.from(document.querySelectorAll('nav button')).find(x => /данн|цел/i.test(x.textContent.replace(/\s+/g, ' ')));
+    if (b) b.click();
+  }, 150);
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#ff-sheet [data-up]');
+  if (!b) return;
+  const a = b.dataset.up;
+  if (a === 'close') { const d = document.getElementById('ff-sheet'); if (d) d.close(); }
+  else if (a === 'submit') submitLogin();
+  else if (a === 'register') goProfile();
+});
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (e.key === 'Enter' && t && (t.id === 'up-l' || t.id === 'up-p')) { e.preventDefault(); submitLogin(); }
+});
+const wrapOpen = () => {
+  const F = window.FoodFriends;
+  if (!F || typeof F.open !== 'function') return false;
+  if (F.__upGuest) return true;
+  const o = F.open;
+  F.open = function () {
+    if (authNow()) return o.apply(this, arguments);
+    showGuest();
+  };
+  F.__upGuest = true;
+  return true;
+};
+if (!wrapOpen()) {
+  const iv = setInterval(() => { if (wrapOpen()) clearInterval(iv); }, 100);
+  setTimeout(() => clearInterval(iv), 20000);
+}
 })();
 
 (() => {
