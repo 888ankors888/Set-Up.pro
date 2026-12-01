@@ -54,6 +54,15 @@ function run() {
     const k = /спорт|трениров/.test(t) ? 'sport' : /питани|еда|еды/.test(t) ? 'eat' : /привыч/.test(t) ? 'habit' : '';
     if (k && e.dataset.ph !== k) e.dataset.ph = k;
   });
+  document.querySelectorAll('#ff-sheet .fp-head').forEach(h => {
+    const eye = h.querySelector('.fp-eye');
+    if (eye) eye.style.display = 'none';
+    const t = h.querySelector('h3');
+    if (t && t.textContent.trim() === 'Совместный доступ') {
+      t.style.display = 'none';
+      if (!h.querySelector('.fp-x') && !h.querySelector('.fp-sub')) h.style.display = 'none';
+    }
+  });
   let src = null;
   document.querySelectorAll('.setup-page-heading .eyebrow[data-ph],[data-setup-section-header] .eyebrow[data-ph],[data-setup-sport-header] .eyebrow[data-ph],#app>header>.eyebrow[data-ph]').forEach(e => { if (!src && e.offsetParent !== null) src = e; });
   const upOn = upOpen();
