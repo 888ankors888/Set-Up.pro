@@ -90,14 +90,26 @@ run();
 'use strict';
 if (window.__setupUpSection) return;
 window.__setupUpSection = true;
+const root = document.documentElement;
+const syncBounds = () => {
+  const brand = document.querySelector('#app .brand, .brand');
+  const header = brand && (brand.closest('header,.topbar,.app-header,.site-header') || brand.parentElement);
+  const tr = header ? header.getBoundingClientRect() : null;
+  const top = tr && tr.bottom > 0 && tr.top < 80 ? Math.max(0, tr.bottom) : 0;
+  const nav = document.getElementById('nav');
+  const nr = nav ? nav.getBoundingClientRect() : null;
+  const bottom = nr && nr.height && nr.top < window.innerHeight ? Math.max(0, window.innerHeight - nr.top) : 0;
+  root.style.setProperty('--ff-top', top + 'px');
+  root.style.setProperty('--ff-bottom', bottom + 'px');
+};
 const sm = HTMLDialogElement.prototype.showModal;
 HTMLDialogElement.prototype.showModal = function () {
-  if (this.id === 'ff-sheet') { if (!this.open) this.show(); return; }
+  if (this.id === 'ff-sheet') { if (!this.open) { syncBounds(); this.show(); } return; }
   return sm.apply(this, arguments);
 };
 const st = document.createElement('style');
 st.id = 'setup-up-section-css';
-st.textContent = '#ff-sheet{z-index:40}#ff-sheet::backdrop{display:none}';
+st.textContent = '#ff-sheet{z-index:59}#ff-sheet::backdrop{display:none}#ff-sheet .fp-head{flex:none;position:relative;z-index:2}#ff-sheet .fp-x{position:relative;z-index:3}';
 document.head.append(st);
 window.addEventListener('setup-sphere', e => {
   const d = e.detail, t = d && typeof d === 'object' ? d.tab : d;
@@ -105,6 +117,17 @@ window.addEventListener('setup-sphere', e => {
   const s = document.getElementById('ff-sheet');
   if (s && s.open) s.close();
 });
+let y0 = null;
+document.addEventListener('touchstart', e => {
+  const b = e.target.closest && e.target.closest('#ff-sheet .fp-body');
+  y0 = b && b.scrollTop <= 0 && e.touches.length === 1 && document.getElementById('fd-list') ? e.touches[0].clientY : null;
+}, {passive: true});
+document.addEventListener('touchend', e => {
+  if (y0 === null) return;
+  const dy = e.changedTouches[0].clientY - y0;
+  y0 = null;
+  if (dy > 90 && window.FoodFriends && typeof window.FoodFriends.open === 'function') window.FoodFriends.open();
+}, {passive: true});
 })();
 
 (() => {
