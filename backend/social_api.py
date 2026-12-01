@@ -286,3 +286,11 @@ def install_social_routes(app):
             cur.execute('INSERT INTO chat_reads (user_id, peer_id, last_id) VALUES (%s,%s,%s) ON CONFLICT (user_id, peer_id) DO UPDATE SET last_id=GREATEST(chat_reads.last_id, EXCLUDED.last_id)', (uid, pid, mid))
             cur.execute('DELETE FROM chat_messages WHERE id IN (SELECT id FROM chat_messages WHERE user_lo=%s AND user_hi=%s ORDER BY id DESC OFFSET %s)', (lo, hi, KEEP))
         return {'ok': True, 'message': {'id': mid, 'mine': True, 'body': text, 'ts': now}}
+
+    # пуш-уведомления о сообщениях и приглашениях; ошибка там не должна ронять остальной API
+    try:
+        from push_api import install_push_routes
+        install_push_routes(app)
+    except Exception:
+        import logging
+        logging.getLogger('uvicorn.error').exception('push routes failed')
