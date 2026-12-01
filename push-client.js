@@ -131,4 +131,52 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 setInterval(() => { if (!document.hidden) badge(); }, 60000);
 setInterval(() => { const has = !!auth(); if (has !== lastAuth) { lastAuth = has; refresh(); } }, 3000);
 refresh();
+
+/* Постоянная кнопка в «Мои данные», после блока адреса */
+(() => {
+  const st = document.createElement('style');
+  st.textContent = '#pc-force{margin:12px 0}#pc-force button{width:100%;padding:13px;border-radius:14px;border:1px solid rgba(255,138,42,.6);background:rgba(255,138,42,.14);color:#ffb878;font:800 15px system-ui,-apple-system,sans-serif;cursor:pointer;box-shadow:0 0 16px rgba(255,138,42,.22)}#pc-force p{margin:6px 2px 0;font:500 12px/1.35 system-ui,-apple-system,sans-serif;color:#ffd9b8}';
+  document.head.append(st);
+  const info = () => !sup ? 'Не поддерживается в этом режиме. Откройте Set-Up с иконки на экране «Домой» (iOS 16.4+).' : Notification.permission === 'granted' ? 'Разрешение выдано. Нажмите, чтобы переподключить.' : Notification.permission === 'denied' ? 'Запрещено. Включите уведомления для Set-Up в Настройках iPhone.' : 'Нажмите, чтобы запросить разрешение.';
+  async function force() {
+    const m = document.querySelector('#pc-force p');
+    const set = t => { if (m) m.textContent = t; };
+    if (!sup) { set(info()); return; }
+    if (!auth()) { set('Сначала войдите в аккаунт.'); return; }
+    try {
+      set('Запрашиваю разрешение...');
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { set(perm === 'denied' ? info() : 'Разрешение не выдано.'); return; }
+      const r = await tmo(reg(), 8000);
+      if (!r) { set('Не запустился обработчик уведомлений. Закройте приложение и откройте снова.'); return; }
+      let sub = await r.pushManager.getSubscription();
+      if (!sub) { const k = await api('/api/push/key'); sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(k.key) }); }
+      await api('/api/push/subscribe', sub.toJSON());
+      synced = true;
+      set('Уведомления включены.');
+      try { await r.showNotification('Set-Up', { body: 'Проверка: уведомления работают', icon: 'apple-touch-icon.png' }); } catch (e) {}
+      refresh();
+    } catch (e) { set('Ошибка: ' + ((e && e.message) || e)); }
+  }
+  function place() {
+    const g = document.getElementById('gl-box');
+    let b = document.getElementById('pc-force');
+    if (!g || !auth()) { if (b) b.remove(); return; }
+    if (b && b.previousElementSibling === g) return;
+    if (b) b.remove();
+    b = document.createElement('div');
+    b.id = 'pc-force';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Включить уведомления';
+    btn.addEventListener('click', force);
+    const p = document.createElement('p');
+    p.textContent = info();
+    b.append(btn, p);
+    g.after(b);
+  }
+  let q = 0;
+  new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; place(); }); }).observe(document.body, { childList: true, subtree: true });
+  place();
+})();
 })();
