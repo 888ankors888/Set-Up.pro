@@ -1,6 +1,27 @@
-/* Set-Up: пуш-уведомления (сообщения и приглашения на странице Up) и число на иконке приложения. */
+/* Set-Up: пуш-уведомления (сообщения и приглашения на странице Up), число на иконке приложения и рамка телефона на компьютере. */
 (() => {
 'use strict';
+
+/* Компьютер: приложение открывается в рамке шириной с телефон, вёрстка и media-запросы как на iPhone */
+if (window.self === window.top && window.innerWidth >= 700 && window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches && !window.__setupPhoneFrame) {
+  window.__setupPhoneFrame = true;
+  const h = document.documentElement, b = document.body;
+  h.style.cssText = 'height:100%;background:#050d0a';
+  b.innerHTML = '';
+  b.style.cssText = 'margin:0;padding:0;height:100%;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 90% at 50% 0%,#0f2a20,#050d0a);overflow:hidden';
+  const f = document.createElement('iframe');
+  f.src = location.href;
+  f.title = 'Set-Up';
+  f.allow = 'camera; microphone; geolocation; clipboard-read; clipboard-write; fullscreen';
+  f.style.cssText = 'width:430px;max-width:100vw;height:min(100vh,932px);border:0;border-radius:32px;background:#0a1914;box-shadow:0 30px 90px rgba(0,0,0,.65),0 0 0 1px rgba(184,255,44,.18)';
+  b.append(f);
+  const fix = () => { f.style.borderRadius = window.innerHeight <= 940 ? '0' : '32px'; };
+  fix();
+  addEventListener('resize', fix);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { try { f.contentWindow.postMessage(e.data, location.origin); } catch (x) {} });
+  return;
+}
+
 if (window.__setupPush) return;
 window.__setupPush = true;
 const API = 'https://food-pro-api.onrender.com', AUTH = 'setup_auth';
@@ -138,6 +159,11 @@ if (new URLSearchParams(location.search).get('open') === 'up') {
   openUp();
   try { history.replaceState(null, '', location.pathname); } catch (e) {}
 }
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin) return;
+  const m = e.data || {};
+  if (m.type === 'open-up') openUp(); else if (m.type === 'push') badge();
+});
 if (sup) {
   navigator.serviceWorker.addEventListener('message', e => {
     const m = e.data || {};
