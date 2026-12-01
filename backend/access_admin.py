@@ -1,8 +1,11 @@
 """Админ-панель: массовая смена статуса, безвозвратное удаление пользователей и очистка базы данных.
 
-Удаление и очистка требуют слово УДАЛИТЬ и пароль администратора. Администраторы (статус admin, аккаунт из ADMIN_LOGIN,
-а также логины из PROTECTED_LOGINS) и сам запрашивающий не удаляются и не меняются. При удалении сначала чистятся все таблицы, ссылающиеся на users (по каталогу
-PostgreSQL), затем сама запись; отдельно стираются коды, журнал друзей и метки прочтения чата.
+Удаление и очистка требуют слово УДАЛИТЬ и пароль администратора.
+Главный администратор — аккаунт из ADMIN_LOGIN (ankors). Только он назначает и снимает статус admin; остальные
+администраторы (статус admin) меняют статусы только обычных пользователей. Удаление недоступно для
+администраторов (ADMIN_LOGIN, логины из PROTECTED_LOGINS, статус admin) и для самого запрашивающего.
+При удалении сначала чистятся все таблицы, ссылающиеся на users (по каталогу PostgreSQL), затем сама запись;
+отдельно стираются коды, журнал друзей и метки прочтения чата.
 """
 import logging
 import time
@@ -48,17 +51,29 @@ def _danger(request, cur, body):
     return uid
 
 
+def _is_root(login):
+    return login.strip().lower() == M._admin_login()
+
+
 def _is_protected(login, status):
     name = login.strip().lower()
     return name == M._admin_login() or name in PROTECTED_LOGINS or status == 'admin'
 
 
-def _targets(cur, ids, me):
+def _is_root_uid(cur, uid):
+    cur.execute('SELECT login FROM users WHERE id=%s', (uid,))
+    row = cur.fetchone()
+    return bool(row and _is_root(row[0]))
+
+
+def _targets(cur, ids, me, root=False):
     cur.execute("SELECT u.id, u.login, COALESCE(m.status,'') FROM users u LEFT JOIN admin_meta m ON m.user_id=u.id WHERE u.id = ANY(%s)", (list(set(ids)),))
     ok, skipped = [], []
     for uid, login, st in cur.fetchall():
         if uid == me:
             skipped.append({'login': login, 'reason': 'это вы'})
+        elif root and not _is_root(login):
+            ok.append((uid, login, st))
         elif _is_protected(login, st):
             skipped.append({'login': login, 'reason': 'администратор'})
         else:
@@ -88,7 +103,10 @@ def install_admin_tools(app):
         now = int(time.time())
         with A._conn() as c, c.cursor() as cur:
             me = X._admin(request, cur)
-            ok, skipped = _targets(cur, body.user_ids, me)
+            root = _is_root_uid(cur, me)
+            if body.status == 'admin' and not root:
+                raise HTTPException(403, 'Администраторов назначает только главный администратор')
+            ok, skipped = _targets(cur, body.user_ids, me, root)
             changed = 0
             for uid, login, st in ok:
                 if body.status == 'blocked':
