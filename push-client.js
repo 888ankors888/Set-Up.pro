@@ -24,14 +24,14 @@ const reg = () => regP || (regP = navigator.serviceWorker.register('sw.js').then
 let kind = '', synced = false, lastAuth = !!auth();
 
 const css = document.createElement('style');
-css.textContent = '#pc-banner{margin:8px 12px 0;padding:10px 12px;border-radius:16px;border:1px solid rgba(255,138,42,.5);background:rgba(255,138,42,.12);color:#ffd9b8;font:600 13px/1.35 system-ui,-apple-system,sans-serif;display:flex;gap:10px;align-items:center;box-shadow:0 0 18px rgba(255,138,42,.2)}#pc-banner span{flex:1;min-width:0}#pc-banner button{flex:none;padding:9px 14px;border-radius:12px;border:0;background:#ff8a2a;color:#1a0d00;font:800 13px system-ui,-apple-system,sans-serif;cursor:pointer}';
+css.textContent = '#pc-banner{position:fixed;left:12px;right:12px;top:calc(var(--ff-top,0px) + 8px);z-index:58;margin:0;padding:10px 12px;border-radius:16px;border:1px solid rgba(255,138,42,.5);background:rgba(255,138,42,.12);color:#ffd9b8;font:600 13px/1.35 system-ui,-apple-system,sans-serif;display:flex;gap:10px;align-items:center;box-shadow:0 0 18px rgba(255,138,42,.2)}#pc-banner span{flex:1;min-width:0}#pc-banner button{flex:none;padding:9px 14px;border-radius:12px;border:0;background:#ff8a2a;color:#1a0d00;font:800 13px system-ui,-apple-system,sans-serif;cursor:pointer}';
 document.head.append(css);
 
 function draw() {
   const d = document.getElementById('ff-sheet');
   let b = document.getElementById('pc-banner');
   if (!d || !d.open || !kind) { if (b) b.remove(); return; }
-  if (b && b.dataset.k === kind && b.parentNode === d && d.firstElementChild === b) return;
+  if (b && b.dataset.k === kind && b.parentNode === document.body) return;
   if (b) b.remove();
   b = document.createElement('div');
   b.id = 'pc-banner';
@@ -46,7 +46,7 @@ function draw() {
     btn.addEventListener('click', enable);
     b.append(btn);
   }
-  d.prepend(b);
+  document.body.append(b);
 }
 
 async function badge() {
