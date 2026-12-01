@@ -84,6 +84,29 @@ document.addEventListener('close', sched, true);
 run();
 })();
 
+/* Up как полноценный раздел: окно друзей (#ff-sheet) открывается не модально, а как страница между шапкой и нижним меню.
+   Нижнее меню остаётся активным; при переходе на любой другой пункт или через «+» страница Up закрывается. */
+(() => {
+'use strict';
+if (window.__setupUpSection) return;
+window.__setupUpSection = true;
+const sm = HTMLDialogElement.prototype.showModal;
+HTMLDialogElement.prototype.showModal = function () {
+  if (this.id === 'ff-sheet') { if (!this.open) this.show(); return; }
+  return sm.apply(this, arguments);
+};
+const st = document.createElement('style');
+st.id = 'setup-up-section-css';
+st.textContent = '#ff-sheet{z-index:40}#ff-sheet::backdrop{display:none}';
+document.head.append(st);
+window.addEventListener('setup-sphere', e => {
+  const d = e.detail, t = d && typeof d === 'object' ? d.tab : d;
+  if (t === 'up') return;
+  const s = document.getElementById('ff-sheet');
+  if (s && s.open) s.close();
+});
+})();
+
 (() => {
 'use strict';
 if (window.__setupPushBoot) return;
