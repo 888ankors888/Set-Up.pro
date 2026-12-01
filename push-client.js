@@ -24,6 +24,7 @@ if (window.self === window.top && window.innerWidth >= 700 && window.matchMedia 
 
 if (window.__setupPush) return;
 window.__setupPush = true;
+{ const g = document.createElement('script'); g.src = 'access-guard.js?v=1'; document.head.append(g); }
 const API = 'https://food-pro-api.onrender.com', AUTH = 'setup_auth';
 const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
