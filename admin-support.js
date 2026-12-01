@@ -128,8 +128,8 @@ async function openThread(uid, login) {
   S.uid = uid; S.login = login; S.last = -1;
   const root = $('#sp-root');
   if (!root) return;
-  root.innerHTML = '<div class="bar" style="margin:10px 0"><button class="btn" id="sp-back">←</button><b>@' + esc(login) + '</b><span id="sp-st"></span></div><div class="sp-th" id="sp-th"><div class="empty">Загрузка…</div></div><div class="sp-comp"><input id="sp-in" maxlength="2000" placeholder="Ответ пользователю" autocomplete="off"><button class="btn pri" id="sp-send">Отправить</button></div><p class="note">Статус пользователя меняется в разделе «Пользователи»: чтобы вернуть доступ, смените «Заблокирован» на Free или Pro.</p>';
-  root.onclick = e => { if (e.target.closest('#sp-back')) { renderList(); } else if (e.target.closest('#sp-send')) { send(); } };
+  root.innerHTML = '<div class="bar" style="margin:10px 0"><button class="btn" id="sp-back">←</button><b>@' + esc(login) + '</b><span id="sp-st"></span></div><div class="sp-th" id="sp-th"><div class="empty">Загрузка…</div></div><div class="sp-comp"><input id="sp-in" maxlength="2000" placeholder="Ответ пользователю" autocomplete="off"><button class="btn pri" id="sp-send">Отправить</button></div><button class="btn pri" id="sp-unb" hidden style="width:100%;margin-top:10px">Снять блокировку и восстановить статус</button><p class="note">Статус пользователя меняется в разделе «Пользователи»: чтобы вернуть доступ, смените «Заблокирован» на Free или Pro.</p>';
+  root.onclick = e => { if (e.target.closest('#sp-back')) { renderList(); } else if (e.target.closest('#sp-send')) { send(); } else if (e.target.closest('#sp-unb')) { unblock(); } };
   $('#sp-in').onkeydown = e => { if (e.key === 'Enter') send(); };
   await refreshThread(true);
 }
@@ -138,9 +138,19 @@ async function refreshThread(force) {
   if (!S.uid) return;
   try {
     const r = await api('/api/admin/support/thread?user_id=' + S.uid);
-    const st = $('#sp-st');
+    const st = $('#sp-st'), ub = $('#sp-unb');
     if (st) st.innerHTML = r.blocked ? '<span class="badge s-blocked">Заблокирован</span>' : '<span class="badge s-free">Free</span>';
+    if (ub) ub.hidden = !r.blocked;
     paintThread(r, force);
+  } catch (e) { say(e.message); }
+}
+
+async function unblock() {
+  if (!S.uid || !confirm('Снять блокировку с @' + S.login + ' и вернуть прежний статус?')) return;
+  try {
+    const r = await api('/api/admin/support/unblock', { user_id: S.uid });
+    say('Блокировка снята, статус: ' + (LB[r.status] || r.status));
+    await refreshThread(true);
   } catch (e) { say(e.message); }
 }
 

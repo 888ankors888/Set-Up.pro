@@ -2,7 +2,7 @@
 
 Заблокированный (admin_meta.status = blocked) получает 423 на любой запрос с токеном, кроме поддержки
 (allow_blocked=True). Вход заблокированного возвращает 423 и support_token: этим токеном можно только писать в поддержку.
-После установки маршрутов подключаются статусы и поддержка из access_api.
+После установки маршрутов подключаются статусы и поддержка из access_api и быстрая разблокировка из access_unblock.
 """
 import logging
 
@@ -59,6 +59,11 @@ def install(app):
         install_access_routes(app)
     except Exception:
         log.exception('access routes failed')
+    try:
+        from access_unblock import install_unblock
+        install_unblock(app)
+    except Exception:
+        log.exception('unblock routes failed')
 
 
 A._is_blocked, A._user_from, A.install_auth_routes = is_blocked, user_from, install
