@@ -1,7 +1,7 @@
 """Админ-панель: массовая смена статуса, безвозвратное удаление пользователей и очистка базы данных.
 
-Удаление и очистка требуют слово УДАЛИТЬ и пароль администратора. Администраторы (статус admin, аккаунт из ADMIN_LOGIN)
-и сам запрашивающий не удаляются и не меняются. При удалении сначала чистятся все таблицы, ссылающиеся на users (по каталогу
+Удаление и очистка требуют слово УДАЛИТЬ и пароль администратора. Администраторы (статус admin, аккаунт из ADMIN_LOGIN,
+а также логины из PROTECTED_LOGINS) и сам запрашивающий не удаляются и не меняются. При удалении сначала чистятся все таблицы, ссылающиеся на users (по каталогу
 PostgreSQL), затем сама запись; отдельно стираются коды, журнал друзей и метки прочтения чата.
 """
 import logging
@@ -19,6 +19,7 @@ log = logging.getLogger('uvicorn.error')
 DAY = 86400
 STATUSES = ('free', 'pro', 'admin', 'blocked')
 WORD = 'УДАЛИТЬ'
+PROTECTED_LOGINS = ('admin',)
 FK_SQL = "SELECT c.conrelid::regclass::text, a.attname FROM pg_constraint c JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum = ANY(c.conkey) WHERE c.contype='f' AND c.confrelid='users'::regclass"
 SET_STATUS = 'INSERT INTO admin_meta (user_id,status,plan,paid_until,updated_at) VALUES (%s,%s,%s,%s,%s) ON CONFLICT (user_id) DO UPDATE SET status=EXCLUDED.status, paid_until=EXCLUDED.paid_until, updated_at=EXCLUDED.updated_at'
 
@@ -47,13 +48,18 @@ def _danger(request, cur, body):
     return uid
 
 
+def _is_protected(login, status):
+    name = login.strip().lower()
+    return name == M._admin_login() or name in PROTECTED_LOGINS or status == 'admin'
+
+
 def _targets(cur, ids, me):
     cur.execute("SELECT u.id, u.login, COALESCE(m.status,'') FROM users u LEFT JOIN admin_meta m ON m.user_id=u.id WHERE u.id = ANY(%s)", (list(set(ids)),))
     ok, skipped = [], []
     for uid, login, st in cur.fetchall():
         if uid == me:
             skipped.append({'login': login, 'reason': 'это вы'})
-        elif login.strip().lower() == M._admin_login() or st == 'admin':
+        elif _is_protected(login, st):
             skipped.append({'login': login, 'reason': 'администратор'})
         else:
             ok.append((uid, login, st))
