@@ -79,6 +79,6 @@ run();
 'use strict';
 if (window.__setupPushBoot) return;
 window.__setupPushBoot = true;
-if (!document.querySelector('link[rel="manifest"]')) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.json?v=1'; document.head.append(l); }
-const s = document.createElement('script'); s.src = 'push-client.js?v=1'; s.defer = true; document.head.append(s);
+if (!document.querySelector('link[rel="manifest"]')) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.json?v=2'; document.head.append(l); }
+const s = document.createElement('script'); s.src = 'push-client.js?v=2'; s.defer = true; document.head.append(s);
 })();
