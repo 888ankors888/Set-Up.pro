@@ -354,6 +354,15 @@ function dropDaySessions(ids, d) {
   gone.forEach(g => syncEntries({...g, exercises: []}));
   if (!hub().sessions.some(z => z.date === d)) { try { commit(st => { const r = st.habitTracker && st.habitTracker.records && st.habitTracker.records[d] && st.habitTracker.records[d][HABIT]; if (r) r.done = false; }); } catch (e) {} }
 }
+function cleanGhostSess() {
+  try {
+    if (!sess) return;
+    const h = hub(), d = sess.date || todayS(), w = h.workouts.find(z => z.id === sess.workoutId);
+    const inDay = dayList(h, d).includes(sess.workoutId);
+    const ghost = !w || (sess.dash && !sess.saved && !inDay && (planOf(h, d) === 'rest' || sess.date !== todayS()));
+    if (ghost) { sess = null; saveSess(); ui.screen = 'dash'; ui.dopen = null; ui.swOpen = false; }
+  } catch (e) {}
+}
 const dropPrimary = (x, d) => { const ex = x.extra[d]; if (ex && ex.length) { x.dated[d] = ex.shift(); if (!ex.length) delete x.extra[d]; } else x.dated[d] = 'rest'; };
 const assignDate = (id) => { const d = selDay(); setHub(h => { addToDay(h, d, id); }); };
 const isFuture = () => selDay() > todayS();
@@ -380,7 +389,7 @@ function dayItems(h, d, w) {
   h.sessions.filter(x => x.date === d && !(sess && sess.dash && sess.id === x.id)).forEach(x => x.exercises.forEach(e => items.push({g:e.muscles[0],done:true})));
   if (d === todayS()) {
     const doneToday = h.sessions.some(x => x.date === d && x.workoutId === (w && w.id));
-    if (sess && sess.date === d) sess.exercises.forEach(e => items.push({g:e.muscles[0],done:e.sets.length > 0 && e.sets.every(z => z.done)}));
+    if (sess && sess.date === d && (!sess.dash || dayList(h, d).includes(sess.workoutId))) sess.exercises.forEach(e => items.push({g:e.muscles[0],done:e.sets.length > 0 && e.sets.every(z => z.done)}));
     else if (w && !doneToday) w.exercises.forEach(e => items.push({g:e.muscles[0],done:false}));
   }
   if (d > todayS() && w) { const pv = planOf(h, d), pw = pv && pv !== 'rest' ? h.workouts.find(x => x.id === pv) : null; if (pw) pw.exercises.forEach(e => items.push({g:e.muscles[0],done:false})); }
@@ -1106,6 +1115,7 @@ function mount() {
   if (!wasVisible) { wasVisible = true; if (!ui.modal || ui.modal === 'result') paint(); }
 }
 function init() {
+  cleanGhostSess();
   if (!document.querySelector('link[data-sport-hub]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('sport-hub.css?v=14', document.baseURI).href; l.dataset.sportHub = 'true'; document.head.append(l); }
   try { const o = window.render; if (typeof o === 'function') { window.render = function () { const r = o.apply(this, arguments); try { mount(); } catch (e) { console.warn(e); } return r; }; } } catch (e) {}
   mount();
