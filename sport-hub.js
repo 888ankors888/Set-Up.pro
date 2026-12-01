@@ -270,6 +270,7 @@ function habitState() {
 /* ---------- состояние UI ---------- */
 let lastDay = '', root = null, sess = (() => { const x = loadSess(); if (x && Date.now() - (x.startedAt || 0) > 12 * 36e5) { try { localStorage.removeItem(SKEY); } catch (e) {} return null; } return x; })(), ticker = null, wasVisible = false;
 const ui = {screen: sess ? 'workout' : 'dash', sel: null, body: 'front', muscle: null, day: (new Date().getDay() + 6) % 7, modal: null, draft: null, q: '', aq: '', ap: null, libm: 'all', ptab: 'ready', np: {name:'', sel:[], cfg:{}, edit:null}, pg: 'all', cfg: null, pv: null, back: null, result: null, ai: {goal:'hyper',eq:'gym',min:45,focus:[]}};
+const userTier = () => { let au = null; try { au = JSON.parse(localStorage.getItem('setup_auth')); } catch (e) {} if (!au || !au.token) return 'guest'; try { const o = JSON.parse(sessionStorage.getItem('setup_plan_cache') || 'null'); return (o && o.d && o.d.tier) || 'unknown'; } catch (e) { return 'unknown'; } };
 const mode = () => hub().mode;
 
 /* ---------- отрисовка: дашборд ---------- */
@@ -517,9 +518,15 @@ function dash() {
   else if (w) card = wc(planned && w === planned ? 'По плану' : 'Сегодня', dashBtn(w), true, dashList(w));
   o += hero(h, w, selDay()) + card;
   const sm = ui.muscle;
-  o += `<div class="sh-card"><div class="sh-row sh-sb" style="margin-bottom:10px"><h3 class="sh-h" style="font-size:16px">Нагрузка по мышцам</h3><div class="sh-seg"><button data-act="body" data-v="front" class="${ui.body === 'front' ? 'on' : ''}">Спереди</button><button data-act="body" data-v="back" class="${ui.body === 'back' ? 'on' : ''}">Сзади</button></div></div>
+  let mb = `<div class="sh-card"><div class="sh-row sh-sb" style="margin-bottom:10px"><h3 class="sh-h" style="font-size:16px">Нагрузка по мышцам</h3><div class="sh-seg"><button data-act="body" data-v="front" class="${ui.body === 'front' ? 'on' : ''}">Спереди</button><button data-act="body" data-v="back" class="${ui.body === 'back' ? 'on' : ''}">Сзади</button></div></div>
   <div class="sh-body">${bodySvg(rec)}<div style="flex:1">${sm ? `<div class="sh-lbl" style="color:${gc(sm)}">${GROUPS[sm]}</div><p class="sh-h" style="color:${gc(sm)}">${rec[sm]}%</p><p class="sh-mu" style="margin:4px 0 8px">${rec[sm] <= 0 ? 'Не забита' : rec[sm] <= 25 ? 'Слегка забита' : 'Сильно забита, дай отдых'}</p>${h.workouts.filter(x => x.tags.includes(sm)).slice(0, 2).map(x => `<button class="sh-chip" data-act="sel" data-id="${x.id}">${esc(x.title)}</button>`).join(' ')}` : `<p class="sh-mu">Нажмите на группу мышц, чтобы увидеть забитость. Красный — сильно забита, лимонный — свежая.</p>`}</div></div>
   <div class="sh-row sh-wrap" style="margin-top:10px">${Object.keys(GROUPS).map(g => `<button class="sh-chip" data-act="muscle" data-id="${g}" style="${gtint(g)}">${GROUPS[g]} ${rec[g]}%</button>`).join('')}</div></div>`;
+  const hasLoad = Object.keys(GROUPS).some(g => num(rec[g]) > 0);
+  if (hasLoad) {
+    const tr = userTier(), locked = tr === 'guest' || tr === 'free';
+    if (!locked) o += mb;
+    else o += `<div class="sh-card" style="padding:0;overflow:hidden"><div aria-hidden="true" style="filter:blur(7px);opacity:.6;pointer-events:none;user-select:none;padding:16px">${mb.replace(/^<div class="sh-card">/, '').replace(/<\/div>$/, '')}</div><div style="padding:14px 16px 16px;border-top:1px solid rgba(178,232,207,.16)"><div class="sh-row sh-sb" style="margin-bottom:6px"><b>Нагрузка по мышцам</b><span class="sh-chip on" style="padding:3px 10px;font-size:12px">Pro</span></div><p class="sh-mu" style="margin:0 0 12px;font-size:13.5px;line-height:1.4">Карта тела показывает, какие мышцы уже нагружены, а какие отдохнули, и подсказывает, что тренировать дальше. ${tr === 'guest' ? 'Войдите в аккаунт и повысьте уровень до Pro, чтобы открыть блок.' : 'Повысьте уровень до Pro, чтобы открыть блок.'}</p><button class="sh-btn big" data-act="upgrade" style="margin:0">Повысить до Pro</button></div></div>`;
+  }
   /* синергия */
   const addKcal = w ? kcalOf(dur) : 0;
   let nline = '<p class="sh-mu">Данные питания недоступны</p>';
@@ -1001,6 +1008,7 @@ function onClick(ev) {
       setHub(x => { dropPrimary(x, d); }); clr(); toast2('Удалено из плана'); paint(true); break; }
     case 'delone': { const d = selDay(); setHub(x => { dropPrimary(x, d); }); ui.sel = null; ui.selDay = null; ui.modal = null; paint(true); toast2('Удалена тренировка на эту дату'); break; }
     case 'delall': { const d = selDay(); setHub(x => { const wid = planOf(x, d), pw = x.workouts.find(z => z.id === wid), ids = pw ? x.workouts.filter(z => wSig(z) === wSig(pw)).map(z => z.id) : [wid]; x.repeats = x.repeats.filter(r => !ids.includes(r.wid)); Object.keys(x.dated).forEach(k => { if (k >= d && ids.includes(x.dated[k])) delete x.dated[k]; }); Object.keys(x.plan).forEach(k => { if (ids.includes(x.plan[k])) x.plan[k] = 'rest'; }); dropPrimary(x, d); }); ui.sel = null; ui.selDay = null; ui.modal = null; paint(true); toast2('Удалены эта и все следующие тренировки'); break; }
+    case 'upgrade': { try { if (userTier() === 'guest') { toast2('Войдите в аккаунт или создайте новый, затем выберите Pro'); window.scrollTo(0, 0); } else if (window.FoodPlan && window.FoodPlan.open) window.FoodPlan.open(); else toast2('Откройте «Мой тариф» и выберите Pro'); } catch (e) {} break; }
     case 'undate': setHub(h => { delete h.dated[selDay()]; }); paint(true); break;
     case 'repeat': { const h = hub(), x = h.sessions.find(z => z.id === id); if (!x) break; let w = h.workouts.find(z => z.id === x.workoutId); if (!w) { w = {id:uid('w'),title:x.title,src:'manual',tags:[...new Set(x.exercises.flatMap(e => e.muscles))],exercises:x.exercises.map(e => { const l = find(e.name) || {}; return {id:uid('e'),name:e.name,muscles:e.muscles,tempo:l.tempo || '2-0-1',restSec:l.rest || 90,sets:e.sets.map(z => ({id:uid('s'),type:z.type,weight:z.weight,reps:z.reps,rir:z.rir,done:false}))}; })}; setHub(hh => { hh.workouts.push(w); }); } if (isFuture()) { assignDate(w.id); toast2('Тренировка добавлена в план'); paint(true); } else { if (sess && !confirm('Текущая тренировка будет заменена. Продолжить?')) break; startSess(w); } break; }
     case 'favdel': if (confirm('Удалить программу?')) { setHub(h => { h.workouts = h.workouts.filter(x => x.id !== id); h.repeats = h.repeats.filter(x => x.wid !== id); }); if (ui.sel === id) ui.sel = null; paint(true); } break;
