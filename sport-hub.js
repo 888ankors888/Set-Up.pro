@@ -268,8 +268,8 @@ function habitState() {
 }
 
 /* ---------- состояние UI ---------- */
-let lastDay = '', root = null, sess = (() => { const x = loadSess(); if (x && Date.now() - (x.startedAt || 0) > 12 * 36e5) { try { localStorage.removeItem(SKEY); } catch (e) {} return null; } return x; })(), ticker = null, wasVisible = false;
-const ui = {screen: sess ? 'workout' : 'dash', sel: null, body: 'front', muscle: null, day: (new Date().getDay() + 6) % 7, modal: null, draft: null, q: '', aq: '', ap: null, libm: 'all', ptab: 'ready', np: {name:'', sel:[], cfg:{}, edit:null}, pg: 'all', cfg: null, pv: null, back: null, result: null, ai: {goal:'hyper',eq:'gym',min:45,focus:[]}};
+let lastDay = '', root = null, sess = (() => { const x = loadSess(); if (x && (Date.now() - (x.startedAt || 0) > 12 * 36e5 || (x.dash && x.date !== todayS()))) { try { localStorage.removeItem(SKEY); } catch (e) {} return null; } return x; })(), ticker = null, wasVisible = false;
+const ui = {screen: sess && !sess.dash ? 'workout' : 'dash', sel: null, body: 'front', muscle: null, day: (new Date().getDay() + 6) % 7, modal: null, draft: null, q: '', aq: '', ap: null, libm: 'all', ptab: 'ready', np: {name:'', sel:[], cfg:{}, edit:null}, pg: 'all', cfg: null, pv: null, back: null, result: null, ai: {goal:'hyper',eq:'gym',min:45,focus:[]}};
 const userTier = () => { let au = null; try { au = JSON.parse(localStorage.getItem('setup_auth')); } catch (e) {} if (!au || !au.token) return 'guest'; try { const o = JSON.parse(sessionStorage.getItem('setup_plan_cache') || 'null'); return (o && o.d && o.d.tier) || 'unknown'; } catch (e) { return 'unknown'; } };
 const mode = () => hub().mode;
 
@@ -344,6 +344,16 @@ const replaceOnDay = (h, d, oldId, newId) => { const L = h.extra[d], i = L && ol
 const futNote = n => `<p class="sh-mu" style="margin:10px 0 0">Запланировано через ${n} ${plural(n, 'день', 'дня', 'дней')}</p>`;
 const wSig = w => w.title + '|' + w.exercises.map(e => e.name + ':' + e.sets.map(z => z.weight + 'x' + z.reps).join(',')).join(';');
 const dayList = (h, d) => { const p = planOf(h, d), L = [], sg = []; const add = i => { const w = h.workouts.find(x => x.id === i); if (!w || L.includes(i) || sg.includes(wSig(w))) return; L.push(i); sg.push(wSig(w)); }; if (p && p !== 'rest') add(p); (h.extra[d] || []).forEach(add); return L; };
+const sameIds = (h, wid) => { const w = h.workouts.find(z => z.id === wid); return w ? h.workouts.filter(z => wSig(z) === wSig(w)).map(z => z.id) : (wid ? [wid] : []); };
+function dropDaySessions(ids, d) {
+  if (!ids || !ids.length) return;
+  if (sess && ids.includes(sess.workoutId) && (sess.date === d || !sess.dash)) { sess = null; saveSess(); ui.screen = 'dash'; ui.dopen = null; if (ui.modal === 'finish' || ui.modal === 'result') ui.modal = null; }
+  const gone = hub().sessions.filter(z => z.date === d && ids.includes(z.workoutId));
+  if (!gone.length) return;
+  setHub(x => { x.sessions = x.sessions.filter(z => !gone.some(g => g.id === z.id)); });
+  gone.forEach(g => syncEntries({...g, exercises: []}));
+  if (!hub().sessions.some(z => z.date === d)) { try { commit(st => { const r = st.habitTracker && st.habitTracker.records && st.habitTracker.records[d] && st.habitTracker.records[d][HABIT]; if (r) r.done = false; }); } catch (e) {} }
+}
 const dropPrimary = (x, d) => { const ex = x.extra[d]; if (ex && ex.length) { x.dated[d] = ex.shift(); if (!ex.length) delete x.extra[d]; } else x.dated[d] = 'rest'; };
 const assignDate = (id) => { const d = selDay(); setHub(h => { addToDay(h, d, id); }); };
 const isFuture = () => selDay() > todayS();
@@ -1000,14 +1010,14 @@ function onClick(ev) {
       const exId = exL.includes(id) ? id : (sg ? exL.find(z => { const q = h.workouts.find(y => y.id === z); return q && wSig(q) === sg; }) : null);
       const isPrim = !exId && pw && (id === wid || (sg && wSig(pw) === sg));
       const clr = () => { ui.sel = null; ui.selDay = null; };
-      if (exId) { setHub(x => { x.extra[d] = (x.extra[d] || []).filter(z => z !== exId); if (!x.extra[d].length) delete x.extra[d]; }); clr(); toast2('Удалено из плана'); paint(true); break; }
-      if (!isPrim) { if (!wid) setHub(x => { x.dated[d] = 'rest'; }); clr(); toast2('Убрано'); paint(true); break; }
-      const ids = h.workouts.filter(z => wSig(z) === wSig(pw)).map(z => z.id);
+      if (exId) { dropDaySessions(sameIds(h, exId), d); setHub(x => { x.extra[d] = (x.extra[d] || []).filter(z => z !== exId); if (!x.extra[d].length) delete x.extra[d]; }); clr(); toast2('Удалено из плана'); paint(true); break; }
+      if (!isPrim) { if (id) dropDaySessions(sameIds(h, id), d); if (!wid) setHub(x => { x.dated[d] = 'rest'; }); clr(); toast2('Убрано'); paint(true); break; }
+      const ids = sameIds(h, wid);
       const dup = h.repeats.some(r => ids.includes(r.wid)) || Object.keys(h.dated).some(k => k > d && ids.includes(h.dated[k])) || Object.keys(h.plan).some(k => ids.includes(h.plan[k]));
       if (dup) { ui.modal = 'delmenu'; paint(true); break; }
-      setHub(x => { dropPrimary(x, d); }); clr(); toast2('Удалено из плана'); paint(true); break; }
-    case 'delone': { const d = selDay(); setHub(x => { dropPrimary(x, d); }); ui.sel = null; ui.selDay = null; ui.modal = null; paint(true); toast2('Удалена тренировка на эту дату'); break; }
-    case 'delall': { const d = selDay(); setHub(x => { const wid = planOf(x, d), pw = x.workouts.find(z => z.id === wid), ids = pw ? x.workouts.filter(z => wSig(z) === wSig(pw)).map(z => z.id) : [wid]; x.repeats = x.repeats.filter(r => !ids.includes(r.wid)); Object.keys(x.dated).forEach(k => { if (k >= d && ids.includes(x.dated[k])) delete x.dated[k]; }); Object.keys(x.plan).forEach(k => { if (ids.includes(x.plan[k])) x.plan[k] = 'rest'; }); dropPrimary(x, d); }); ui.sel = null; ui.selDay = null; ui.modal = null; paint(true); toast2('Удалены эта и все следующие тренировки'); break; }
+      dropDaySessions(ids, d); setHub(x => { dropPrimary(x, d); }); clr(); toast2('Удалено из плана'); paint(true); break; }
+    case 'delone': { const d = selDay(), h0 = hub(); dropDaySessions(sameIds(h0, planOf(h0, d)), d); setHub(x => { dropPrimary(x, d); }); ui.sel = null; ui.selDay = null; ui.modal = null; paint(true); toast2('Удалена тренировка на эту дату'); break; }
+    case 'delall': { const d = selDay(), h0 = hub(); dropDaySessions(sameIds(h0, planOf(h0, d)), d); setHub(x => { const wid = planOf(x, d), ids = sameIds(x, wid); x.repeats = x.repeats.filter(r => !ids.includes(r.wid)); Object.keys(x.dated).forEach(k => { if (k >= d && ids.includes(x.dated[k])) delete x.dated[k]; }); Object.keys(x.plan).forEach(k => { if (ids.includes(x.plan[k])) x.plan[k] = 'rest'; }); dropPrimary(x, d); }); ui.sel = null; ui.selDay = null; ui.modal = null; paint(true); toast2('Удалены эта и все следующие тренировки'); break; }
     case 'upgrade': { try { if (userTier() === 'guest') { toast2('Войдите в аккаунт или создайте новый, затем выберите Pro'); window.scrollTo(0, 0); } else if (window.FoodPlan && window.FoodPlan.open) window.FoodPlan.open(); else toast2('Откройте «Мой тариф» и выберите Pro'); } catch (e) {} break; }
     case 'undate': setHub(h => { delete h.dated[selDay()]; }); paint(true); break;
     case 'repeat': { const h = hub(), x = h.sessions.find(z => z.id === id); if (!x) break; let w = h.workouts.find(z => z.id === x.workoutId); if (!w) { w = {id:uid('w'),title:x.title,src:'manual',tags:[...new Set(x.exercises.flatMap(e => e.muscles))],exercises:x.exercises.map(e => { const l = find(e.name) || {}; return {id:uid('e'),name:e.name,muscles:e.muscles,tempo:l.tempo || '2-0-1',restSec:l.rest || 90,sets:e.sets.map(z => ({id:uid('s'),type:z.type,weight:z.weight,reps:z.reps,rir:z.rir,done:false}))}; })}; setHub(hh => { hh.workouts.push(w); }); } if (isFuture()) { assignDate(w.id); toast2('Тренировка добавлена в план'); paint(true); } else { if (sess && !confirm('Текущая тренировка будет заменена. Продолжить?')) break; startSess(w); } break; }
