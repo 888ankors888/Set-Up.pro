@@ -19,13 +19,12 @@ const translate = (value, lang) => {
   if (!value) return value;
   const exact = DICT[value];
   if (exact && exact[lang]) return exact[lang];
-  // Translate text fragments while preserving surrounding whitespace.
   const trimmed = value.trim();
   if (!trimmed) return value;
   const item = DICT[trimmed];
   return item && item[lang] ? value.replace(trimmed, item[lang]) : value;
 };
-// rec = {src: исходный русский текст, out: то, что записали мы}.
+// rec = {src: исходный русский текст, out: записанный нами перевод}.
 // Если приложение изменило текст само, новое значение становится исходным.
 function track(store, current, lang) {
   if (!store || (current !== store.src && current !== store.out)) store = {src: current, out: current};
@@ -77,17 +76,23 @@ function apply() {
   });
   window.dispatchEvent(new CustomEvent('setup-i18n-applied', {detail:{lang}}));
 }
+// Throttle, а не debounce: при постоянных изменениях страницы перевод не должен откладываться бесконечно.
 let timer = 0;
-const observer = new MutationObserver(() => {
-  clearTimeout(timer);
-  timer = setTimeout(apply, 60);
-});
+function schedule(delay) {
+  if (timer) return;
+  timer = setTimeout(() => { timer = 0; apply(); }, delay);
+}
+const observer = new MutationObserver(() => schedule(40));
 function start() {
   if (!document.body) { requestAnimationFrame(start); return; }
   apply();
   observer.observe(document.body, {childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTRS});
 }
 window.addEventListener('setup-lang', apply);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(0); });
+window.addEventListener('pageshow', () => schedule(0));
+window.addEventListener('focus', () => schedule(0));
+document.addEventListener('click', () => { [80, 300, 800].forEach(ms => setTimeout(() => schedule(0), ms)); }, true);
 window.addEventListener('storage', e => { if (e.key === KEY) apply(); });
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once:true});
 else start();
