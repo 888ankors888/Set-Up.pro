@@ -289,6 +289,7 @@ const reassertUp = () => {
     reasserting = false;
   }, 1800);
 };
+const nudge = () => { try { window.dispatchEvent(new Event('resize')); } catch (e) {} };
 const goProfile = () => {
   const d = document.getElementById('ff-sheet');
   const nb = nativeProfile() || findBtn();
@@ -310,6 +311,18 @@ const goProfile = () => {
 document.addEventListener('click', e => {
   if (e.target && e.target.closest && e.target.closest('#ff-sheet .up-me')) { e.preventDefault(); e.stopPropagation(); goProfile(); }
 }, true);
+document.addEventListener('click', e => {
+  const b = e.target && e.target.closest && e.target.closest('#nav .setup-wordnav > [data-setup-destination="up"]');
+  if (!b || reasserting) return;
+  [60, 250, 700, 1500].forEach(ms => setTimeout(() => {
+    if (reasserting) return;
+    if (!upOk()) nudge();
+  }, ms));
+}, true);
+setInterval(() => {
+  const b = upBtnNow();
+  if (b && b.classList.contains('on') && !upOk() && !reasserting) nudge();
+}, 600);
 document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.classList && e.target.classList.contains('up-me')) { e.preventDefault(); goProfile(); }
 });
