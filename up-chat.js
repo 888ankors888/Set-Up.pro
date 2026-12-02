@@ -239,3 +239,61 @@ setInterval(() => { if (!document.hidden) load(); }, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { ping(); load(); } });
 setTimeout(ping, 1500);
 })();
+
+/* Up: вверху окна — мой аватар и логин, нажатие открывает «Мои данные». */
+(() => {
+'use strict';
+if (window.__setupUpMe) return;
+window.__setupUpMe = true;
+const authNow = () => { try { return JSON.parse(localStorage.getItem('setup_auth')); } catch (e) { return null; } };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const st = document.createElement('style');
+st.id = 'setup-up-me-css';
+st.textContent = '#ff-sheet .up-me{flex:none;display:flex;align-items:center;gap:10px;padding:12px 16px 2px;cursor:pointer;-webkit-tap-highlight-color:transparent}#ff-sheet .up-me-av{flex:none;width:40px;height:40px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#123229;color:#c6f85c;font:800 17px system-ui,sans-serif;border:1px solid rgba(178,232,207,.3);box-sizing:border-box}#ff-sheet .up-me-av img{width:100%;height:100%;object-fit:cover;display:block}#ff-sheet .up-me-av .av{width:40px!important;height:40px!important;border:0!important;box-shadow:none!important}#ff-sheet .up-me b{min-width:0;font:800 17px/1.2 system-ui,sans-serif;color:#eef7f2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
+document.head.append(st);
+const avatar = login => {
+  let v = '';
+  try { v = localStorage.getItem('setup_avatar') || ''; } catch (e) {}
+  if (/^data:image\/[a-z+.-]+;base64,[A-Za-z0-9+/=]+$/.test(v)) return '<img src="' + v + '" alt="">';
+  if (/^p:\d{1,3}$/.test(v)) { try { if (window.setupAvatar && window.setupAvatar.html) return window.setupAvatar.html(40, v); } catch (e) {} }
+  return esc(String(login || '?').slice(0, 1).toUpperCase());
+};
+const goProfile = () => {
+  const d = document.getElementById('ff-sheet');
+  if (d && d.open) d.close();
+  setTimeout(() => {
+    const b = Array.from(document.querySelectorAll('nav button')).find(x => /данн|цел/i.test(x.textContent.replace(/\s+/g, ' ')));
+    if (b) b.click();
+  }, 150);
+};
+document.addEventListener('click', e => {
+  if (e.target && e.target.closest && e.target.closest('#ff-sheet .up-me')) { e.preventDefault(); e.stopPropagation(); goProfile(); }
+}, true);
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.classList && e.target.classList.contains('up-me')) { e.preventDefault(); goProfile(); }
+});
+let q = false;
+const sync = () => {
+  q = false;
+  const d = document.getElementById('ff-sheet');
+  const a = authNow();
+  let bar = d ? d.querySelector('.up-me') : null;
+  const list = !!(d && d.open && a && document.getElementById('fd-list') && !document.getElementById('fd-cin'));
+  if (!list) { if (bar) bar.remove(); return; }
+  const head = d.querySelector('.fp-head');
+  if (!head || head.parentNode !== d) return;
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.className = 'up-me';
+    bar.setAttribute('role', 'button');
+    bar.tabIndex = 0;
+    bar.setAttribute('aria-label', 'Мои данные');
+    d.insertBefore(bar, head);
+  }
+  const h = '<span class="up-me-av">' + avatar(a.login) + '</span><b>@' + esc(a.login) + '</b>';
+  if (bar.innerHTML !== h) bar.innerHTML = h;
+};
+const sched = () => { if (!q) { q = true; requestAnimationFrame(sync); } };
+new MutationObserver(sched).observe(document.documentElement, {childList: true, subtree: true, attributes: true, attributeFilter: ['open']});
+sched();
+})();
