@@ -6,3 +6,14 @@ try { localStorage.removeItem('setup_lang'); } catch (e) {}
 document.documentElement.lang = 'ru';
 clean();
 })();
+
+/* Раздел «Чат»: подгрузка chat-nav.js (index.html править не пришлось). */
+(() => {
+'use strict';
+if (window.__setupChatNavLoader) return;
+window.__setupChatNavLoader = true;
+const s = document.createElement('script');
+s.src = 'chat-nav.js?v=1';
+s.defer = true;
+document.head.appendChild(s);
+})();
