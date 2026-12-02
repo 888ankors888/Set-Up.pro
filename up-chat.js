@@ -3,6 +3,8 @@
 'use strict';
 if (window.__setupUpChatUi) return;
 window.__setupUpChatUi = true;
+const API = 'https://food-pro-api.onrender.com';
+const authNow = () => { try { return JSON.parse(localStorage.getItem('setup_auth')); } catch (e) { return null; } };
 const css = document.createElement('style');
 css.id = 'setup-up-chat-css';
 css.textContent = ['#ff-sheet{top:calc(var(--ff-top,0px) + 20px)!important;left:12px!important;right:12px!important;bottom:calc(var(--ff-bottom,0px) + 12px)!important;width:auto!important;border-radius:22px!important}',
@@ -21,8 +23,7 @@ css.textContent = ['#ff-sheet{top:calc(var(--ff-top,0px) + 20px)!important;left:
   '#up-plus-pop .up-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}',
   '#up-plus-pop button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:64px;border-radius:14px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.05);color:#eef7f2;font:700 12.5px system-ui,sans-serif;cursor:pointer;flex-direction:column}',
   '#up-plus-pop button svg{width:24px;height:24px;color:#c6f85c}',
-  '#up-plus-pop .up-acc{width:100%;flex-direction:row;min-height:46px;margin-top:8px;background:#c6f85c;color:#0a1914;border:0}',
-  '#up-plus-pop .up-acc[disabled]{opacity:.45}'
+  '#up-plus-pop .up-acc{width:100%;flex-direction:row;min-height:46px;margin-top:8px;background:#c6f85c;color:#0a1914;border:0;overflow-wrap:anywhere}'
 ].join('');
 document.head.append(css);
 const svg = p => "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'>" + p + '</svg>';
@@ -30,7 +31,8 @@ const PLUS = svg("<path d='M12 5v14M5 12h14'/>");
 const PHOTO = svg("<rect x='3' y='5' width='18' height='14' rx='3'/><circle cx='9' cy='10' r='1.6'/><path d='M4 17l5-5 4 4 3-3 4 4'/>");
 const VIDEO = svg("<rect x='3' y='6' width='13' height='12' rx='3'/><path d='M16 10l5-3v10l-5-3z'/>");
 const say = m => { try { toast(m); } catch (e) {} };
-const enterIds = {};
+const REASON = { expired: 'Срок доступа истёк', owner_not_pro: 'Доступ приостановлен: у друга нет Pro' };
+let curName = '';
 let tStart = 0, tx = 0, ty = 0, moved = false, lastEnd = 0, lastTap = true, pop = null;
 document.addEventListener('touchstart', e => { const t = e.touches[0]; tStart = Date.now(); tx = t.clientX; ty = t.clientY; moved = false; }, {passive: true, capture: true});
 document.addEventListener('touchmove', e => { const t = e.touches[0]; if (Math.abs(t.clientX - tx) > 10 || Math.abs(t.clientY - ty) > 10) moved = true; }, {passive: true, capture: true});
@@ -41,16 +43,21 @@ const openPop = () => {
   const comp = d && d.querySelector('.fd-comp');
   if (!d || !comp) return;
   closePop();
-  const h = d.querySelector('.fp-head h3');
-  const name = h ? h.textContent.trim().replace(/^@/, '').replace(/[<>&]/g, '') : '';
+  let name = curName;
+  if (!name) {
+    const h = d.querySelector('.fp-head h3');
+    const t = h ? h.textContent.trim().replace(/^@/, '').replace(/[<>&]/g, '') : '';
+    if (t && !/^чат$/i.test(t)) name = t;
+  }
+  name = name.replace(/[<>&"']/g, '');
   pop = document.createElement('div');
   pop.id = 'up-plus-pop';
   pop.innerHTML = "<div class='up-row'><button type='button' data-upp='photo'>" + PHOTO + 'Фото</button>' + "<button type='button' data-upp='video'>" + VIDEO + 'Видео</button></div>' +
-    "<button type='button' class='up-acc' data-upp='acc'" + (enterIds[name.toLowerCase()] ? '' : ' disabled') + '>Посмотреть аккаунт @' + name + '</button>';
+    "<button type='button' class='up-acc' data-upp='acc'>Посмотреть аккаунт" + (name ? ' @' + name : '') + '</button>';
   d.append(pop);
   const dr = d.getBoundingClientRect(), cr = comp.getBoundingClientRect();
   pop.style.bottom = Math.max(8, dr.bottom - cr.top + 8) + 'px';
-  pop.dataset.name = name.toLowerCase();
+  pop.dataset.name = name;
 };
 const pickFile = kind => {
   const inp = document.createElement('input');
@@ -58,6 +65,26 @@ const pickFile = kind => {
   inp.accept = kind === 'photo' ? 'image/*' : 'video/*';
   inp.onchange = () => { if (inp.files && inp.files.length) say('Отправка фото и видео в чате пока не поддерживается сервером'); };
   inp.click();
+};
+const openAccount = async nm => {
+  const a = authNow();
+  if (!a || !nm) { say('Не удалось определить пользователя'); return; }
+  try {
+    const r = await fetch(API + '/api/friends/list', {headers: {Authorization: 'Bearer ' + a.token}});
+    const j = await r.json();
+    if (!r.ok) throw new Error('list');
+    const f = (j.shared || []).find(x => String(x.login).toLowerCase() === nm.toLowerCase());
+    const p = f && f.perms ? f.perms : {};
+    if (!f || !(p.food > 0 || p.sport > 0 || p.habits > 0 || p.profile > 0)) { say('@' + nm + ' не открыл вам доступ к своему аккаунту'); return; }
+    if (f.reason) { say(REASON[f.reason] || 'Доступ недоступен'); return; }
+    const d = document.getElementById('ff-sheet');
+    if (!d) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.hidden = true;
+    b.setAttribute('data-fd', 'enter:' + f.id);
+    d.append(b); b.click();
+    setTimeout(() => b.remove(), 0);
+  } catch (e) { say('Не удалось открыть аккаунт, попробуйте ещё раз'); }
 };
 document.addEventListener('click', e => {
   const t = e.target;
@@ -70,10 +97,9 @@ document.addEventListener('click', e => {
     const a = pa.dataset.upp;
     if (a === 'photo' || a === 'video') { closePop(); pickFile(a); }
     else if (a === 'acc') {
-      const id = enterIds[pop ? pop.dataset.name : ''];
+      const nm = pop ? pop.dataset.name : '';
       closePop();
-      const d = document.getElementById('ff-sheet');
-      if (id && d) { const b = document.createElement('button'); b.type = 'button'; b.hidden = true; b.setAttribute('data-fd', id); d.append(b); b.click(); setTimeout(() => b.remove(), 0); }
+      openAccount(nm);
     }
     return;
   }
@@ -85,10 +111,8 @@ document.addEventListener('click', e => {
   if (sw.classList.contains('sw-open')) return;
   const cb = fc.querySelector('.fd-cb[data-fd]');
   if (!cb) return;
-  const go = fc.querySelector('.fd-go[data-fd]');
-  const login = decodeURIComponent((cb.getAttribute('data-fd') || '').slice(5)).toLowerCase();
-  const gd = go ? go.getAttribute('data-fd') : '';
-  if (gd.indexOf('enter:') === 0 && !go.disabled) enterIds[login] = gd; else delete enterIds[login];
+  const login = decodeURIComponent((cb.getAttribute('data-fd') || '').slice(5));
+  curName = login;
   e.preventDefault(); e.stopPropagation();
   cb.click();
 }, true);
@@ -136,4 +160,72 @@ const pre = e => {
 };
 document.addEventListener('click', pre, true);
 document.addEventListener('keydown', pre, true);
+})();
+
+/* Up: в строке друга только аватар и имя, справа — онлайн/офлайн и время последнего визита.
+   Клиент шлёт /api/presence/ping раз в 30 секунд, список присутствия берётся из /api/presence/friends. */
+(() => {
+'use strict';
+if (window.__setupUpPresence) return;
+window.__setupUpPresence = true;
+const API = 'https://food-pro-api.onrender.com';
+const authNow = () => { try { return JSON.parse(localStorage.getItem('setup_auth')); } catch (e) { return null; } };
+const st = document.createElement('style');
+st.id = 'setup-up-presence-css';
+st.textContent = '#ff-sheet .fd-sw .fd-fn small{display:none!important}.up-pres{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px;font:600 11.5px/1.2 system-ui,sans-serif;color:#98b5aa;white-space:nowrap;text-align:right}.up-pres i{display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:50%;background:#6b7f77}.up-pres.on{color:#c6f85c}.up-pres.on i{background:#c6f85c;box-shadow:0 0 8px rgba(198,248,92,.7)}.up-pres small{display:block;font-weight:500;font-size:10.5px;color:#7f9b90}';
+document.head.append(st);
+let P = {}, skew = 0, lastLoad = 0, q = false;
+const fmt = ts => {
+  const d = new Date(ts * 1000), n = new Date();
+  const hm = d.toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'});
+  const sod = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((sod(n) - sod(d)) / 86400000);
+  if (diff <= 0) return 'сегодня в ' + hm;
+  if (diff === 1) return 'вчера в ' + hm;
+  return d.toLocaleDateString('ru-RU', {day: 'numeric', month: 'short'}) + ' в ' + hm;
+};
+const paint = () => {
+  document.querySelectorAll('#ff-sheet .fd-sw').forEach(sw => {
+    const login = sw.getAttribute('data-login');
+    const fb = sw.querySelector('.fd-fb');
+    if (!login || !fb) return;
+    const ts = P[login.toLowerCase()];
+    const on = !!ts && Date.now() / 1000 + skew - ts < 75;
+    const h = on ? '<span><i></i>онлайн</span>' : '<span><i></i>офлайн</span><small>' + (ts ? 'был(а) ' + fmt(ts) : 'был(а) давно') + '</small>';
+    let el = fb.querySelector('.up-pres');
+    if (!el) { el = document.createElement('span'); el.className = 'up-pres'; fb.prepend(el); }
+    const cls = 'up-pres' + (on ? ' on' : '');
+    if (el.className !== cls) el.className = cls;
+    if (el.innerHTML !== h) el.innerHTML = h;
+  });
+};
+const load = async () => {
+  lastLoad = Date.now();
+  const a = authNow();
+  if (!a || !document.getElementById('fd-list')) return;
+  try {
+    const r = await fetch(API + '/api/presence/friends', {headers: {Authorization: 'Bearer ' + a.token}});
+    if (!r.ok) return;
+    const j = await r.json();
+    P = j.users || {};
+    skew = (j.now || 0) - Date.now() / 1000;
+    paint();
+  } catch (e) {}
+};
+const ping = async () => {
+  const a = authNow();
+  if (!a || document.hidden) return;
+  try { await fetch(API + '/api/presence/ping', {method: 'POST', headers: {Authorization: 'Bearer ' + a.token, 'Content-Type': 'application/json'}, body: '{}'}); } catch (e) {}
+};
+const run = () => {
+  q = false;
+  paint();
+  if (document.getElementById('fd-list') && Date.now() - lastLoad > 15000) load();
+};
+const sched = () => { if (!q) { q = true; requestAnimationFrame(run); } };
+new MutationObserver(sched).observe(document.documentElement, {childList: true, subtree: true});
+setInterval(ping, 30000);
+setInterval(() => { if (!document.hidden) load(); }, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { ping(); load(); } });
+setTimeout(ping, 1500);
 })();

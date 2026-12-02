@@ -3,6 +3,7 @@
 Заблокированный (admin_meta.status = blocked) получает 423 на любой запрос с токеном, кроме поддержки
 (allow_blocked=True). Вход заблокированного возвращает 423 и support_token: этим токеном можно только писать в поддержку.
 После установки маршрутов подключаются статусы и поддержка из access_api, быстрая разблокировка из access_unblock и массовые действия из access_admin.
+Также подключается присутствие (presence_api): онлайн/офлайн и время последнего визита друзей.
 """
 import logging
 
@@ -69,6 +70,11 @@ def install(app):
         install_admin_tools(app)
     except Exception:
         log.exception('admin tools failed')
+    try:
+        from presence_api import install_presence
+        install_presence(app)
+    except Exception:
+        log.exception('presence routes failed')
 
 
 A._is_blocked, A._user_from, A.install_auth_routes = is_blocked, user_from, install
