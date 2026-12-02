@@ -17,7 +17,8 @@
   document.head.appendChild(style);
   const orbStyle = document.createElement('style');
   orbStyle.id = 'goals-hide-orb-style';
-  orbStyle.textContent = 'html:root:root:root body:has(#goals-questionnaire-about) #nav .setup-nav-orb,html:root:root:root body:has(#goals-questionnaire-about) #nav .setup-nav-glow{display:none!important}html:root:root:root:root:root:root:root body:has(#goals-questionnaire-about) #nav .setup-wordnav>button:not(.setup-menu-trigger).orb-under .setup-brand-icon,html:root:root:root:root:root:root:root body:has(#goals-questionnaire-about) #nav .setup-wordnav>button:not(.setup-menu-trigger).on .setup-brand-icon{opacity:1!important;transform:none!important}html:root:root:root:root:root:root:root body:has(#goals-questionnaire-about) #nav .setup-wordnav>button:not(.setup-menu-trigger).on .setup-brand-label{font-weight:400!important;text-shadow:none!important}';
+  const UPOFF = ':not(:has(#nav .setup-wordnav>[data-setup-destination="up"].on))';
+  orbStyle.textContent = 'html:root:root:root body:has(#goals-questionnaire-about)' + UPOFF + ' #nav .setup-nav-orb,html:root:root:root body:has(#goals-questionnaire-about)' + UPOFF + ' #nav .setup-nav-glow{display:none!important}html:root:root:root:root:root:root:root body:has(#goals-questionnaire-about)' + UPOFF + ' #nav .setup-wordnav>button:not(.setup-menu-trigger).orb-under .setup-brand-icon,html:root:root:root:root:root:root:root body:has(#goals-questionnaire-about)' + UPOFF + ' #nav .setup-wordnav>button:not(.setup-menu-trigger).on .setup-brand-icon{opacity:1!important;transform:none!important}html:root:root:root:root:root:root:root body:has(#goals-questionnaire-about)' + UPOFF + ' #nav .setup-wordnav>button:not(.setup-menu-trigger).on .setup-brand-label{font-weight:400!important;text-shadow:none!important}';
   document.head.appendChild(orbStyle);
   const autoStyle = document.createElement('style');
   autoStyle.id = 'goals-autosave-style';
@@ -35,6 +36,7 @@
   function flatDock() {
     flatQueued = false;
     if (!document.getElementById('goals-questionnaire-about')) return;
+    if (document.querySelector('#nav .setup-wordnav>[data-setup-destination="up"].on')) return;
     const svg = document.querySelector('#nav .setup-dock-svg');
     if (!svg) return;
     const vb = (svg.getAttribute('viewBox') || '').trim().split(/\s+/).map(Number);
@@ -48,7 +50,7 @@
     if (ps[1].getAttribute('d') !== top) ps[1].setAttribute('d', top);
   }
   function scheduleFlat() { if (flatQueued) return; flatQueued = true; requestAnimationFrame(flatDock); }
-  new MutationObserver(scheduleFlat).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['d', 'viewBox'] });
+  new MutationObserver(scheduleFlat).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['d', 'viewBox', 'class'] });
   window.addEventListener('resize', scheduleFlat);
   scheduleFlat();
 
