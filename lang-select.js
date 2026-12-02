@@ -36,9 +36,10 @@ document.addEventListener('click', e => {
 })();
 
 /* Шапка сайта на странице «Чат» (html[data-chat-on] ставит chat-nav.js):
-   — шар в логотипе заменяется на синий шар из нижнего меню (через тот же способ, что у остальных разделов: data-setup-sphere + событие setup-sphere);
+   — шар в логотипе заменяется на синий шар из нижнего меню. design/setup-ui.js всё время возвращает data-setup-sphere на шар активной вкладки, поэтому
+     мы не меняем data-setup-sphere, а подменяем содержимое шара и помечаем его тем же ключом, что и design/header-logo.js — он не перерисует;
    — аватар справа скрыт;
-   — по центру шапки синяя табличка «Комьюнити • Связи • Решения» в стиле табличек остальных разделов. */
+   — между логотипом и правым краем шапки по центру синяя табличка «Комьюнити • Связи • Решения». */
 (() => {
 'use strict';
 if (window.__setupChatHead) return;
@@ -52,30 +53,53 @@ st.id = 'setup-chat-head-orb-css';
 st.textContent = [
   'html[data-chat-on] body .setup-header-cap{display:none!important}',
   'html[data-chat-on] body #av-head{display:none!important}',
-  'html body .setup-chat-cap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;display:inline-flex;align-items:center;justify-content:center;max-width:calc(100% - 210px);box-sizing:border-box;padding:4px 12px;border-radius:999px;border:1px solid rgba(59,140,255,.5);background:linear-gradient(100deg,rgba(59,140,255,.22),rgba(59,140,255,.05));box-shadow:0 0 18px rgba(59,140,255,.3),inset 0 0 14px rgba(59,140,255,.08);color:#a9d0ff;text-shadow:0 0 12px rgba(59,140,255,.65);font:800 9px/1.25 system-ui,-apple-system,sans-serif;font-style:normal;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}',
+  'html body .setup-chat-cap{flex:0 1 auto;min-width:0;margin:0 auto;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;padding:4px 12px;border-radius:999px;border:1px solid rgba(59,140,255,.5);background:linear-gradient(100deg,rgba(59,140,255,.22),rgba(59,140,255,.05));box-shadow:0 0 18px rgba(59,140,255,.3),inset 0 0 14px rgba(59,140,255,.08);color:#a9d0ff;text-shadow:0 0 12px rgba(59,140,255,.65);font:800 9px/1.25 system-ui,-apple-system,sans-serif;font-style:normal;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}',
   '@media(min-width:700px){html body .setup-chat-cap{font-size:11px;letter-spacing:.1em;padding:5px 16px}}'
 ].join('');
 document.head.appendChild(st);
-let on = false, prev = '', q = 0;
+let on = false, q = 0, serial = 0;
 function chatSphere() {
   const src = (window.setupSphereSvgs && window.setupSphereSvgs.eat) || '';
   if (!src) return '';
   let t = src;
   for (const [a, b] of [['#b4ff6b', '#bfe0ff'], ['#76e86c', '#3b8cff'], ['#2ba859', '#1747b8'], ['#4ce66d', '#3b8cff']]) t = t.split(a).join(b);
-  return t.replace(/<!-- Fork and knife[\s\S]*?<\/g>/, '<g transform="translate(256 256) scale(0.68) translate(-256 -256)">' + BUBBLE + '</g>');
+  t = t.replace(/<!-- Fork and knife[\s\S]*?<\/g>/, '<g transform="translate(256 256) scale(0.68) translate(-256 -256)">' + BUBBLE + '</g>');
+  t = t.replace(/(id="|url\(#)(sphereGrad|rimLight|neonGrad|checkWhiteGrad|glossTop|glossSide|neonGlow|checkShadow|mazeCutout|sphereClip)/g, '$1hdr' + (++serial) + '-$2');
+  return t.replace('<svg', '<svg data-chat="1"');
+}
+/* Тот же ключ, который считает design/header-logo.js: пока orb.dataset.sphere равен ключу, он шар не перерисовывает */
+function headerKey() {
+  const d = document.getElementById('ff-sheet');
+  if (d && d.open) return 'up';
+  const tab = root.dataset.setupSphere || '', svgs = window.setupSphereSvgs || {};
+  return svgs[tab] ? tab : '';
 }
 function paint() {
   q = 0;
-  document.querySelectorAll('i.setup-logo-orb[data-sphere="chat"]').forEach(o => { if (o.style.boxShadow !== SHADOW) o.style.boxShadow = SHADOW; });
-  document.querySelectorAll('.brand:not(.big),main>.setup-home').forEach(b => {
-    let p = b.querySelector(':scope>.setup-chat-cap');
-    if (!on) {
-      if (p) p.remove();
-      if (b.dataset.scPos) { b.style.position = ''; delete b.dataset.scPos; }
-      return;
+  document.querySelectorAll('i.setup-logo-orb').forEach(o => {
+    const has = !!(o.firstElementChild && o.firstElementChild.dataset && o.firstElementChild.dataset.chat === '1');
+    if (on) {
+      if (!has) {
+        const s = chatSphere();
+        if (!s) return;
+        o.innerHTML = s;
+      }
+      const k = headerKey();
+      if (o.dataset.sphere !== k) o.dataset.sphere = k;
+      if (o.style.filter !== 'none') o.style.filter = 'none';
+      o.style.borderRadius = '50%';
+      o.style.overflow = 'hidden';
+      if (o.style.boxShadow !== SHADOW) o.style.boxShadow = SHADOW;
+      const sv = o.firstElementChild;
+      if (sv) sv.style.setProperty('overflow', 'hidden', 'important');
+    } else if (has) {
+      o.dataset.sphere = '__chat_off';
     }
-    if (!p) { p = document.createElement('div'); p.className = 'setup-chat-cap'; p.textContent = PILL; b.append(p); }
-    if (getComputedStyle(b).position === 'static') { b.style.position = 'relative'; b.dataset.scPos = '1'; }
+  });
+  document.querySelectorAll('.brand:not(.big),main>.setup-home').forEach(b => {
+    const p = b.querySelector(':scope>.setup-chat-cap');
+    if (!on) { if (p) p.remove(); return; }
+    if (!p) { const d = document.createElement('div'); d.className = 'setup-chat-cap'; d.textContent = PILL; b.append(d); }
   });
 }
 const sched = () => { if (!q) { q = 1; requestAnimationFrame(paint); } };
@@ -83,17 +107,8 @@ function apply() {
   const now = root.hasAttribute('data-chat-on');
   if (now === on) return;
   on = now;
-  if (on) {
-    prev = root.dataset.setupSphere || '';
-    const svgs = window.setupSphereSvgs;
-    if (svgs && !svgs.chat) { const s = chatSphere(); if (s) svgs.chat = s; }
-    root.dataset.setupSphere = 'chat';
-    window.dispatchEvent(new CustomEvent('setup-sphere', {detail: 'chat'}));
-  } else {
-    if (prev) root.dataset.setupSphere = prev; else delete root.dataset.setupSphere;
-    window.dispatchEvent(new CustomEvent('setup-sphere', {detail: prev}));
-  }
   paint();
+  if (!on) window.dispatchEvent(new CustomEvent('setup-sphere', {detail: root.dataset.setupSphere || ''}));
   sched();
 }
 new MutationObserver(apply).observe(root, {attributes: true, attributeFilter: ['data-chat-on']});
