@@ -1,6 +1,7 @@
 /* «Чат»: поиск аккаунтов по мере ввода, добавление в друзья с выбором доступов и группы, ответ на запрос,
    свайп влево / долгое нажатие на друге и на неподтвердившем (входящий или отправленный запрос): карандаш (доступы)
-   и корзина (удалить — у меня / у обоих).
+   и корзина (удалить — у меня / у обоих). В заголовке после «Чат» — аватар и логин текущего пользователя.
+   Логины везде показываются без «@» (в том числе в списке и переписке из chat-nav.js — знак убирается синхронным наблюдателем).
    Живёт поверх страницы чата (chat-nav.js): добавляет блоки в #setup-chat-page и свою панель #sc-pp.
    Пока люди не друзья, между ними доступен только чат; разделы по умолчанию закрыты, пока не выданы доступы.
    API: /api/users/search, /api/friends/list, /invite, /accept, /respond, /update, /remove, /api/friends/groups*. */
@@ -27,7 +28,12 @@ css.id = 'setup-chat-people-css';
 css.textContent = [
   '#setup-chat-page .sc-sec{margin:14px 2px 6px;font:800 11px/1.2 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#7f9b90}',
   '#setup-chat-page .pp-mut{padding:10px 4px;font-size:13px;color:#98b5aa}',
-  '#setup-chat-page .pp-ff{flex:none;height:36px;padding:0 12px;border-radius:12px;border:1px solid rgba(147,197,255,.4);background:rgba(59,140,255,.12);color:#bfe0ff;font:700 12.5px system-ui,sans-serif;cursor:pointer}',
+  '#setup-chat-page .sc-head .sc-title{flex:none}',
+  '#setup-chat-page .pp-me{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px;margin-left:2px;font:700 15px/1.2 system-ui,sans-serif;color:#bfe0ff}',
+  '#setup-chat-page .pp-me b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}',
+  '#setup-chat-page .pp-me .av{width:30px!important;height:30px!important;box-shadow:none!important}',
+  '#setup-chat-page .pp-meav{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#123229;border:1px solid rgba(147,197,255,.4);color:#bfe0ff;font:800 14px system-ui,sans-serif}',
+  '#setup-chat-page .pp-ff{flex:none;margin-left:auto;height:36px;padding:0 12px;border-radius:12px;border:1px solid rgba(147,197,255,.4);background:rgba(59,140,255,.12);color:#bfe0ff;font:700 12.5px system-ui,sans-serif;cursor:pointer}',
   '#setup-chat-page .pp-hint{flex:none;margin:0 14px 6px;padding:9px 12px;border-radius:12px;background:rgba(59,140,255,.12);border:1px solid rgba(147,197,255,.25);font-size:13px;line-height:1.4;color:#d4e6ff}',
   '#setup-chat-page .pp-hint[hidden]{display:none}',
   '#setup-chat-page .pp-hint button{display:inline-block;margin:6px 8px 0 0;min-height:34px;padding:0 14px;border-radius:10px;border:0;background:#3b8cff;color:#fff;font:800 12.5px system-ui,sans-serif;cursor:pointer}',
@@ -99,6 +105,27 @@ function relOf(login) {
 const openList = p => SEC.filter(([k]) => p && p[k] > 0).map(([k, n]) => n + (p[k] === 2 ? ' (полный доступ)' : ' (чтение)')).join(', ');
 const hasFF = () => !!(window.FoodFriends && typeof window.FoodFriends.open === 'function');
 
+/* Текущий пользователь: аватар и логин без @ в заголовке после «Чат» */
+function meHTML() {
+  const a = authNow();
+  const lg = a && (a.login || (a.user && a.user.login) || a.username) || '';
+  if (!lg) return '';
+  let av = '';
+  try {
+    const v = localStorage.getItem('setup_avatar') || '';
+    if (v && v !== 'none' && window.setupAvatar && typeof window.setupAvatar.html === 'function') av = window.setupAvatar.html(30, v);
+  } catch (e) {}
+  if (!av) av = '<span class="pp-meav">' + esc(String(lg).slice(0, 1).toUpperCase()) + '</span>';
+  return av + '<b>' + esc(lg) + '</b>';
+}
+/* Убираем «@» в текстах из chat-nav.js (синхронно, до отрисовки) */
+function stripAt() {
+  const page = $('setup-chat-page');
+  if (!page) return;
+  page.querySelectorAll('.sc-tx b, .sc-peer b').forEach(b => { const t = b.textContent; if (t.charAt(0) === '@') b.textContent = t.slice(1); });
+  page.querySelectorAll('.sc-empty').forEach(e => { const t = e.textContent; if (t.indexOf('@') >= 0) e.textContent = t.replace(/@/g, ''); });
+}
+
 async function refreshFL(force) {
   if (!authNow()) return;
   if (!force && Date.now() - lastFL < 3000) return;
@@ -116,7 +143,7 @@ async function loadGroups() {
 
 /* ---------- Блоки на странице чата ---------- */
 function rowHTML(login, sub, act, extra) {
-  return '<button type="button" class="sc-row" data-pp="' + act + '" data-login="' + esc(login) + '"><span class="sc-av">' + esc(String(login).slice(0, 1).toUpperCase()) + '</span><span class="sc-tx"><b>@' + esc(login) + '</b><small>' + esc(sub) + '</small></span>' + (extra ? '<span class="sc-meta">' + extra + '</span>' : '') + '</button>';
+  return '<button type="button" class="sc-row" data-pp="' + act + '" data-login="' + esc(login) + '"><span class="sc-av">' + esc(String(login).slice(0, 1).toUpperCase()) + '</span><span class="sc-tx"><b>' + esc(login) + '</b><small>' + esc(sub) + '</small></span>' + (extra ? '<span class="sc-meta">' + extra + '</span>' : '') + '</button>';
 }
 function paintInvites() {
   const el = $('sc-people');
@@ -178,12 +205,19 @@ function closeSw() {
 function sync() {
   const page = $('setup-chat-page');
   if (!page || page.hidden || !authNow()) return;
+  stripAt();
   const q = $('sc-q'), list = $('sc-list');
   if (q && list) {
     if (!$('sc-people')) { const d = document.createElement('div'); d.id = 'sc-people'; list.before(d); paintInvites(); }
     if (!$('sc-found')) { const d = document.createElement('div'); d.id = 'sc-found'; list.after(d); paintFound(); }
     if (q.placeholder !== 'Найти аккаунт по логину') q.placeholder = 'Найти аккаунт по логину';
     const head = page.querySelector('.sc-head');
+    const title = head && head.querySelector('.sc-title');
+    if (title) {
+      let me = head.querySelector('.pp-me');
+      if (!me) { me = document.createElement('div'); me.className = 'pp-me'; title.after(me); }
+      setHTML(me, meHTML());
+    }
     if (head && hasFF() && !head.querySelector('.pp-ff')) {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'pp-ff'; b.dataset.pp = 'ff'; b.textContent = 'Доступы';
@@ -245,12 +279,12 @@ function formHTML() {
 function refreshForm() { const f = $('pp-form'); if (f && st && st.form) f.innerHTML = formHTML(); }
 function userBody(r) {
   const lg = st.login;
-  let h = '<div class="pp-card"><span class="pp-av">' + esc(lg.slice(0, 1).toUpperCase()) + '</span><b>@' + esc(lg) + '</b><small>' + REL[r.k] + '</small></div>';
+  let h = '<div class="pp-card"><span class="pp-av">' + esc(lg.slice(0, 1).toUpperCase()) + '</span><b>' + esc(lg) + '</b><small>' + REL[r.k] + '</small></div>';
   if (st.flash) h += '<div class="pp-ok">' + esc(st.flash) + '</div>';
   const txt = {
     none: 'Вы пока не друзья: доступен только чат, остальные разделы закрыты. Добавьте в друзья и выберите, что ему открыть.',
-    out: 'Запрос отправлен. Пока @' + lg + ' его не принял, доступен только чат.',
-    in: '@' + lg + ' хочет добавить вас в друзья. Рассмотрите запрос и выберите, что открыть ему: по умолчанию всё закрыто.',
+    out: 'Запрос отправлен. Пока ' + lg + ' его не принял, доступен только чат.',
+    in: lg + ' хочет добавить вас в друзья. Рассмотрите запрос и выберите, что открыть ему: по умолчанию всё закрыто.',
     friend: 'Вы друзья. Чат доступен всегда, доступы к разделам настраиваются отдельно.'
   }[r.k];
   h += '<p class="pp-t">' + esc(txt) + '</p>';
@@ -267,35 +301,35 @@ function renderPP() {
   const p = pp(), lg = st.login, r = relOf(lg);
   const dis = busy ? ' disabled' : '';
   const errP = '<p class="pp-err">' + esc(st.err || '') + '</p>';
-  let title = '@' + lg, body = '';
+  let title = lg, body = '';
   if (st.view === 'user') body = userBody(r);
   else if (st.view === 'add') {
-    title = 'Добавить @' + lg;
-    body = '<p class="pp-t">Выберите, что откроете @' + esc(lg) + ', и группу. По умолчанию всё закрыто. Пока запрос не принят, доступен только чат.</p><div id="pp-form">' + formHTML() + '</div>' + errP + '<button type="button" class="pp-btn pri" data-pp="send"' + dis + '>Отправить запрос</button>';
+    title = 'Добавить ' + lg;
+    body = '<p class="pp-t">Выберите, что откроете пользователю ' + esc(lg) + ', и группу. По умолчанию всё закрыто. Пока запрос не принят, доступен только чат.</p><div id="pp-form">' + formHTML() + '</div>' + errP + '<button type="button" class="pp-btn pri" data-pp="send"' + dis + '>Отправить запрос</button>';
   } else if (st.view === 'req') {
-    title = 'Запрос от @' + lg;
+    title = 'Запрос от ' + lg;
     const mine = openList(st.perms);
-    body = '<p class="pp-t">@' + esc(lg) + ' хочет добавить вас в друзья' + (mine ? ' и открывает вам: ' + esc(mine) : ' (разделы вам не открывает)') + '.</p><p class="pp-t">Настройте, что откроете ему вы. По умолчанию всё закрыто: можно принять только в друзья.</p><div id="pp-form">' + formHTML() + '</div>' + errP + '<button type="button" class="pp-btn pri" data-pp="accept"' + dis + '>Принять</button><button type="button" class="pp-btn bad" data-pp="decline"' + dis + '>Отклонить</button>';
+    body = '<p class="pp-t">' + esc(lg) + ' хочет добавить вас в друзья' + (mine ? ' и открывает вам: ' + esc(mine) : ' (разделы вам не открывает)') + '.</p><p class="pp-t">Настройте, что откроете ему вы. По умолчанию всё закрыто: можно принять только в друзья.</p><div id="pp-form">' + formHTML() + '</div>' + errP + '<button type="button" class="pp-btn pri" data-pp="accept"' + dis + '>Принять</button><button type="button" class="pp-btn bad" data-pp="decline"' + dis + '>Отклонить</button>';
   } else if (st.view === 'edit') {
-    title = 'Доступы @' + lg;
+    title = 'Доступы ' + lg;
     if (!st.form) body = '<p class="pp-t">Загрузка…</p>' + errP;
     else {
       const sh = FL && (FL.shared || []).find(x => x.login.toLowerCase() === lg.toLowerCase());
       const theirs = sh ? openList(sh.perms) : '';
-      const lead = r.k === 'out' ? '@' + esc(lg) + ' ещё не принял запрос: доступы вступят в силу после принятия, а пока доступен только чат.' : (theirs ? '@' + esc(lg) + ' открывает вам: ' + esc(theirs) + '.' : '@' + esc(lg) + ' не открывает вам разделы.');
-      body = '<p class="pp-t">' + lead + '</p><p class="pp-t">Что открыто @' + esc(lg) + ' у вас:</p><div id="pp-form">' + formHTML() + '</div>' + errP + '<button type="button" class="pp-btn pri" data-pp="save"' + dis + '>Сохранить</button><button type="button" class="pp-btn bad" data-pp="fdel" data-login="' + esc(lg) + '">' + (r.k === 'out' ? 'Отозвать запрос' : 'Удалить из друзей') + '</button>';
+      const lead = r.k === 'out' ? esc(lg) + ' ещё не принял запрос: доступы вступят в силу после принятия, а пока доступен только чат.' : (theirs ? esc(lg) + ' открывает вам: ' + esc(theirs) + '.' : esc(lg) + ' не открывает вам разделы.');
+      body = '<p class="pp-t">' + lead + '</p><p class="pp-t">Что открыто у вас для ' + esc(lg) + ':</p><div id="pp-form">' + formHTML() + '</div>' + errP + '<button type="button" class="pp-btn pri" data-pp="save"' + dis + '>Сохранить</button><button type="button" class="pp-btn bad" data-pp="fdel" data-login="' + esc(lg) + '">' + (r.k === 'out' ? 'Отозвать запрос' : 'Удалить из друзей') + '</button>';
     }
   } else {
     const intro = {
-      friend: ['Удалить @' + lg, 'Удалить @' + lg + ' из друзей? Доступы между вами закроются у обоих, группа удалится, переписка очистится.'],
-      out: ['Отозвать запрос', 'Отозвать запрос в друзья @' + lg + '? Он исчезнет, доступы не откроются, переписка очистится.'],
-      in: ['Отклонить запрос', 'Отклонить запрос @' + lg + '? Доступы не откроются, переписка очистится.'],
-      none: ['Удалить чат @' + lg, 'Удалить переписку с @' + lg + '?']
+      friend: ['Удалить ' + lg, 'Удалить ' + lg + ' из друзей? Доступы между вами закроются у обоих, группа удалится, переписка очистится.'],
+      out: ['Отозвать запрос', 'Отозвать запрос в друзья пользователю ' + lg + '? Он исчезнет, доступы не откроются, переписка очистится.'],
+      in: ['Отклонить запрос', 'Отклонить запрос пользователя ' + lg + '? Доступы не откроются, переписка очистится.'],
+      none: ['Удалить чат ' + lg, 'Удалить переписку с пользователем ' + lg + '?']
     }[r.k];
     title = intro[0];
     body = '<p class="pp-t">' + esc(intro[1]) + ' Выберите, у кого удалить чат:</p>' + errP +
-      '<button type="button" class="pp-btn bad" data-pp="delme"' + dis + '>Удалить только у меня</button><p class="pp-s">Переписка исчезнет только у вас, у @' + esc(lg) + ' останется история.</p>' +
-      '<button type="button" class="pp-btn bad" data-pp="delboth"' + dis + '>Удалить у обоих</button><p class="pp-s">Переписка удалится у вас и у @' + esc(lg) + '.</p>' +
+      '<button type="button" class="pp-btn bad" data-pp="delme"' + dis + '>Удалить только у меня</button><p class="pp-s">Переписка исчезнет только у вас, у ' + esc(lg) + ' останется история.</p>' +
+      '<button type="button" class="pp-btn bad" data-pp="delboth"' + dis + '>Удалить у обоих</button><p class="pp-s">Переписка удалится у вас и у ' + esc(lg) + '.</p>' +
       '<button type="button" class="pp-btn" data-pp="cancel">Отмена</button>';
   }
   p.innerHTML = '<div class="pp-head"><button type="button" class="pp-back" data-pp="back" aria-label="Назад">' + BACK + '</button><div class="pp-title">' + esc(title) + '</div></div><div class="pp-body">' + body + '</div>';
@@ -367,10 +401,10 @@ async function submit(kind) {
         const s = (l.sharing || []).find(x => x.login.toLowerCase() === lg.toLowerCase());
         if (s) await req('/api/friends/groups/assign', {access_id: s.id, group_id: gid});
       }
-      st.flash = 'Запрос отправлен @' + lg + '. Пока он не принят, доступен только чат.';
+      st.flash = 'Запрос отправлен пользователю ' + lg + '. Пока он не принят, доступен только чат.';
     } else if (kind === 'accept') {
       await req('/api/friends/accept', {id: st.reqId, perms: f.perms, days, chat: true, group_id: gid || null});
-      st.flash = 'Вы теперь друзья с @' + lg + '.';
+      st.flash = 'Вы теперь друзья с ' + lg + '.';
     } else if (kind === 'save') {
       await req('/api/friends/update', {id: st.sid, perms: f.perms, days, chat: f.chat});
       await req('/api/friends/groups/assign', {access_id: st.sid, group_id: gid || null});
@@ -460,6 +494,7 @@ function watch() {
   if (!page) return;
   if (obsPage !== page) {
     obsPage = page;
+    new MutationObserver(stripAt).observe(page, {childList: true, subtree: true});
     let q = 0;
     new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; sync(); }); }).observe(page, {childList: true, subtree: true});
   }

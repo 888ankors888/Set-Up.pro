@@ -12,7 +12,7 @@ clean();
 'use strict';
 if (window.__setupChatNavLoader) return;
 window.__setupChatNavLoader = true;
-['chat-nav.js?v=5', 'chat-people.js?v=3'].forEach(src => {
+['chat-nav.js?v=5', 'chat-people.js?v=4'].forEach(src => {
   const s = document.createElement('script');
   s.src = src;
   s.defer = true;
