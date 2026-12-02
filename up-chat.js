@@ -79,17 +79,23 @@ const openAccount = async nm => {
     if (f.reason) { say(REASON[f.reason] || 'Доступ недоступен'); return; }
     const d = document.getElementById('ff-sheet');
     if (!d) return;
-    const b = document.createElement('button');
-    b.type = 'button'; b.hidden = true;
-    b.setAttribute('data-fd', 'enter:' + f.id);
-    d.append(b); b.click();
-    setTimeout(() => b.remove(), 0);
+    const back = document.getElementById('fd-cin') ? d.querySelector('.fp-x') : null;
+    if (back) back.click();
+    const t0 = Date.now();
+    const tryEnter = () => {
+      const sw = Array.from(d.querySelectorAll('.fd-sw')).find(s => String(s.getAttribute('data-login') || '').toLowerCase() === nm.toLowerCase());
+      const go = sw && sw.querySelector('.fd-go[data-fd^="enter:"]');
+      if (go && !go.disabled) { go.click(); return; }
+      if (Date.now() - t0 > 4000) { say('Не удалось войти: доступ недоступен на вашем тарифе или ещё загружается'); return; }
+      setTimeout(tryEnter, 150);
+    };
+    setTimeout(tryEnter, back ? 250 : 0);
   } catch (e) { say('Не удалось открыть аккаунт, попробуйте ещё раз'); }
 };
 document.addEventListener('click', e => {
   const t = e.target;
   if (!t || !t.closest) return;
-  if (t.closest('.fd-cb')) return;
+  if (t.closest('.fd-cb') || t.closest('.fd-go')) return;
   if (t.closest('#ff-sheet .up-plus')) { e.preventDefault(); e.stopPropagation(); if (pop) closePop(); else openPop(); return; }
   const pa = t.closest('#up-plus-pop [data-upp]');
   if (pa) {
