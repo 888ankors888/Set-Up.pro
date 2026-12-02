@@ -3,8 +3,6 @@
 'use strict';
 if (window.__setupUpChatUi) return;
 window.__setupUpChatUi = true;
-const API = 'https://food-pro-api.onrender.com';
-const authNow = () => { try { return JSON.parse(localStorage.getItem('setup_auth')); } catch (e) { return null; } };
 const css = document.createElement('style');
 css.id = 'setup-up-chat-css';
 css.textContent = ['#ff-sheet{top:calc(var(--ff-top,0px) + 20px)!important;left:12px!important;right:12px!important;bottom:calc(var(--ff-bottom,0px) + 12px)!important;width:auto!important;border-radius:22px!important}',
@@ -31,7 +29,6 @@ const PLUS = svg("<path d='M12 5v14M5 12h14'/>");
 const PHOTO = svg("<rect x='3' y='5' width='18' height='14' rx='3'/><circle cx='9' cy='10' r='1.6'/><path d='M4 17l5-5 4 4 3-3 4 4'/>");
 const VIDEO = svg("<rect x='3' y='6' width='13' height='12' rx='3'/><path d='M16 10l5-3v10l-5-3z'/>");
 const say = m => { try { toast(m); } catch (e) {} };
-const REASON = { expired: 'Срок доступа истёк', owner_not_pro: 'Доступ приостановлен: у друга нет Pro' };
 let curName = '';
 let tStart = 0, tx = 0, ty = 0, moved = false, lastEnd = 0, lastTap = true, pop = null;
 document.addEventListener('touchstart', e => { const t = e.touches[0]; tStart = Date.now(); tx = t.clientX; ty = t.clientY; moved = false; }, {passive: true, capture: true});
@@ -66,31 +63,25 @@ const pickFile = kind => {
   inp.onchange = () => { if (inp.files && inp.files.length) say('Отправка фото и видео в чате пока не поддерживается сервером'); };
   inp.click();
 };
-const openAccount = async nm => {
-  const a = authNow();
-  if (!a || !nm) { say('Не удалось определить пользователя'); return; }
-  try {
-    const r = await fetch(API + '/api/friends/list', {headers: {Authorization: 'Bearer ' + a.token}});
-    const j = await r.json();
-    if (!r.ok) throw new Error('list');
-    const f = (j.shared || []).find(x => String(x.login).toLowerCase() === nm.toLowerCase());
-    const p = f && f.perms ? f.perms : {};
-    if (!f || !(p.food > 0 || p.sport > 0 || p.habits > 0 || p.profile > 0)) { say('@' + nm + ' не открыл вам доступ к своему аккаунту'); return; }
-    if (f.reason) { say(REASON[f.reason] || 'Доступ недоступен'); return; }
-    const d = document.getElementById('ff-sheet');
-    if (!d) return;
-    const back = document.getElementById('fd-cin') ? d.querySelector('.fp-x') : null;
-    if (back) back.click();
-    const t0 = Date.now();
-    const tryEnter = () => {
-      const sw = Array.from(d.querySelectorAll('.fd-sw')).find(s => String(s.getAttribute('data-login') || '').toLowerCase() === nm.toLowerCase());
-      const go = sw && sw.querySelector('.fd-go[data-fd^="enter:"]');
-      if (go && !go.disabled) { go.click(); return; }
-      if (Date.now() - t0 > 4000) { say('Не удалось войти: доступ недоступен на вашем тарифе или ещё загружается'); return; }
-      setTimeout(tryEnter, 150);
-    };
-    setTimeout(tryEnter, back ? 250 : 0);
-  } catch (e) { say('Не удалось открыть аккаунт, попробуйте ещё раз'); }
+const openAccount = nm => {
+  const d = document.getElementById('ff-sheet');
+  if (!nm || !d) { say('Не удалось определить пользователя'); return; }
+  say('Открываю аккаунт @' + nm + '…');
+  const back = document.getElementById('fd-cin') ? d.querySelector('.fp-x') : null;
+  if (back) back.click();
+  const t0 = Date.now();
+  const tryEnter = () => {
+    const sw = Array.from(d.querySelectorAll('.fd-sw')).find(s => String(s.getAttribute('data-login') || '').toLowerCase() === nm.toLowerCase());
+    const go = sw && sw.querySelector('.fd-go[data-fd^="enter:"]');
+    if (go) {
+      if (go.disabled) { say('Доступ к аккаунту @' + nm + ' сейчас недоступен'); return; }
+      go.click();
+      return;
+    }
+    if (Date.now() - t0 > 6000) { say('@' + nm + ' не открыл вам доступ к аккаунту, либо список ещё не загрузился'); return; }
+    setTimeout(tryEnter, 150);
+  };
+  setTimeout(tryEnter, back ? 250 : 0);
 };
 document.addEventListener('click', e => {
   const t = e.target;
