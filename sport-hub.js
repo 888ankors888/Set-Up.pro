@@ -407,6 +407,31 @@ function dayItems(h, d, w) {
   return items;
 }
 const RC = {ex:'#b8ff2c', tm:'#38e8ff', kc:'#ff9f43'};
+const MIC = {
+  chest:'<path d="M3 9c3-3 6-3 9 0 3-3 6-3 9 0v4c-3 3-6 3-9 0-3 3-6 3-9 0z"/><path d="M12 9v4"/>',
+  back:'<path d="M12 3L3.5 8 7 20h10l3.5-12z"/><path d="M12 3v17M7.5 11h9"/>',
+  shoulders:'<path d="M3 15c0-5 4-9 9-9s9 4 9 9"/><path d="M7 15v5M17 15v5M12 6v4"/>',
+  arms:'<path d="M5 18c-1-5 1-9 6-10h4a3.5 3.5 0 010 7h-3v4"/><path d="M9 12.5c1 1 3 1 4 0"/>',
+  legs:'<path d="M8.5 3h7l-1 9 1.2 9h-3.4L12 13l-.3 8H8.3l1.2-9z"/>',
+  abs:'<rect x="7.5" y="3.5" width="9" height="17" rx="3"/><path d="M7.5 9h9M7.5 14.5h9M12 3.5v17"/>',
+  glutes:'<path d="M5 9c0-3.5 4-4.5 7-1.5 3-3 7-2 7 1.5 0 5-3.5 8-7 10-3.5-2-7-5-7-10z"/><path d="M12 7.5v3"/>'
+};
+const micon = (g, sz) => `<svg viewBox="0 0 24 24" width="${sz || 20}" height="${sz || 20}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${MIC[g] || MIC.chest}</svg>`;
+function dayDone(h, d) {
+  const out = [];
+  const add = (name, g, sets, total) => {
+    const ws = sets.filter(z => z.type !== 'w'), arr = ws.length ? ws : sets; if (!arr.length) return;
+    const cnt = arr.length; if (total && cnt / total < 0.55) return;
+    out.push({name, g, n:cnt, w:Math.round(arr.reduce((a, z) => a + num(z.weight), 0) / cnt * 2) / 2, r:Math.round(arr.reduce((a, z) => a + num(z.reps), 0) / cnt)});
+  };
+  h.sessions.filter(x => x.date === d && !(sess && sess.dash && sess.id === x.id)).forEach(x => x.exercises.forEach(e => add(e.name, e.muscles[0], e.sets, e.total)));
+  if (sess && sess.date === d && (!sess.dash || dayList(h, d).includes(sess.workoutId))) sess.exercises.forEach(e => { if (exOk(e)) add(e.name, e.muscles[0], e.sets.filter(z => z.done), 0); });
+  return out;
+}
+function exBadges(list) {
+  if (!list.length) return '';
+  return `<div style="display:flex;flex-direction:column;gap:8px;margin-top:14px"><div class="sh-lbl" style="margin:0">Выполнено</div>` + list.map(x => { const c = gc(x.g); return `<div class="sh-row" style="gap:12px;padding:9px 12px;border-radius:16px;border:1px solid ${c}77;background:linear-gradient(100deg,${c}2b,${c}0d);box-shadow:0 0 14px ${c}22"><span style="flex:none;width:40px;height:40px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;color:#06130f;background:${c};box-shadow:0 0 12px ${c}88">${micon(x.g, 22)}</span><div style="min-width:0;flex:1"><div style="font-weight:700;font-size:14.5px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.name)}</div><div style="font-size:12px;color:${c};font-weight:700">${GROUPS[x.g] || ''}</div></div><div style="flex:none;text-align:right;line-height:1.25"><div style="font-weight:800;font-size:15px;color:${c}">${x.n} ${plural(x.n, 'подход', 'подхода', 'подходов')}</div><div class="sh-mu" style="font-size:12px">${x.w ? 'ср. ' + x.w + ' кг' : 'свой вес'} · ${x.r} повт.</div></div></div>`; }).join('') + `</div>`;
+}
 function dayTime(h, d, w) {
   let done = h.sessions.filter(x => x.date === d && !(sess && sess.dash && sess.id === x.id)).reduce((a, x) => a + (x.minutes || 0), 0);
   if (sess && sess.date === d && (!sess.dash || dayList(h, d).includes(sess.workoutId))) done += sess.dash ? ((swMs() >= 30000 || sessSets(sess) > 0) ? dashMin() : 0) : Math.max(0, Math.round((Date.now() - sess.startedAt) / 6e4));
@@ -417,8 +442,8 @@ function ringSvg(items, tm) {
   const S0 = 240, cx = 120, SW = 15, n = items.length, dn = items.filter(x => x.done).length;
   const rad = [104, 82, 60], C = r => 2 * Math.PI * r;
   const track = r => `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="#1f2a26" stroke-width="${SW}"/>`;
-  const arc = (r, p, col) => p > 0 ? `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${col}" stroke-width="${SW}" stroke-linecap="round" stroke-dasharray="${Math.max(1, C(r) * Math.min(1, p) - (p < 1 ? 0 : 0))} ${C(r)}" transform="rotate(-90 ${cx} ${cx})" style="filter:drop-shadow(0 0 5px ${col}99)"/>` : '';
-  let o = `<svg viewBox="0 0 ${S0} ${S0}" style="width:100%;max-width:250px;height:auto;flex:1 1 auto;display:block">` + track(rad[0]) + track(rad[1]) + track(rad[2]);
+  const arc = (r, p, col) => p > 0 ? `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${col}" stroke-width="${SW}" stroke-linecap="round" stroke-dasharray="${Math.max(1, C(r) * Math.min(1, p))} ${C(r)}" transform="rotate(-90 ${cx} ${cx})" style="filter:drop-shadow(0 0 5px ${col}99)"/>` : '';
+  let o = `<svg viewBox="0 0 ${S0} ${S0}" style="width:100%;max-width:270px;height:auto;display:block;margin:0 auto">` + track(rad[0]) + track(rad[1]) + track(rad[2]);
   if (n) { const r = rad[0], Cc = C(r), gap = n > 1 ? 9 : 0, seg = Cc / n; items.forEach((it, i) => { if (!it.done) return; o += `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${RC.ex}" stroke-width="${SW}" stroke-linecap="round" stroke-dasharray="${Math.max(2, seg - gap)} ${Cc}" transform="rotate(${-90 + i * 360 / n + gap / 2 / r * 57.3} ${cx} ${cx})" style="filter:drop-shadow(0 0 5px ${RC.ex}99)"/>`; }); }
   const tp = tm.plan ? Math.min(1, tm.done / tm.plan) : (tm.done > 0 ? 1 : 0);
   o += arc(rad[1], tp, RC.tm) + arc(rad[2], tp, RC.kc);
@@ -430,9 +455,10 @@ function hero(h, w, d) {
   const chip = !n ? (planOf(h, d) === 'rest' ? 'День отдыха' : 'Нет упражнений') : left ? 'Осталось: ' + left : 'Всё выполнено';
   const stat = (col, lab, val, sub) => `<div style="flex:1;min-width:0;text-align:center"><div class="sh-row" style="justify-content:center;gap:6px"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${col};box-shadow:0 0 8px ${col}"></i><span class="sh-mu" style="font-size:12px">${lab}</span></div><div style="font-size:18px;font-weight:800;line-height:1.25;color:${col}">${val}</div><div class="sh-mu" style="font-size:12px">${sub}</div></div>`;
   return `<div class="sh-card sh-hero"><div class="sh-row sh-sb sh-wrap" style="margin-bottom:10px"><h2 class="sh-h" style="font-size:22px">Тренировки дня</h2><span class="sh-chip" style="padding:8px 14px">${chip}</span></div>
-  <div class="sh-row sh-sb" style="gap:10px;align-items:center">${ringSvg(items, tm)}
-  <button data-act="addmenu" style="display:flex;flex-direction:column;align-items:center;gap:8px;flex:none;width:92px;color:var(--lime);font-weight:800;text-align:center;line-height:1.2;font-size:13px"><span style="width:76px;height:76px;border-radius:50%;border:3px solid var(--lime);box-shadow:0 0 18px rgba(184,255,44,.45),inset 0 0 14px rgba(184,255,44,.2);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#b8ff2c" stroke-width="2.6" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg></span>Добавить тренировку</button></div>
+  ${ringSvg(items, tm)}
   <div class="sh-row" style="gap:8px;margin-top:12px">${stat(RC.ex, 'Упражнения', dn + ' / ' + n, left ? 'осталось ' + left : 'готово')}${stat(RC.tm, 'Время', tm.done + ' мин', tm.plan ? 'из ' + tm.plan + ' мин' : 'по факту')}${stat(RC.kc, 'Калории', kDone + ' ккал', kPlan ? 'из ' + kPlan + ' ккал' : 'сожжено')}</div>
+  ${exBadges(dayDone(h, d))}
+  <button data-act="addmenu" class="sh-row" style="gap:12px;width:100%;margin-top:14px;padding:10px 14px;border-radius:18px;border:1.5px solid var(--lime);color:var(--lime);font-weight:800;justify-content:center;box-shadow:0 0 16px rgba(184,255,44,.25),inset 0 0 12px rgba(184,255,44,.12)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#b8ff2c" stroke-width="2.6" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg>Добавить тренировку</button>
   <div class="sh-row" style="margin-top:12px"><button class="sh-chip" data-act="progress">↗ Прогресс и PR</button></div></div>`;
 }
 
