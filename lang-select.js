@@ -3,6 +3,13 @@
 'use strict';
 if (window.__setupLangSelect) return;
 window.__setupLangSelect = true;
+if (!window.SetUpI18n && !document.querySelector('script[data-setup-i18n]')) {
+  const sc = document.createElement('script');
+  sc.src = 'i18n.js?v=2';
+  sc.dataset.setupI18n = '1';
+  sc.onload = () => window.dispatchEvent(new CustomEvent('setup-lang'));
+  document.head.append(sc);
+}
 const KEY = 'setup_lang';
 const LANGS = [
   ['ru', 'Русский'], ['en', 'Английский (English)']
