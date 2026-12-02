@@ -269,7 +269,7 @@ function habitState() {
 
 /* ---------- состояние UI ---------- */
 let lastDay = '', root = null, sess = (() => { const x = loadSess(); if (x && (Date.now() - (x.startedAt || 0) > 12 * 36e5 || (x.dash && x.date !== todayS()))) { try { localStorage.removeItem(SKEY); } catch (e) {} return null; } return x; })(), ticker = null, wasVisible = false;
-const ui = {screen: sess && !sess.dash ? 'workout' : 'dash', sel: null, body: 'front', muscle: null, day: (new Date().getDay() + 6) % 7, modal: null, draft: null, q: '', aq: '', ap: null, libm: 'all', ptab: 'ready', np: {name:'', sel:[], cfg:{}, edit:null}, pg: 'all', cfg: null, pv: null, back: null, result: null, ai: {goal:'hyper',eq:'gym',min:45,focus:[]}};
+const ui = {screen: sess && !sess.dash ? 'workout' : 'dash', swk: null, sel: null, body: 'front', muscle: null, day: (new Date().getDay() + 6) % 7, modal: null, draft: null, q: '', aq: '', ap: null, libm: 'all', ptab: 'ready', np: {name:'', sel:[], cfg:{}, edit:null}, pg: 'all', cfg: null, pv: null, back: null, result: null, ai: {goal:'hyper',eq:'gym',min:45,focus:[]}};
 const userTier = () => { let au = null; try { au = JSON.parse(localStorage.getItem('setup_auth')); } catch (e) {} if (!au || !au.token) return 'guest'; try { const o = JSON.parse(sessionStorage.getItem('setup_plan_cache') || 'null'); return (o && o.d && o.d.tier) || 'unknown'; } catch (e) { return 'unknown'; } };
 const mode = () => hub().mode;
 
@@ -363,6 +363,17 @@ function cleanGhostSess() {
     if (ghost) { sess = null; saveSess(); ui.screen = 'dash'; ui.dopen = null; ui.swOpen = false; }
   } catch (e) {}
 }
+const exRatio = e => { const ws = e.sets.filter(z => z.type !== 'w'), arr = ws.length ? ws : e.sets; return arr.length ? arr.filter(z => z.done).length / arr.length : 0; };
+const exOk = e => exRatio(e) >= 0.55;
+const SWI_PLUS = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+const SWI_DEL = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
+const swAct = k => ui.swk === k ? `<div class="sh-swact" style="position:absolute;right:8px;top:8px;z-index:5;display:flex;gap:8px;padding:6px;border-radius:16px;background:rgba(6,19,15,.96);border:1px solid rgba(184,255,44,.4);box-shadow:0 6px 18px rgba(0,0,0,.5)"><button class="sh-sq" data-act="exaset" data-k="${k}" title="Добавить подход" aria-label="Добавить подход" style="width:44px;height:44px;line-height:0;display:inline-flex;align-items:center;justify-content:center;color:var(--lime,#b8ff2c)">${SWI_PLUS}</button><button class="sh-sq" data-act="exdel" data-k="${k}" title="Удалить упражнение" aria-label="Удалить упражнение" style="width:44px;height:44px;line-height:0;display:inline-flex;align-items:center;justify-content:center;color:#ff6b6b">${SWI_DEL}</button></div>` : '';
+const SWSTY = 'touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none';
+let swG = null, swSupp = 0;
+function swOpenK(k) { ui.swk = k; swSupp = Date.now(); try { navigator.vibrate && navigator.vibrate(15); } catch (e) {} paint(true); }
+function swStart(ev) { const el = ev.target.closest && ev.target.closest('[data-swk]'); if (!el || !root.contains(el) || ev.target.closest('button,a,input,textarea,select')) { swG = null; return; } const p = ev.touches[0]; swG = {k:el.dataset.swk, x:p.clientX, y:p.clientY, fired:false}; swG.t = setTimeout(() => { if (swG && !swG.fired) { swG.fired = true; swOpenK(swG.k); } }, 520); }
+function swMove(ev) { if (!swG) return; const p = ev.touches[0], dx = p.clientX - swG.x, dy = p.clientY - swG.y; if (Math.abs(dx) > 12 || Math.abs(dy) > 12) clearTimeout(swG.t); if (!swG.fired && dx < -45 && Math.abs(dy) < 30) { swG.fired = true; clearTimeout(swG.t); swOpenK(swG.k); } }
+function swEnd() { if (swG) { clearTimeout(swG.t); swG = null; } }
 const dropPrimary = (x, d) => { const ex = x.extra[d]; if (ex && ex.length) { x.dated[d] = ex.shift(); if (!ex.length) delete x.extra[d]; } else x.dated[d] = 'rest'; };
 const assignDate = (id) => { const d = selDay(); setHub(h => { addToDay(h, d, id); }); };
 const isFuture = () => selDay() > todayS();
@@ -386,10 +397,10 @@ function dayCard(h, d) {
 }
 function dayItems(h, d, w) {
   const items = [];
-  h.sessions.filter(x => x.date === d && !(sess && sess.dash && sess.id === x.id)).forEach(x => x.exercises.forEach(e => items.push({g:e.muscles[0],done:true})));
+  h.sessions.filter(x => x.date === d && !(sess && sess.dash && sess.id === x.id)).forEach(x => { x.exercises.forEach(e => items.push({g:e.muscles[0],done:!e.total || ((e.sets.filter(z => z.type !== 'w').length || e.sets.length) / e.total >= 0.55)})); (x.missG || []).forEach(g => items.push({g,done:false})); });
   if (d === todayS()) {
     const doneToday = h.sessions.some(x => x.date === d && x.workoutId === (w && w.id));
-    if (sess && sess.date === d && (!sess.dash || dayList(h, d).includes(sess.workoutId))) sess.exercises.forEach(e => items.push({g:e.muscles[0],done:e.sets.length > 0 && e.sets.every(z => z.done)}));
+    if (sess && sess.date === d && (!sess.dash || dayList(h, d).includes(sess.workoutId))) sess.exercises.forEach(e => items.push({g:e.muscles[0],done:exOk(e)}));
     else if (w && !doneToday) w.exercises.forEach(e => items.push({g:e.muscles[0],done:false}));
   }
   if (d > todayS() && w) { const pv = planOf(h, d), pw = pv && pv !== 'rest' ? h.workouts.find(x => x.id === pv) : null; if (pw) pw.exercises.forEach(e => items.push({g:e.muscles[0],done:false})); }
@@ -437,13 +448,13 @@ function dashList(w) {
       const st = (j, key, val) => `<span class="sh-row" style="gap:4px"><button class="sh-sq sm" data-act="dset" data-id="${w.id}" data-e="${i}" data-s="${j}" data-k="${key}" data-d="-1">−</button><b style="min-width:50px;text-align:center;font-size:13px">${val}</b><button class="sh-sq sm" data-act="dset" data-id="${w.id}" data-e="${i}" data-s="${j}" data-k="${key}" data-d="1">+</button></span>`;
       menu = `<div class="sh-dmenu">` + e.sets.map((z, j) => { if (z.type !== 'w') k++; return `<div class="sh-dset"><div class="sh-row sh-sb"><span class="sh-lbl" style="margin:0">${z.type === 'w' ? 'Разминка' : 'Подход ' + k}</span><button class="sh-dchk sm${z.done ? ' on' : ''}" data-act="dtog" data-id="${w.id}" data-e="${i}" data-s="${j}" aria-label="Подход выполнен">${z.done ? chkI(16) : ''}</button></div><div class="sh-row sh-sb" style="margin-top:6px">${st(j, 'w', num(z.weight) ? num(z.weight) + ' кг' : 'вес')}${st(j, 'r', Math.round(num(z.reps)) + ' пов.')}</div></div>`; }).join('') + `</div>`;
     }
-    return `<div class="sh-dx${done ? ' ok' : ''}" style="border-left:4px solid ${gc(e.muscles[0])}"><div class="sh-row sh-sb sh-dhead" data-act="dopen" data-id="${w.id}" data-e="${i}" style="gap:8px;cursor:pointer"><div style="min-width:0;flex:1"><div class="sh-h" style="font-size:16px">${esc(e.name)}</div><div class="sh-mu">${gtxt(e.muscles[0])} · ${ns.length} × ${r}${wt ? ' · ' + wt + ' кг' : ''}</div></div><span class="sh-row" style="gap:6px;flex:none">${ytBtn(e.name)}<button class="sh-dchk${done ? ' on' : ''}" data-act="dchk" data-id="${w.id}" data-e="${i}" aria-label="Упражнение выполнено">${done ? chkI(20) : ''}</button></span></div>${menu}</div>`;
+    return `<div class="sh-dx${done ? ' ok' : ''}" style="border-left:4px solid ${gc(e.muscles[0])};position:relative"><div class="sh-row sh-sb sh-dhead" data-act="dopen" data-swk="d|${w.id}|${i}" data-id="${w.id}" data-e="${i}" style="gap:8px;cursor:pointer;${SWSTY}"><div style="min-width:0;flex:1"><div class="sh-h" style="font-size:16px">${esc(e.name)}</div><div class="sh-mu">${gtxt(e.muscles[0])} · ${ns.length} × ${r}${wt ? ' · ' + wt + ' кг' : ''}</div></div><span class="sh-row" style="gap:6px;flex:none">${ytBtn(e.name)}<button class="sh-dchk${done ? ' on' : ''}" data-act="dchk" data-id="${w.id}" data-e="${i}" aria-label="Упражнение выполнено">${done ? chkI(20) : ''}</button></span></div>${menu}${swAct('d|' + w.id + '|' + i)}</div>`;
   }).join('');
   return sw + rows;
 }
 const allDone = ss => ss.exercises.length > 0 && ss.exercises.every(e => e.sets.length && e.sets.every(z => z.done));
 function dashBtn(w) {
-  const ss = dSess(w), n = ss ? ss.exercises.filter(e => e.sets.length && e.sets.every(z => z.done)).length : 0, dn = ss ? sessSets(ss) : 0, all = !!ss && allDone(ss), on = !!ss && (ss.saved || dn > 0), lab = ss && ss.saved ? 'Тренировка выполнена ✓' : all ? 'Тренировка выполнена' : 'Завершить тренировку';
+  const ss = dSess(w), n = ss ? ss.exercises.filter(exOk).length : 0, dn = ss ? sessSets(ss) : 0, all = !!ss && allDone(ss), on = !!ss && (ss.saved || dn > 0), lab = ss && ss.saved ? 'Тренировка выполнена ✓' : all ? 'Тренировка выполнена' : 'Завершить тренировку';
   const ai = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.8L18.6 9.6l-4.8 1.8L12 16.2l-1.8-4.8-4.8-1.8 4.8-1.8L12 3Z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/></svg>';
   return `<p class="sh-mu" style="margin:10px 0 8px">Выполнено упражнений: ${n} из ${w.exercises.length}${ss && ss.saved ? ' · сохранено' : ''}</p><div class="sh-row" style="gap:8px"><button class="sh-btn big${on ? '' : ' ghost'}" style="flex:1;margin:0" data-act="dfin" data-id="${w.id}">${lab}</button><button class="sh-sq sh-aibtn${ss && ss.review ? ' on' : ''}" data-act="rai" data-id="${w.id}" title="Разбор тренировки от ИИ" aria-label="Разбор тренировки от ИИ" style="width:56px;height:56px;flex:none;border-radius:16px;color:var(--lime)">${ai}</button></div>`;
 }
@@ -562,7 +573,7 @@ function workoutScreen() {
   if (sess.ai) o += `<div class="sh-ai"><b>Автокоррекция</b><p style="margin:4px 0 10px">Подход выполнен до отказа. Снизить вес следующего подхода до ${sess.ai.w} кг?</p><div class="sh-row"><button class="sh-btn" data-act="aiy">Снизить</button><button class="sh-btn ghost" data-act="ain">Оставить</button></div></div>`;
   sess.exercises.forEach((ex, ei) => {
     const prev = prevSets(h, ex.name), nov = pro ? '' : ' novice';
-    o += `<div class="sh-ex" style="border-left:4px solid ${gc(ex.muscles[0])}"><div class="sh-row sh-sb"><div style="min-width:0"><div class="sh-h" style="font-size:16px">${esc(ex.name)}</div><div class="sh-mu">${ex.muscles.map(gtxt).join(', ')}${pro ? ` · темп ${esc(ex.tempo)}` : ''}${pro && ex.oneRm ? ` · 1ПМ ${Math.round(ex.oneRm)} кг` : ''}</div></div><span class="sh-row" style="gap:6px;flex:none">${ytBtn(ex.name)}<button class="sh-chip" data-act="swap" data-e="${ei}">Занято / Болит</button></span></div>
+    o += `<div class="sh-ex" style="border-left:4px solid ${gc(ex.muscles[0])};position:relative">${swAct('s||' + ei)}<div class="sh-row sh-sb" data-swk="s||${ei}" style="${SWSTY}"><div style="min-width:0"><div class="sh-h" style="font-size:16px">${esc(ex.name)}</div><div class="sh-mu">${ex.muscles.map(gtxt).join(', ')}${pro ? ` · темп ${esc(ex.tempo)}` : ''}${pro && ex.oneRm ? ` · 1ПМ ${Math.round(ex.oneRm)} кг` : ''}</div></div><span class="sh-row" style="gap:6px;flex:none">${ytBtn(ex.name)}<button class="sh-chip" data-act="swap" data-e="${ei}">Занято / Болит</button></span></div>
     <div class="sh-hd${nov}"><span>${pro ? 'Тип' : '№'}</span><span>Пред.</span><span>Вес</span><span>Повт.</span>${pro ? '<span>RIR</span>' : ''}<span></span></div>`;
     ex.sets.forEach((s, si) => {
       const pv = prev && prev[Math.min(si, prev.length - 1)]; const wi = ex.sets.slice(0, si + 1).filter(x => x.type !== 'w').length;
@@ -903,7 +914,7 @@ function saveSessEdit() { const d = ui.sdraft; d.exercises.forEach(x => { x.sets
 function finish() {
   if (sess.dash) { if (sess.tm && sess.tm.since) { sess.tm.acc += Date.now() - sess.tm.since; sess.tm.since = null; } const m0 = dashMin(); sess.startedAt = Date.now() - m0 * 6e4; }
   const min = Math.max(1, Math.round((Date.now() - sess.startedAt) / 6e4)), ton = sessTon(sess), kcal = kcalOf(min), total = sessSets(sess);
-  const rec = {id:sess.id,workoutId:sess.workoutId,title:sess.title,date:sess.date,startedAt:sess.startedAt,endedAt:Date.now(),minutes:min,review:sess.review || null, dash:!!sess.dash, pr:sess.dash ? wProg(sess).filter(x => x.pr).map(x => x.name) : [], timeSrc:sess.dash ? (swMs() >= 30000 ? 'timer' : 'plan') : 'clock', exercises:sess.exercises.map(e => ({name:e.name,muscles:e.muscles,sets:doneSets(e).map(s => ({type:s.type,weight:num(s.weight),reps:Math.round(num(s.reps)),rir:Math.round(num(s.rir))}))})).filter(e => e.sets.length)};
+  const rec = {id:sess.id,workoutId:sess.workoutId,title:sess.title,date:sess.date,startedAt:sess.startedAt,endedAt:Date.now(),minutes:min,review:sess.review || null, dash:!!sess.dash, pr:sess.dash ? wProg(sess).filter(x => x.pr).map(x => x.name) : [], timeSrc:sess.dash ? (swMs() >= 30000 ? 'timer' : 'plan') : 'clock', exercises:sess.exercises.map(e => ({name:e.name,muscles:e.muscles,total:(e.sets.filter(z => z.type !== 'w').length || e.sets.length),sets:doneSets(e).map(s => ({type:s.type,weight:num(s.weight),reps:Math.round(num(s.reps)),rir:Math.round(num(s.rir))}))})).filter(e => e.sets.length),missG:sess.exercises.filter(e => !doneSets(e).length).map(e => e.muscles[0])};
   setHub(h => { h.sessions = h.sessions.filter(x => x.id !== rec.id); h.sessions.push(rec); });
   syncEntries(rec);
   markHabit(false);
@@ -936,6 +947,8 @@ function newEx(name, groups, l) { return l ? mkEx(l) : {id:uid('e'),name,muscles
 
 function onClick(ev) {
   if (ev.target.closest && ev.target.closest('a.sh-yt')) return;
+  if (swSupp && Date.now() - swSupp < 700) { swSupp = 0; return; }
+  if (ui.swk && !(ev.target.closest && ev.target.closest('.sh-swact'))) { ui.swk = null; paint(true); return; }
   const t = ev.target.closest('[data-act]'); if (!t || !root.contains(t)) return;
   if (t.classList.contains('sh-modal') && ev.target !== t) return;
   const a = t.dataset.act, e = +t.dataset.e, s = +t.dataset.s, v = t.dataset.v, id = t.dataset.id;
@@ -1028,6 +1041,19 @@ function onClick(ev) {
       dropDaySessions(ids, d); setHub(x => { dropPrimary(x, d); }); clr(); toast2('Удалено из плана'); paint(true); break; }
     case 'delone': { const d = selDay(), h0 = hub(); dropDaySessions(sameIds(h0, planOf(h0, d)), d); setHub(x => { dropPrimary(x, d); }); ui.sel = null; ui.selDay = null; ui.modal = null; paint(true); toast2('Удалена тренировка на эту дату'); break; }
     case 'delall': { const d = selDay(), h0 = hub(); dropDaySessions(sameIds(h0, planOf(h0, d)), d); setHub(x => { const wid = planOf(x, d), ids = sameIds(x, wid); x.repeats = x.repeats.filter(r => !ids.includes(r.wid)); Object.keys(x.dated).forEach(k => { if (k >= d && ids.includes(x.dated[k])) delete x.dated[k]; }); Object.keys(x.plan).forEach(k => { if (ids.includes(x.plan[k])) x.plan[k] = 'rest'; }); dropPrimary(x, d); }); ui.sel = null; ui.selDay = null; ui.modal = null; paint(true); toast2('Удалены эта и все следующие тренировки'); break; }
+    case 'exaset': case 'exdel': { const [kd, kw, ki] = String(t.dataset.k || '').split('|'), i = +ki, del = a === 'exdel';
+      const ss = kd === 's' ? sess : dSess(hub().workouts.find(z => z.id === kw));
+      ui.swk = null;
+      if (ss && ss.exercises[i]) {
+        if (del) { if (ss.exercises.length < 2) { toast2('В тренировке должно остаться упражнение'); paint(true); break; } ss.exercises.splice(i, 1); ui.dopen = null; }
+        else { const L = ss.exercises[i].sets[ss.exercises[i].sets.length - 1]; ss.exercises[i].sets.push({id:uid('s'), type:'n', weight:L ? L.weight : 0, reps:L ? L.reps : 10, rir:2, done:false}); }
+        ss.saved = false; saveSess(); paint(true); break; }
+      if (kd === 'd') { const h0 = hub(), w0 = h0.workouts.find(z => z.id === kw);
+        if (!w0 || !w0.exercises[i]) { paint(true); break; }
+        if (del && w0.exercises.length < 2) { toast2('В тренировке должно остаться упражнение'); paint(true); break; }
+        setHub(h => { const w = h.workouts.find(z => z.id === kw); if (!w) return; if (del) { w.exercises.splice(i, 1); w.tags = [...new Set(w.exercises.flatMap(q => q.muscles))]; } else { const ex = w.exercises[i], L = ex.sets[ex.sets.length - 1]; ex.sets.push({id:uid('s'), type:'n', weight:L ? L.weight : 0, reps:L ? L.reps : 10, rir:2, done:false}); } });
+        ui.dopen = null; toast2(del ? 'Упражнение удалено' : 'Подход добавлен'); }
+      paint(true); break; }
     case 'upgrade': { try { if (userTier() === 'guest') { toast2('Войдите в аккаунт или создайте новый, затем выберите Pro'); window.scrollTo(0, 0); } else if (window.FoodPlan && window.FoodPlan.open) window.FoodPlan.open(); else toast2('Откройте «Мой тариф» и выберите Pro'); } catch (e) {} break; }
     case 'undate': setHub(h => { delete h.dated[selDay()]; }); paint(true); break;
     case 'repeat': { const h = hub(), x = h.sessions.find(z => z.id === id); if (!x) break; let w = h.workouts.find(z => z.id === x.workoutId); if (!w) { w = {id:uid('w'),title:x.title,src:'manual',tags:[...new Set(x.exercises.flatMap(e => e.muscles))],exercises:x.exercises.map(e => { const l = find(e.name) || {}; return {id:uid('e'),name:e.name,muscles:e.muscles,tempo:l.tempo || '2-0-1',restSec:l.rest || 90,sets:e.sets.map(z => ({id:uid('s'),type:z.type,weight:z.weight,reps:z.reps,rir:z.rir,done:false}))}; })}; setHub(hh => { hh.workouts.push(w); }); } if (isFuture()) { assignDate(w.id); toast2('Тренировка добавлена в план'); paint(true); } else { if (sess && !confirm('Текущая тренировка будет заменена. Продолжить?')) break; startSess(w); } break; }
@@ -1108,6 +1134,7 @@ function mount() {
   if (!root) {
     root = document.createElement('div'); root.id = 'sport-hub';
     root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('submit', onSubmit);
+    root.addEventListener('touchstart', swStart, {passive:true}); root.addEventListener('touchmove', swMove, {passive:true}); root.addEventListener('touchend', swEnd, {passive:true}); root.addEventListener('touchcancel', swEnd, {passive:true});
   }
   if (!sec.contains(root)) { sec.append(root); wasVisible = false; }
   const dnow = selDay(); const chg = lastDay && lastDay !== dnow; lastDay = dnow;
