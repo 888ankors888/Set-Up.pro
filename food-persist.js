@@ -6,7 +6,7 @@
 if (window.__foodPersist) return;
 window.__foodPersist = true;
 const MIRROR = ['setup_delivery_prefs', 'setup_grocery_prefs', 'setup_video_prefs', 'setup_fav_foods'];
-const EXC = /^(nt1|nt1_backup_local|sportHubFavs|setup_data_saved|setup_avatar|setup_auth|setup_sync_meta|setup_food_prefs_t|setup_extra_h)$/;
+const EXC = /^(nt1|nt1_backup_local|sportHubFavs|setup_data_saved|setup_avatar|setup_auth|setup_sync_meta|setup_food_prefs_t|setup_extra_h|setup_lang)$/;
 const T = 'setup_food_prefs_t', H = 'setup_extra_h';
 const MAX_ONE = 400000, MAX_ALL = 2500000;
 const DB = 'setup_persist', ST = 'kv';
