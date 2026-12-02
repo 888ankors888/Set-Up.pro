@@ -258,13 +258,20 @@ const avatar = login => {
   if (/^p:\d{1,3}$/.test(v)) { try { if (window.setupAvatar && window.setupAvatar.html) return window.setupAvatar.html(40, v); } catch (e) {} }
   return esc(String(login || '?').slice(0, 1).toUpperCase());
 };
+const findBtn = () => Array.from(document.querySelectorAll('#nav button, nav button')).find(x => x.dataset.setupDestination !== 'up' && /данн|цел|profile|goals/i.test((x.dataset.setupDestination || '') + ' ' + x.textContent.replace(/\s+/g, ' ')));
 const goProfile = () => {
-  const d = document.getElementById('ff-sheet');
-  if (d && d.open) d.close();
-  setTimeout(() => {
-    const b = Array.from(document.querySelectorAll('nav button')).find(x => /данн|цел/i.test(x.textContent.replace(/\s+/g, ' ')));
+  let n = 0;
+  const step = () => {
+    const b = findBtn();
     if (b) b.click();
-  }, 150);
+    n++;
+    setTimeout(() => {
+      const bb = findBtn();
+      const active = !!bb && (bb.classList.contains('on') || bb.getAttribute('aria-current') === 'page' || bb.getAttribute('aria-selected') === 'true');
+      if (n < 3 && bb && !active) step();
+    }, 500);
+  };
+  step();
 };
 document.addEventListener('click', e => {
   if (e.target && e.target.closest && e.target.closest('#ff-sheet .up-me')) { e.preventDefault(); e.stopPropagation(); goProfile(); }
