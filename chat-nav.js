@@ -1,5 +1,6 @@
 /* Раздел «Чат»: кнопка в нижнем меню после «Привычек», синий шар и выемка, отдельная страница со списком чатов и перепиской.
-   API то же, что у Up: /api/chat/threads, /api/chat/messages, /api/chat/send. */
+   API то же, что у Up: /api/chat/threads, /api/chat/messages, /api/chat/send.
+   Шар летит на «Чат» и с него по той же дуге (410 мс), что и между остальными пунктами; выемка меняется на 75% полёта. */
 (() => {
 'use strict';
 if (window.__setupChatNav) return;
@@ -60,7 +61,9 @@ const ICON_BUBBLE = '<g fill="none" stroke="#ffffff" stroke-linecap="round" stro
 const SEND_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>';
 const BACK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 
-let active = false, view = 'list', peer = '', lastId = 0, threads = [], unread = 0, avatars = null, query = '', msgIv = 0, thrIv = 0, savedOn = new Set(), enq = false, busy = false;
+let active = false, view = 'list', peer = '', lastId = 0, threads = [], unread = 0, avatars = null, query = '', msgIv = 0, thrIv = 0, savedOn = new Set(), enq = false, busy = false, inEnf = false;
+let hold = null, holdTm = 0;
+const FLY = 410;
 
 const getBar = () => document.querySelector('#nav .setup-wordnav');
 
@@ -126,65 +129,133 @@ function notchPaths(w, h, cx, habitsCx) {
     top: startD + ' ' + curve + ' ' + endD
   };
 }
+function dockPaths(bar) {
+  const svg = bar && bar.querySelector(':scope > .setup-dock-svg');
+  const ps = svg ? svg.querySelectorAll(':scope > path') : [];
+  return ps.length >= 2 ? ps : null;
+}
+function readD(bar) {
+  const ps = dockPaths(bar);
+  return ps ? {fill: ps[0].getAttribute('d') || '', top: ps[1].getAttribute('d') || ''} : null;
+}
+function writeD(bar, d) {
+  const ps = dockPaths(bar);
+  if (!ps || !d) return;
+  if (ps[0].getAttribute('d') !== d.fill) ps[0].setAttribute('d', d.fill);
+  if (ps[1].getAttribute('d') !== d.top) ps[1].setAttribute('d', d.top);
+}
+function notchAt(bar, cx) {
+  const w = bar.offsetWidth, h = bar.offsetHeight;
+  if (!(w > 0) || !(h > 0)) return null;
+  const tr = bar.querySelector(':scope > [data-setup-destination="tracker"]');
+  const hc = tr ? tr.offsetLeft + tr.offsetWidth / 2 : cx;
+  return notchPaths(w, h, cx, hc);
+}
+const orbVar = bar => { const v = parseFloat(bar && bar.style.getPropertyValue('--orb-x')); return isFinite(v) ? v : null; };
+function orbLive(bar) {
+  const orb = bar && bar.querySelector(':scope > .setup-nav-orb');
+  if (!orb) return null;
+  const r = orb.getBoundingClientRect(), br = bar.getBoundingClientRect();
+  return r.width ? r.left + r.width / 2 - br.left : null;
+}
+
+/* Та же дуга полёта, что у остальных пунктов меню (design/setup-ui.js, flyOrb) */
+function flyTo(from, to) {
+  const bar = getBar();
+  if (!bar || from == null || to == null || Math.abs(to - from) < 4) return false;
+  const orb = bar.querySelector(':scope > .setup-nav-orb');
+  const glow = bar.querySelector(':scope > .setup-nav-glow');
+  const inner = orb && orb.querySelector('.setup-nav-orb-inner');
+  if (!orb || typeof orb.animate !== 'function') return false;
+  [orb, glow, inner].forEach(el => { if (el && el.getAnimations) el.getAnimations().forEach(a => a.cancel()); });
+  const dist = to - from, lift = 33, N = 80, move = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, e = 0.5 - 0.5 * Math.cos(Math.PI * t);
+    move.push({transform: 'translate3d(' + (from + dist * e) + 'px, ' + (-Math.sin(Math.PI * t) * lift) + 'px, 0) translate(-50%, 0)'});
+  }
+  const opts = {duration: FLY, easing: 'linear'};
+  orb.animate(move, opts);
+  if (glow) glow.animate(move, opts);
+  if (inner) inner.animate([
+    {transform: 'scale(1,1)', offset: 0},
+    {transform: 'scale(1,1)', offset: 0.82},
+    {transform: 'scale(1.08,0.92)', offset: 0.92},
+    {transform: 'scale(0.98,1.02)', offset: 0.97},
+    {transform: 'scale(1,1)', offset: 1}
+  ], {duration: FLY, easing: 'ease-in-out'});
+  return true;
+}
+/* Выемка остаётся на старом месте до 75% полёта, потом переходит на новое */
+function startHold(d) {
+  if (!d) return;
+  hold = d;
+  clearTimeout(holdTm);
+  holdTm = setTimeout(() => {
+    hold = null;
+    const bar = getBar();
+    if (bar && !active) {
+      const cx = orbVar(bar);
+      const p = cx != null ? notchAt(bar, cx) : null;
+      if (p) writeD(bar, p);
+    }
+    enforce();
+  }, Math.round(FLY * 0.75));
+}
 
 function enforce() {
-  enq = false;
-  const bar = getBar();
-  if (!bar) return;
-  const btn = ensureButton(bar);
-  if (!btn) return;
-  paintBadge();
-  if (!active) {
-    if (bar.hasAttribute('data-chat-on')) bar.removeAttribute('data-chat-on');
-    return;
-  }
-  if (!bar.hasAttribute('data-chat-on')) bar.setAttribute('data-chat-on', '1');
-  const cx = btn.offsetLeft + btn.offsetWidth / 2;
-  const cxs = cx + 'px';
-  if (bar.style.getPropertyValue('--chat-cx') !== cxs) bar.style.setProperty('--chat-cx', cxs);
-  bar.querySelectorAll(':scope > button').forEach(b => {
-    if (b === btn) return;
-    if (b.classList.contains('on')) { if (b.dataset.setupDestination) savedOn.add(b.dataset.setupDestination); b.classList.remove('on'); }
-    if (b.classList.contains('orb-under')) b.classList.remove('orb-under');
-    if (b.hasAttribute('aria-current')) b.removeAttribute('aria-current');
-  });
-  if (!btn.classList.contains('on')) btn.classList.add('on');
-  if (!btn.classList.contains('orb-under')) btn.classList.add('orb-under');
-  if (btn.getAttribute('aria-current') !== 'page') btn.setAttribute('aria-current', 'page');
-  const inner = bar.querySelector('.setup-nav-orb-inner');
-  if (inner) {
-    let layer = inner.querySelector('.setup-sphere-layer[data-sphere="chat"]');
-    if (!layer) {
-      layer = document.createElement('div');
-      layer.className = 'setup-sphere-layer';
-      layer.dataset.sphere = 'chat';
-      layer.innerHTML = chatSphere();
-      inner.appendChild(layer);
+  if (inEnf) return;
+  inEnf = true;
+  try {
+    enq = false;
+    const bar = getBar();
+    if (!bar) return;
+    const btn = ensureButton(bar);
+    if (!btn) return;
+    paintBadge();
+    if (hold) writeD(bar, hold);
+    if (!active) {
+      if (bar.hasAttribute('data-chat-on')) bar.removeAttribute('data-chat-on');
+      return;
     }
-    inner.querySelectorAll('.setup-sphere-layer').forEach(l => {
-      const on = l.dataset.sphere === 'chat';
-      if (l.classList.contains('is-on') !== on) l.classList.toggle('is-on', on);
+    if (!bar.hasAttribute('data-chat-on')) bar.setAttribute('data-chat-on', '1');
+    const cx = btn.offsetLeft + btn.offsetWidth / 2;
+    const cxs = cx + 'px';
+    if (bar.style.getPropertyValue('--chat-cx') !== cxs) bar.style.setProperty('--chat-cx', cxs);
+    bar.querySelectorAll(':scope > button').forEach(b => {
+      if (b === btn) return;
+      if (b.classList.contains('on')) { if (b.dataset.setupDestination) savedOn.add(b.dataset.setupDestination); b.classList.remove('on'); }
+      if (b.classList.contains('orb-under')) b.classList.remove('orb-under');
+      if (b.hasAttribute('aria-current')) b.removeAttribute('aria-current');
     });
-  }
-  const svg = bar.querySelector(':scope > .setup-dock-svg');
-  const ps = svg ? svg.querySelectorAll(':scope > path') : [];
-  const w = bar.offsetWidth, h = bar.offsetHeight;
-  if (ps.length >= 2 && w > 0 && h > 0) {
-    const tr = bar.querySelector(':scope > [data-setup-destination="tracker"]');
-    const hc = tr ? tr.offsetLeft + tr.offsetWidth / 2 : cx;
-    const p = notchPaths(w, h, cx, hc);
-    if (ps[0].getAttribute('d') !== p.fill) ps[0].setAttribute('d', p.fill);
-    if (ps[1].getAttribute('d') !== p.top) ps[1].setAttribute('d', p.top);
-  }
+    if (!btn.classList.contains('on')) btn.classList.add('on');
+    if (!btn.classList.contains('orb-under')) btn.classList.add('orb-under');
+    if (btn.getAttribute('aria-current') !== 'page') btn.setAttribute('aria-current', 'page');
+    const inner = bar.querySelector('.setup-nav-orb-inner');
+    if (inner) {
+      let layer = inner.querySelector('.setup-sphere-layer[data-sphere="chat"]');
+      if (!layer) {
+        layer = document.createElement('div');
+        layer.className = 'setup-sphere-layer';
+        layer.dataset.sphere = 'chat';
+        layer.innerHTML = chatSphere();
+        inner.appendChild(layer);
+      }
+      inner.querySelectorAll('.setup-sphere-layer').forEach(l => {
+        const on = l.dataset.sphere === 'chat';
+        if (l.classList.contains('is-on') !== on) l.classList.toggle('is-on', on);
+      });
+    }
+    if (!hold) { const p = notchAt(bar, cx); if (p) writeD(bar, p); }
+  } finally { inEnf = false; }
 }
-function schedEnforce() { if (!enq) { enq = true; requestAnimationFrame(enforce); } }
+function schedEnforce() { if (!enq) { enq = true; requestAnimationFrame(() => { enq = false; enforce(); }); } }
 
 let obsNav = null;
 function watchNav() {
   const nav = document.getElementById('nav');
   if (!nav || obsNav === nav) return;
   obsNav = nav;
-  new MutationObserver(schedEnforce).observe(nav, {childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'd', 'aria-current', 'style']});
+  new MutationObserver(() => { if (active || hold) enforce(); else schedEnforce(); }).observe(nav, {childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'd', 'aria-current', 'style']});
 }
 
 /* ---------- Страница чата ---------- */
@@ -279,7 +350,7 @@ function paintList() {
   const list = q ? threads.filter(t => t.login.toLowerCase().indexOf(q) >= 0) : threads;
   let h = '';
   if (!list.length) {
-    h = q ? '<div class="sc-empty">Среди друзей нет @' + esc(q) + '</div>' : '<div class="sc-empty"><b>Чатов пока нет</b>Переписываться можно с друзьями. Добавьте друга в разделе Up, и он появится здесь.</div>';
+    h = q ? '<div class="sc-empty">Среди друзей нет @' + esc(q) + '</div>' : '<div class="sc-empty"><b>Чатов пока нет</b>Переписываться можно с друзьями. Когда появятся друзья, их чаты будут здесь.</div>';
   } else {
     h = list.map(t => {
       const last = t.last;
@@ -357,6 +428,11 @@ function openChat() {
   if (active) return;
   const sheet = document.getElementById('ff-sheet');
   if (sheet && sheet.open) { try { sheet.close(); } catch (e) {} }
+  const bar = getBar();
+  const btn = bar ? ensureButton(bar) : null;
+  const from = bar ? orbLive(bar) : null;
+  const d0 = bar ? readD(bar) : null;
+  const to = btn ? btn.offsetLeft + btn.offsetWidth / 2 : null;
   active = true;
   root.setAttribute('data-chat-on', '1');
   const p = buildPage();
@@ -369,7 +445,10 @@ function openChat() {
   clearInterval(thrIv);
   thrIv = setInterval(() => { if (active && view === 'list' && !document.hidden) loadThreads(); }, 6000);
   window.scrollTo(0, 0);
-  schedEnforce();
+  const flies = from != null && to != null && Math.abs(to - from) >= 4;
+  if (flies && d0) startHold(d0);
+  enforce();
+  if (flies) flyTo(from, to);
   setTimeout(schedEnforce, 120);
 }
 function closeChat() {
@@ -393,7 +472,24 @@ function closeChat() {
     if (layer) layer.classList.remove('is-on');
   }
   savedOn = new Set();
-  try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+}
+/* Уход с «Чата» через нажатие другого пункта: шар летит с кнопки «Чат», выемка ещё держится под ним */
+function leaveChat() {
+  const bar = getBar();
+  const from = bar ? orbLive(bar) : null;
+  const d0 = bar ? readD(bar) : null;
+  closeChat();
+  Promise.resolve().then(() => {
+    const b = getBar();
+    const to = b ? orbVar(b) : null;
+    if (from != null && to != null && Math.abs(to - from) >= 4) {
+      if (d0) startHold(d0);
+      enforce();
+      flyTo(from, to);
+    } else {
+      try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+    }
+  });
 }
 
 document.addEventListener('click', e => {
@@ -413,9 +509,9 @@ document.addEventListener('click', e => {
   }
   if (!active) return;
   const nb = t.closest('#nav .setup-wordnav > button');
-  if (nb && !nb.classList.contains('setup-menu-trigger')) { closeChat(); return; }
+  if (nb && !nb.classList.contains('setup-menu-trigger')) { leaveChat(); return; }
   const q = t.closest('#setup-quick-menu [data-q]');
-  if (q && q.dataset.q !== 'water') closeChat();
+  if (q && q.dataset.q !== 'water') leaveChat();
 }, true);
 document.addEventListener('input', e => {
   const t = e.target;
