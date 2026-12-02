@@ -18,7 +18,9 @@
   const orbStyle = document.createElement('style');
   orbStyle.id = 'goals-hide-orb-style';
   const UPOFF = ':not(:has(#nav .setup-wordnav>[data-setup-destination="up"].on))';
-  orbStyle.textContent = 'html:root:root:root body:has(#goals-questionnaire-about)' + UPOFF + ' #nav .setup-nav-orb,html:root:root:root body:has(#goals-questionnaire-about)' + UPOFF + ' #nav .setup-nav-glow{display:none!important}html:root:root:root:root:root:root:root body:has(#goals-questionnaire-about)' + UPOFF + ' #nav .setup-wordnav>button:not(.setup-menu-trigger).orb-under .setup-brand-icon,html:root:root:root:root:root:root:root body:has(#goals-questionnaire-about)' + UPOFF + ' #nav .setup-wordnav>button:not(.setup-menu-trigger).on .setup-brand-icon{opacity:1!important;transform:none!important}html:root:root:root:root:root:root:root body:has(#goals-questionnaire-about)' + UPOFF + ' #nav .setup-wordnav>button:not(.setup-menu-trigger).on .setup-brand-label{font-weight:400!important;text-shadow:none!important}';
+  const PRE3 = 'html:root:root:root:not([data-chat-on]) body:has(#goals-questionnaire-about)' + UPOFF;
+  const PRE7 = 'html:root:root:root:root:root:root:root:not([data-chat-on]) body:has(#goals-questionnaire-about)' + UPOFF;
+  orbStyle.textContent = PRE3 + ' #nav .setup-nav-orb,' + PRE3 + ' #nav .setup-nav-glow{display:none!important}' + PRE7 + ' #nav .setup-wordnav>button:not(.setup-menu-trigger).orb-under .setup-brand-icon,' + PRE7 + ' #nav .setup-wordnav>button:not(.setup-menu-trigger).on .setup-brand-icon{opacity:1!important;transform:none!important}' + PRE7 + ' #nav .setup-wordnav>button:not(.setup-menu-trigger).on .setup-brand-label{font-weight:400!important;text-shadow:none!important}';
   document.head.appendChild(orbStyle);
   const autoStyle = document.createElement('style');
   autoStyle.id = 'goals-autosave-style';
@@ -36,6 +38,7 @@
   function flatDock() {
     flatQueued = false;
     if (!document.getElementById('goals-questionnaire-about')) return;
+    if (document.documentElement.hasAttribute('data-chat-on')) return;
     if (document.querySelector('#nav .setup-wordnav>[data-setup-destination="up"].on')) return;
     const svg = document.querySelector('#nav .setup-dock-svg');
     if (!svg) return;
