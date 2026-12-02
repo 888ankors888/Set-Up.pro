@@ -31,9 +31,10 @@ function track(store, current, lang) {
   store.out = translate(store.src, lang);
   return store;
 }
+const SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|CODE|PRE)$/i;
 function saveAndTranslateText(node, lang) {
   const parent = node.parentElement;
-  if (!parent || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|CODE|PRE)$/i.test(parent.tagName)) return;
+  if (!parent || SKIP.test(parent.tagName)) return;
   if (parent.closest('[data-i18n-ignore]')) return;
   const rec = track(originals.get(node), node.nodeValue, lang);
   originals.set(node, rec);
@@ -41,59 +42,85 @@ function saveAndTranslateText(node, lang) {
 }
 const ATTRS = ['placeholder','title','aria-label','alt'];
 function saveAndTranslateAttrs(el, lang) {
-  if (!attrOriginals.has(el)) attrOriginals.set(el, {});
-  const saved = attrOriginals.get(el);
+  let saved = attrOriginals.get(el);
   for (const attr of ATTRS) {
     if (!el.hasAttribute(attr)) continue;
+    if (!saved) { saved = {}; attrOriginals.set(el, saved); }
     const rec = track(saved[attr], el.getAttribute(attr), lang);
     saved[attr] = rec;
     if (el.getAttribute(attr) !== rec.out) el.setAttribute(attr, rec.out);
   }
   if (el.matches('input[type=button],input[type=submit]')) {
+    if (!saved) { saved = {}; attrOriginals.set(el, saved); }
     const rec = track(saved.value, el.value, lang);
     saved.value = rec;
     if (el.value !== rec.out) el.value = rec.out;
   }
 }
+function translateElement(el, lang) {
+  saveAndTranslateAttrs(el, lang);
+  if (el.hasAttribute('data-i18n')) {
+    const key = el.getAttribute('data-i18n');
+    const cur = el.textContent;
+    if (!el.dataset.i18nOriginal || (cur !== el.dataset.i18nOriginal && cur !== el.dataset.i18nOut)) el.dataset.i18nOriginal = cur;
+    const source = DICT[key] ? key : el.dataset.i18nOriginal;
+    const out = translate(source, lang);
+    el.dataset.i18nOut = out;
+    if (cur !== out) el.textContent = out;
+  }
+}
+function translateTree(root, lang) {
+  if (!root || !root.isConnected) return;
+  if (root.nodeType === 3) { saveAndTranslateText(root, lang); return; }
+  if (root.nodeType !== 1) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) saveAndTranslateText(node, lang);
+  translateElement(root, lang);
+  root.querySelectorAll('*').forEach(el => translateElement(el, lang));
+}
+let everTranslated = false;
 function apply() {
   const lang = getLang();
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  let node;
-  while ((node = walker.nextNode())) saveAndTranslateText(node, lang);
-  document.querySelectorAll('*').forEach(el => {
-    saveAndTranslateAttrs(el, lang);
-    if (el.hasAttribute('data-i18n')) {
-      const key = el.getAttribute('data-i18n');
-      const cur = el.textContent;
-      if (!el.dataset.i18nOriginal || (cur !== el.dataset.i18nOriginal && cur !== el.dataset.i18nOut)) el.dataset.i18nOriginal = cur;
-      const source = DICT[key] ? key : el.dataset.i18nOriginal;
-      const out = translate(source, lang);
-      el.dataset.i18nOut = out;
-      if (cur !== out) el.textContent = out;
-    }
-  });
+  if (lang !== 'ru') everTranslated = true;
+  if (document.body) translateTree(document.body, lang);
+  observer.takeRecords();
   window.dispatchEvent(new CustomEvent('setup-i18n-applied', {detail:{lang}}));
 }
-// Throttle, а не debounce: при постоянных изменениях страницы перевод не должен откладываться бесконечно.
+// Инкрементальный перевод: обрабатываются только изменённые узлы, а не вся страница.
 let timer = 0;
-function schedule(delay) {
-  if (timer) return;
-  timer = setTimeout(() => { timer = 0; apply(); }, delay);
+const pendingTrees = new Set();
+const pendingAttrs = new Set();
+function flush() {
+  timer = 0;
+  const lang = getLang();
+  const trees = Array.from(pendingTrees), attrs = Array.from(pendingAttrs);
+  pendingTrees.clear(); pendingAttrs.clear();
+  if (lang === 'ru' && !everTranslated) return;
+  trees.forEach(n => translateTree(n, lang));
+  attrs.forEach(el => { if (el.isConnected) saveAndTranslateAttrs(el, lang); });
+  observer.takeRecords();
 }
-const observer = new MutationObserver(() => schedule(40));
+function schedule(delay) { if (!timer) timer = setTimeout(flush, delay); }
+const observer = new MutationObserver(records => {
+  for (const r of records) {
+    if (r.type === 'childList') r.addedNodes.forEach(n => { if (n.nodeType === 1 || n.nodeType === 3) pendingTrees.add(n); });
+    else if (r.type === 'characterData') pendingTrees.add(r.target);
+    else if (r.type === 'attributes') pendingAttrs.add(r.target);
+  }
+  if (pendingTrees.size || pendingAttrs.size) schedule(50);
+});
 function start() {
   if (!document.body) { requestAnimationFrame(start); return; }
   apply();
   observer.observe(document.body, {childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTRS});
 }
 window.addEventListener('setup-lang', apply);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(0); });
-window.addEventListener('pageshow', () => schedule(0));
-window.addEventListener('focus', () => schedule(0));
-document.addEventListener('click', () => { [80, 300, 800].forEach(ms => setTimeout(() => schedule(0), ms)); }, true);
 window.addEventListener('storage', e => { if (e.key === KEY) apply(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) apply(); });
+window.addEventListener('pageshow', apply);
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once:true});
 else start();
 window.SetUpI18n = {
