@@ -1,14 +1,17 @@
-"""Поиск аккаунтов, запросы в друзья с настройкой доступов и чат до дружбы.
+"""Поиск аккаунтов, запросы в друзья с настройкой доступов, чат до дружбы и удаление из друзей.
 
 Поиск: GET /api/users/search?q=... — логины, начинающиеся с введённых символов (от 2 символов, до 8 штук),
 с отметкой отношения: friend / out (запрос отправлен) / in (запрос пришёл) / none.
 Принятие запроса: POST /api/friends/accept — как /api/friends/respond, но принимающий сразу задаёт, что откроет
 пригласившему (по умолчанию всё закрыто), срок и группу.
+Удаление: POST /api/friends/remove {login, scope: 'me'|'both'} — все доступы между двумя закрываются в обоих случаях
+(дружба взаимная), группы удаляются; переписка: 'me' — скрывается только у удаляющего (chat_hidden), 'both' — удаляется у обоих.
 Чат: пока люди не друзья, между ними доступен только чат (никакие разделы не открываются без принятого запроса).
 Чат с незнакомыми ограничен по частоте. Если друг выключил чат в своей записи, чат закрыт и для него.
 Модуль подключается из push_api.install_push_routes и подменяет _peers/_peer в social_api.
 """
 import json
+import threading
 import time
 
 from fastapi import HTTPException, Request
@@ -20,6 +23,20 @@ import social_api as S
 
 DAY = 86400
 _orig_peers = S._peers
+_hid_ready = False
+_hid_lock = threading.Lock()
+
+
+def _hid_schema(cur):
+    global _hid_ready
+    if _hid_ready:
+        return
+    with _hid_lock:
+        if _hid_ready:
+            return
+        cur.execute('CREATE TABLE IF NOT EXISTS chat_hidden (user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, peer_id BIGINT NOT NULL, up_to BIGINT NOT NULL, PRIMARY KEY (user_id, peer_id))')
+        cur.connection.commit()
+        _hid_ready = True
 
 
 def _chat_off(cur, uid):
@@ -71,6 +88,11 @@ class AcceptIn(BaseModel):
     group_id: int | None = None
 
 
+class RemoveIn(BaseModel):
+    login: str = Field(min_length=1, max_length=41)
+    scope: str = Field(default='me', max_length=4)
+
+
 def _wrap(app, path, method, make):
     for route in app.router.routes:
         dep = getattr(route, 'dependant', None)
@@ -98,14 +120,54 @@ def _make_send(orig):
     return wrapper
 
 
+def _make_messages(orig):
+    """Сообщения, удалённые «только у меня», не отдаются удалившему."""
+    def wrapper(**kw):
+        try:
+            with A._conn() as c, c.cursor() as cur:
+                uid, _login, _ = A._user_from(kw['request'], cur)
+                S._schema(cur)
+                _hid_schema(cur)
+                lg = str(kw.get('login', '')).strip().lstrip('@').lower()
+                cur.execute('SELECT h.up_to FROM chat_hidden h JOIN users u ON u.id=h.peer_id WHERE h.user_id=%s AND lower(u.login)=%s', (uid, lg))
+                r = cur.fetchone()
+                if r:
+                    kw['after'] = max(int(kw.get('after') or 0), int(r[0]))
+        except Exception:
+            pass
+        return orig(**kw)
+    return wrapper
+
+
 def _make_threads(orig):
     def wrapper(**kw):
         res = orig(**kw)
         try:
             with A._conn() as c, c.cursor() as cur:
                 uid, _login, _ = A._user_from(kw['request'], cur)
+                S._schema(cur)
+                _hid_schema(cur)
+                cur.execute('SELECT h.up_to, u.id, u.login FROM chat_hidden h JOIN users u ON u.id=h.peer_id WHERE h.user_id=%s', (uid,))
+                hid = {lg.lower(): (pid, up) for up, pid, lg in cur.fetchall()}
+                keep = []
+                for t in res.get('threads', []):
+                    h = hid.get(str(t.get('login', '')).lower())
+                    if h:
+                        pid, up = h
+                        lo, hi = S._pair(uid, pid)
+                        cur.execute('SELECT id, sender_id, body, ts FROM chat_messages WHERE user_lo=%s AND user_hi=%s AND id>%s ORDER BY id DESC LIMIT 1', (lo, hi, up))
+                        last = cur.fetchone()
+                        cur.execute('SELECT last_id FROM chat_reads WHERE user_id=%s AND peer_id=%s', (uid, pid))
+                        rd = cur.fetchone()
+                        cur.execute('SELECT COUNT(*) FROM chat_messages WHERE user_lo=%s AND user_hi=%s AND sender_id<>%s AND id>%s', (lo, hi, uid, max(up, rd[0] if rd else 0)))
+                        t['unread'] = int(cur.fetchone()[0])
+                        t['last'] = {'body': last[2][:80], 'ts': last[3], 'mine': last[1] == uid} if last else None
+                        if not last and not _is_friend(cur, uid, pid):
+                            continue
+                    keep.append(t)
+                res['threads'] = keep
                 cur.execute("SELECT COUNT(*) FROM friend_access WHERE friend_id=%s AND status='pending' AND created_at>%s", (uid, int(time.time()) - FR.INVITE_TTL))
-                res['unread'] = int(res.get('unread', 0)) + int(cur.fetchone()[0])
+                res['unread'] = sum(int(t.get('unread', 0)) for t in keep) + int(cur.fetchone()[0])
         except Exception:
             pass
         return res
@@ -122,6 +184,7 @@ def install_people_routes(app):
     def who(request, cur):
         uid, login, _ = A._user_from(request, cur)
         S._schema(cur)
+        _hid_schema(cur)
         return uid, login
 
     @app.get('/api/users/search')
@@ -185,5 +248,39 @@ def install_people_routes(app):
                 cur.execute('INSERT INTO friend_group_members (user_id, access_id, group_id) VALUES (%s,%s,%s) ON CONFLICT (user_id, access_id) DO UPDATE SET group_id=EXCLUDED.group_id', (uid, mid, body.group_id))
         return {'ok': True, 'id': mid}
 
+    @app.post('/api/friends/remove')
+    def f_remove(body: RemoveIn, request: Request):
+        now = int(time.time())
+        scope = 'both' if body.scope == 'both' else 'me'
+        with A._conn() as c, c.cursor() as cur:
+            uid, _login = who(request, cur)
+            S._throttle('fr:%d' % uid, 30, 3600)
+            cur.execute('SELECT id FROM users WHERE lower(login)=%s', (str(body.login).strip().lstrip('@').lower(),))
+            row = cur.fetchone()
+            if not row or row[0] == uid:
+                raise HTTPException(404, 'Пользователь не найден')
+            pid = row[0]
+            cur.execute("UPDATE friend_access SET status='revoked', updated_at=%s WHERE status IN ('pending','accepted') AND ((owner_id=%s AND friend_id=%s) OR (owner_id=%s AND friend_id=%s)) RETURNING id, owner_id, friend_id", (now, uid, pid, pid, uid))
+            rows = cur.fetchall()
+            ids = [r[0] for r in rows]
+            if ids:
+                cur.execute("UPDATE friend_sessions SET closed=TRUE, closed_by=%s WHERE access_id = ANY(%s)", ('owner', ids))
+                cur.execute('DELETE FROM friend_group_members WHERE access_id = ANY(%s)', (ids,))
+                for aid, o, f in rows:
+                    FR._log(cur, aid, o, f, 'revoke', 'remove:' + scope)
+            lo, hi = S._pair(uid, pid)
+            if scope == 'both':
+                cur.execute('DELETE FROM chat_messages WHERE user_lo=%s AND user_hi=%s', (lo, hi))
+                cur.execute('DELETE FROM chat_reads WHERE (user_id=%s AND peer_id=%s) OR (user_id=%s AND peer_id=%s)', (uid, pid, pid, uid))
+                cur.execute('DELETE FROM chat_hidden WHERE (user_id=%s AND peer_id=%s) OR (user_id=%s AND peer_id=%s)', (uid, pid, pid, uid))
+            else:
+                cur.execute('SELECT COALESCE(MAX(id),0) FROM chat_messages WHERE user_lo=%s AND user_hi=%s', (lo, hi))
+                mx = cur.fetchone()[0]
+                if mx:
+                    cur.execute('INSERT INTO chat_hidden (user_id, peer_id, up_to) VALUES (%s,%s,%s) ON CONFLICT (user_id, peer_id) DO UPDATE SET up_to=GREATEST(chat_hidden.up_to, EXCLUDED.up_to)', (uid, pid, mx))
+                    cur.execute('INSERT INTO chat_reads (user_id, peer_id, last_id) VALUES (%s,%s,%s) ON CONFLICT (user_id, peer_id) DO UPDATE SET last_id=GREATEST(chat_reads.last_id, EXCLUDED.last_id)', (uid, pid, mx))
+        return {'ok': True, 'scope': scope}
+
     _wrap(app, '/api/chat/send', 'POST', _make_send)
+    _wrap(app, '/api/chat/messages', 'GET', _make_messages)
     _wrap(app, '/api/chat/threads', 'GET', _make_threads)
