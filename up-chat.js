@@ -258,10 +258,37 @@ const avatar = login => {
   if (/^p:\d{1,3}$/.test(v)) { try { if (window.setupAvatar && window.setupAvatar.html) return window.setupAvatar.html(40, v); } catch (e) {} }
   return esc(String(login || '?').slice(0, 1).toUpperCase());
 };
-let keepUp = false, keepTm = 0;
+let keepUp = false, keepTm = 0, watchIv = 0;
 window.addEventListener('close', e => { if (keepUp && e.target && e.target.id === 'ff-sheet') e.stopImmediatePropagation(); }, true);
 const nativeProfile = () => document.querySelector('#nav button.setup-native-nav-item[data-setup-nav-kind="questionnaire"]');
 const findBtn = () => Array.from(document.querySelectorAll('#nav button')).find(x => x.dataset.setupNavKind === 'questionnaire' || (x.dataset.setupDestination !== 'up' && /данн|цел|анкет/i.test(x.textContent.replace(/\s+/g, ' '))));
+const upBtnNow = () => document.querySelector('#nav .setup-wordnav > [data-setup-destination="up"]');
+const upOk = () => {
+  const bar = document.querySelector('#nav .setup-wordnav');
+  if (!bar) return false;
+  const b = bar.querySelector(':scope > [data-setup-destination="up"]');
+  const layer = bar.querySelector('.setup-sphere-layer.is-on[data-sphere="up"]');
+  const p = bar.querySelector('.setup-dock-svg path');
+  return !!(b && b.classList.contains('on') && layer && p && p.getAttribute('d'));
+};
+let reasserting = false;
+const reassertUp = () => {
+  const btn = upBtnNow();
+  if (!btn || reasserting) return;
+  reasserting = true;
+  const d = document.getElementById('ff-sheet');
+  const FF = window.FoodFriends;
+  const orig = FF && FF.open;
+  let fake = false;
+  try { if (FF) FF.open = () => {}; } catch (e) {}
+  if (d) { try { Object.defineProperty(d, 'open', {configurable: true, get: () => true}); fake = true; } catch (e) {} }
+  btn.click();
+  try { if (FF && orig) FF.open = orig; } catch (e) {}
+  setTimeout(() => {
+    if (fake) { try { delete d.open; } catch (e) {} }
+    reasserting = false;
+  }, 1800);
+};
 const goProfile = () => {
   const d = document.getElementById('ff-sheet');
   const nb = nativeProfile() || findBtn();
@@ -272,6 +299,13 @@ const goProfile = () => {
   if (d && d.open) { try { d.close(); } catch (e) {} }
   nb.click();
   window.scrollTo(0, 0);
+  clearInterval(watchIv);
+  let n = 0;
+  watchIv = setInterval(() => {
+    n++;
+    if (n > 12) { clearInterval(watchIv); return; }
+    if (n >= 2 && !reasserting && !upOk()) reassertUp();
+  }, 350);
 };
 document.addEventListener('click', e => {
   if (e.target && e.target.closest && e.target.closest('#ff-sheet .up-me')) { e.preventDefault(); e.stopPropagation(); goProfile(); }
