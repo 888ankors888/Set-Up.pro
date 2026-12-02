@@ -1,5 +1,6 @@
 /* «Чат»: поиск аккаунтов по мере ввода, добавление в друзья с выбором доступов и группы, ответ на запрос,
-   свайп влево / долгое нажатие на друге: карандаш (доступы) и корзина (удалить из друзей — у меня / у обоих).
+   свайп влево / долгое нажатие на друге и на неподтвердившем (входящий или отправленный запрос): карандаш (доступы)
+   и корзина (удалить — у меня / у обоих).
    Живёт поверх страницы чата (chat-nav.js): добавляет блоки в #setup-chat-page и свою панель #sc-pp.
    Пока люди не друзья, между ними доступен только чат; разделы по умолчанию закрыты, пока не выданы доступы.
    API: /api/users/search, /api/friends/list, /invite, /accept, /respond, /update, /remove, /api/friends/groups*. */
@@ -121,8 +122,13 @@ function paintInvites() {
   const el = $('sc-people');
   if (!el) return;
   const inv = FL ? (FL.invites_in || []) : [];
-  if (sQuery || !inv.length) { setHTML(el, ''); return; }
-  setHTML(el, '<div class="sc-sec">Запросы в друзья · ' + inv.length + '</div>' + inv.map(i => rowHTML(i.login, 'Хочет добавить вас в друзья', 'req', '<span class="sc-u">Новый</span>')).join(''));
+  const inSet = new Set(inv.map(i => i.login.toLowerCase()));
+  const outP = FL ? (FL.sharing || []).filter(s => s.status === 'pending' && !inSet.has(s.login.toLowerCase()) && !(FL.shared || []).some(x => x.login.toLowerCase() === s.login.toLowerCase())) : [];
+  if (sQuery || (!inv.length && !outP.length)) { setHTML(el, ''); return; }
+  let h = '';
+  if (inv.length) h += '<div class="sc-sec">Запросы в друзья · ' + inv.length + '</div>' + inv.map(i => rowHTML(i.login, 'Хочет добавить вас в друзья', 'req', '<span class="sc-u">Новый</span>')).join('');
+  if (outP.length) h += '<div class="sc-sec">Отправленные запросы · ' + outP.length + '</div>' + outP.map(s => rowHTML(s.login, 'Ожидает ответа', 'user', '')).join('');
+  setHTML(el, h);
 }
 function paintFound() {
   const el = $('sc-found');
@@ -145,17 +151,16 @@ function paintHint() {
   setHTML(h, (r.k === 'out' ? 'Запрос отправлен. ' : r.k === 'in' ? 'Хочет добавить вас в друзья. ' : '') + 'Пока вы не друзья, доступен только чат.' + (btn ? '<br>' + btn : ''));
 }
 
-/* Карточки друзей в списке чатов: обёртка с кнопками карандаш / корзина */
+/* Карточки в списке чатов и в запросах (друзья и неподтвердившие): обёртка с кнопками карандаш / корзина */
 function wrapRows() {
-  const box = $('sc-list');
-  if (!box || !FL) return;
-  box.querySelectorAll(':scope > .sc-row[data-sc="open"]').forEach(row => {
+  if (!FL) return;
+  document.querySelectorAll('#sc-list > .sc-row[data-sc="open"], #sc-people > .sc-row[data-pp]').forEach(row => {
     const lg = row.dataset.login;
-    if (!lg || relOf(lg).k !== 'friend') return;
+    if (!lg || relOf(lg).k === 'none') return;
     const w = document.createElement('div');
     w.className = 'pp-sw' + (openSw && openSw === lg.toLowerCase() ? ' open' : '');
     w.dataset.login = lg;
-    w.innerHTML = '<div class="pp-acts"><button type="button" data-pp="fedit" data-login="' + esc(lg) + '" aria-label="Доступы" title="Доступы">' + PENCIL + '</button><button type="button" class="del" data-pp="fdel" data-login="' + esc(lg) + '" aria-label="Удалить из друзей" title="Удалить из друзей">' + TRASH + '</button></div>';
+    w.innerHTML = '<div class="pp-acts"><button type="button" data-pp="fedit" data-login="' + esc(lg) + '" aria-label="Доступы" title="Доступы">' + PENCIL + '</button><button type="button" class="del" data-pp="fdel" data-login="' + esc(lg) + '" aria-label="Удалить" title="Удалить">' + TRASH + '</button></div>';
     row.before(w);
     w.append(row);
   });
@@ -252,7 +257,8 @@ function userBody(r) {
   if (st.err) h += '<p class="pp-err">' + esc(st.err) + '</p>';
   h += '<button type="button" class="pp-btn pri" data-pp="write">Написать</button>';
   if (r.k === 'none') h += '<button type="button" class="pp-btn" data-pp="add">Добавить в друзья</button>';
-  if (r.k === 'in') h += '<button type="button" class="pp-btn" data-pp="review">Рассмотреть запрос</button>';
+  if (r.k === 'in') h += '<button type="button" class="pp-btn" data-pp="review">Рассмотреть запрос</button><button type="button" class="pp-btn bad" data-pp="fdel" data-login="' + esc(lg) + '">Отклонить и удалить</button>';
+  if (r.k === 'out') h += '<button type="button" class="pp-btn" data-pp="access">Изменить доступы в запросе</button><button type="button" class="pp-btn bad" data-pp="fdel" data-login="' + esc(lg) + '">Отозвать запрос</button>';
   if (r.k === 'friend') h += '<button type="button" class="pp-btn" data-pp="access">Доступы и группа</button><button type="button" class="pp-btn bad" data-pp="fdel" data-login="' + esc(lg) + '">Удалить из друзей</button>';
   return h;
 }
@@ -276,11 +282,18 @@ function renderPP() {
     else {
       const sh = FL && (FL.shared || []).find(x => x.login.toLowerCase() === lg.toLowerCase());
       const theirs = sh ? openList(sh.perms) : '';
-      body = '<p class="pp-t">' + (theirs ? '@' + esc(lg) + ' открывает вам: ' + esc(theirs) + '.' : '@' + esc(lg) + ' не открывает вам разделы.') + '</p><p class="pp-t">Что открыто @' + esc(lg) + ' у вас:</p><div id="pp-form">' + formHTML() + '</div>' + errP + '<button type="button" class="pp-btn pri" data-pp="save"' + dis + '>Сохранить</button><button type="button" class="pp-btn bad" data-pp="fdel" data-login="' + esc(lg) + '">Удалить из друзей</button>';
+      const lead = r.k === 'out' ? '@' + esc(lg) + ' ещё не принял запрос: доступы вступят в силу после принятия, а пока доступен только чат.' : (theirs ? '@' + esc(lg) + ' открывает вам: ' + esc(theirs) + '.' : '@' + esc(lg) + ' не открывает вам разделы.');
+      body = '<p class="pp-t">' + lead + '</p><p class="pp-t">Что открыто @' + esc(lg) + ' у вас:</p><div id="pp-form">' + formHTML() + '</div>' + errP + '<button type="button" class="pp-btn pri" data-pp="save"' + dis + '>Сохранить</button><button type="button" class="pp-btn bad" data-pp="fdel" data-login="' + esc(lg) + '">' + (r.k === 'out' ? 'Отозвать запрос' : 'Удалить из друзей') + '</button>';
     }
   } else {
-    title = 'Удалить @' + lg;
-    body = '<p class="pp-t">Удалить @' + esc(lg) + ' из друзей? Доступы между вами закроются у обоих, группа удалится, переписка очистится. Выберите, у кого удалить чат:</p>' + errP +
+    const intro = {
+      friend: ['Удалить @' + lg, 'Удалить @' + lg + ' из друзей? Доступы между вами закроются у обоих, группа удалится, переписка очистится.'],
+      out: ['Отозвать запрос', 'Отозвать запрос в друзья @' + lg + '? Он исчезнет, доступы не откроются, переписка очистится.'],
+      in: ['Отклонить запрос', 'Отклонить запрос @' + lg + '? Доступы не откроются, переписка очистится.'],
+      none: ['Удалить чат @' + lg, 'Удалить переписку с @' + lg + '?']
+    }[r.k];
+    title = intro[0];
+    body = '<p class="pp-t">' + esc(intro[1]) + ' Выберите, у кого удалить чат:</p>' + errP +
       '<button type="button" class="pp-btn bad" data-pp="delme"' + dis + '>Удалить только у меня</button><p class="pp-s">Переписка исчезнет только у вас, у @' + esc(lg) + ' останется история.</p>' +
       '<button type="button" class="pp-btn bad" data-pp="delboth"' + dis + '>Удалить у обоих</button><p class="pp-s">Переписка удалится у вас и у @' + esc(lg) + '.</p>' +
       '<button type="button" class="pp-btn" data-pp="cancel">Отмена</button>';
@@ -290,6 +303,7 @@ function renderPP() {
 function openUser(login) { st = {view: 'user', login, form: null, flash: '', err: '', perms: null, reqId: 0}; renderPP(); refreshFL(true); }
 function openAdd(login) { st = {view: 'add', login, form: newForm(), flash: '', err: '', perms: null, reqId: 0}; renderPP(); loadGroups(); }
 function openReq(login) {
+  closeSw();
   const r = relOf(login);
   const id = r.id || (srv[login.toLowerCase()] || {}).invite_id;
   if (!id) { openUser(login); return; }
@@ -385,7 +399,7 @@ document.addEventListener('click', e => {
   if (a === 'user') openUser(lg);
   else if (a === 'req' || a === 'hreq') openReq(lg);
   else if (a === 'hadd') openAdd(lg);
-  else if (a === 'fedit') openEdit(lg);
+  else if (a === 'fedit') { if (relOf(lg).k === 'in') openReq(lg); else openEdit(lg); }
   else if (a === 'fdel') openDel(lg);
   else if (a === 'ff') { if (hasFF()) window.FoodFriends.open(); }
   else if (!st) return;
@@ -408,7 +422,7 @@ document.addEventListener('input', e => {
   else if (t.id === 'pp-ng' && st && st.form) st.form.ng = t.value;
 });
 
-/* Свайп влево или долгое нажатие на карточке друга */
+/* Свайп влево или долгое нажатие на карточке */
 document.addEventListener('pointerdown', e => {
   const t = e.target;
   if (!t || !t.closest) return;
