@@ -17,3 +17,23 @@ s.src = 'chat-nav.js?v=1';
 s.defer = true;
 document.head.appendChild(s);
 })();
+
+/* Кнопка Up удалена из нижнего меню: скрыта стилем, остальные кнопки растягиваются на её место. */
+(() => {
+'use strict';
+if (window.__setupUpHidden) return;
+window.__setupUpHidden = true;
+const st = document.createElement('style');
+st.id = 'setup-up-hidden-css';
+st.textContent = 'html body #nav .setup-wordnav>[data-setup-destination="up"]{display:none!important}html body #nav .setup-up-trigger{display:none!important}';
+document.head.appendChild(st);
+const fix = () => {
+  document.querySelectorAll('#setup-chat-page .sc-empty').forEach(e => {
+    if (/в разделе Up/.test(e.textContent)) {
+      const t = e.lastChild;
+      if (t && t.nodeType === 3) t.textContent = 'Переписываться можно с друзьями. Когда появятся друзья, их чаты будут здесь.';
+    }
+  });
+};
+setInterval(fix, 700);
+})();
