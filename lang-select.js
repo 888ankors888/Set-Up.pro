@@ -18,11 +18,21 @@ window.__setupChatNavLoader = true;
   s.defer = true;
   document.head.appendChild(s);
 });
-/* В шапке «Чата» вместо кнопки «Доступы» — аватар и логин текущего пользователя справа */
+/* В шапке «Чата» вместо кнопки «Доступы» — аватар и логин текущего пользователя справа; нажатие открывает «Мои данные» */
 const hs = document.createElement('style');
 hs.id = 'setup-chat-head-css';
-hs.textContent = 'html body #setup-chat-page .sc-head .pp-ff{display:none!important}html body #setup-chat-page .sc-head .pp-me{flex:1 1 auto;justify-content:flex-end;margin-left:auto;max-width:60%}';
+hs.textContent = 'html body #setup-chat-page .sc-head .pp-ff{display:none!important}html body #setup-chat-page .sc-head .pp-me{flex:1 1 auto;justify-content:flex-end;margin-left:auto;max-width:60%;cursor:pointer;-webkit-tap-highlight-color:transparent}';
 document.head.appendChild(hs);
+/* Путь тот же, что у плавающего меню «+»: плитка data-q="data" — chat-nav.js закрывает чат, design/setup-ui.js открывает раздел */
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (!t || !t.closest || !t.closest('#setup-chat-page .sc-head .pp-me')) return;
+  e.preventDefault();
+  const tile = document.querySelector('#setup-quick-menu [data-q="data"]');
+  if (tile) { tile.click(); return; }
+  const dest = document.querySelector('[data-setup-destination="questionnaire"]');
+  if (dest) dest.click();
+});
 })();
 
 /* Кнопка Up удалена из нижнего меню: скрыта стилем, остальные кнопки растягиваются на её место. */
