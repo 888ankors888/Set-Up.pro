@@ -402,12 +402,12 @@ function dayPlanList(h, d, w) {
 }
 function dayItems(h, d, w) {
   const items = [], today = todayS();
-  h.sessions.filter(x => x.date === d && !(sess && sess.dash && sess.id === x.id)).forEach(x => { x.exercises.forEach(e => items.push({g:e.muscles[0],done:!e.total || ((e.sets.filter(z => z.type !== 'w').length || e.sets.length) / e.total >= 0.55)})); (x.missG || []).forEach(g => items.push({g,done:false})); });
+  h.sessions.filter(x => x.date === d && !(sess && sess.dash && !sess.saved && sess.id === x.id)).forEach(x => { x.exercises.forEach(e => items.push({g:e.muscles[0],done:!e.total || ((e.sets.filter(z => z.type !== 'w').length || e.sets.length) / e.total >= 0.55)})); (x.missG || []).forEach(g => items.push({g,done:false})); });
   if (d >= today) {
     const list = dayPlanList(h, d, w), live = sess && sess.date === d;
     list.forEach(wk => {
       if (d === today) {
-        if (live && sess.workoutId === wk.id) { sess.exercises.forEach(e => items.push({g:e.muscles[0],done:exOk(e)})); return; }
+        if (live && !sess.saved && sess.workoutId === wk.id) { sess.exercises.forEach(e => items.push({g:e.muscles[0],done:exOk(e)})); return; }
         if (h.sessions.some(x => x.date === d && x.workoutId === wk.id)) return;
       }
       wk.exercises.forEach(e => items.push({g:e.muscles[0],done:false}));
@@ -418,8 +418,8 @@ function dayItems(h, d, w) {
 }
 const RC = {ex:'#b8ff2c', tm:'#38e8ff', kc:'#ff9f43'};
 function dayTime(h, d, w) {
-  let done = h.sessions.filter(x => x.date === d && !(sess && sess.dash && sess.id === x.id)).reduce((a, x) => a + (x.minutes || 0), 0);
-  if (sess && sess.date === d && (!sess.dash || dayList(h, d).includes(sess.workoutId))) done += sess.dash ? ((swMs() >= 30000 || sessSets(sess) > 0) ? dashMin() : 0) : Math.max(0, Math.round((Date.now() - sess.startedAt) / 6e4));
+  let done = h.sessions.filter(x => x.date === d && !(sess && sess.dash && !sess.saved && sess.id === x.id)).reduce((a, x) => a + (x.minutes || 0), 0);
+  if (sess && sess.date === d && !(sess.dash && sess.saved) && (!sess.dash || dayList(h, d).includes(sess.workoutId))) done += sess.dash ? ((swMs() >= 30000 || sessSets(sess) > 0) ? dashMin() : 0) : Math.max(0, Math.round((Date.now() - sess.startedAt) / 6e4));
   const plan = dayPlanList(h, d, w).reduce((a, wk) => a + Math.round(wk.exercises.reduce((b, e) => b + e.sets.length * ((e.restSec || 60) + 40), 0) / 60), 0);
   return {done, plan};
 }
@@ -429,7 +429,7 @@ function ringSvg(items, tm, pct) {
   const track = r => `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="#1f2a26" stroke-width="${SW}"/>`;
   const arc = (r, p, col) => p > 0 ? `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${col}" stroke-width="${SW}" stroke-linecap="round" stroke-dasharray="${Math.max(1, C(r) * Math.min(1, p) - (p < 1 ? 0 : 0))} ${C(r)}" transform="rotate(-90 ${cx} ${cx})" style="filter:drop-shadow(0 0 5px ${col}99)"/>` : '';
   let o = `<svg viewBox="0 0 ${S0} ${S0}" style="width:100%;max-width:250px;height:auto;flex:1 1 auto;display:block">` + track(rad[0]) + track(rad[1]) + track(rad[2]);
-  if (n) { const r = rad[0], Cc = C(r), gap = n > 1 ? 9 : 0, seg = Cc / n; items.forEach((it, i) => { if (!it.done) return; o += `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${RC.ex}" stroke-width="${SW}" stroke-linecap="round" stroke-dasharray="${Math.max(2, seg - gap)} ${Cc}" transform="rotate(${-90 + i * 360 / n + gap / 2 / r * 57.3} ${cx} ${cx})" style="filter:drop-shadow(0 0 5px ${RC.ex}99)"/>`; }); }
+  o += arc(rad[0], n ? dn / n : 0, RC.ex);
   const tp = tm.plan ? Math.min(1, tm.done / tm.plan) : (tm.done > 0 ? 1 : 0);
   o += arc(rad[1], tp, RC.tm) + arc(rad[2], tp, RC.kc);
   return o + `<text x="${cx}" y="${cx + 8}" text-anchor="middle" fill="#fff" font-size="32" font-weight="800">${pct}%</text><text x="${cx}" y="${cx + 26}" text-anchor="middle" fill="#8b959c" font-size="11">от плана дня</text></svg>`;
@@ -453,19 +453,23 @@ const ctlI = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke
 const swIco = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 2.5h5M12 2.5v3.5M18.5 6l1.4-1.4"/></svg>';
 const swMs = () => sess && sess.tm ? sess.tm.acc + (sess.tm.since ? Date.now() - sess.tm.since : 0) : 0;
 const dSess = w => sess && sess.dash && w && sess.workoutId === w.id && sess.date === todayS() ? sess : null;
+function snapRec(w) { return w ? (hub().sessions.find(x => x.date === todayS() && x.workoutId === w.id && x.snap) || null) : null; }
+function snapSess(w) { const r = snapRec(w); return r ? {id:r.id, workoutId:r.workoutId, title:r.title, date:r.date, startedAt:r.startedAt, exercises:r.snap, dash:true, saved:true, asked:true, review:r.review || null, tm:{acc:(r.minutes || 0) * 6e4, since:null}} : null; }
 function dashSess(w) {
   if (!w) return null; const cur = dSess(w); if (cur) return cur;
   if (sess && !sess.dash && sessSets(sess) > 0 && !confirm('Начатая ранее тренировка будет заменена. Продолжить?')) return null;
   if (sess && sess.dash && !sess.saved && sessSets(sess) > 0 && !confirm('Отметки по другой тренировке не сохранены и будут сброшены. Продолжить?')) return null;
+  const sn = snapSess(w);
+  if (sn) { sess = Object.assign({}, sn, {restEnd:null, restTotal:0, ai:null, exercises:JSON.parse(JSON.stringify(sn.exercises)), estMin:Math.round(w.exercises.reduce((a, e) => a + e.sets.length * (e.restSec + 40), 0) / 60)}); saveSess(); return sess; }
   const h = hub(), ex = JSON.parse(JSON.stringify(w.exercises)).map(e => { const pv = prevSets(h, e.name); e.sets.forEach(z => { z.done = false; z.id = uid('s'); }); e.oneRm = prs(h)[e.name] || 0; if (pv && pv.length) { e.sets.filter(z => z.type !== 'w').forEach((z, i) => { const p = pv[Math.min(i, pv.length - 1)]; if (num(p.weight) > 0) z.weight = p.weight; }); } return e; });
   const est = Math.round(w.exercises.reduce((a, e) => a + e.sets.length * (e.restSec + 40), 0) / 60);
   sess = {id:uid('ss'), workoutId:w.id, title:w.title, date:todayS(), startedAt:Date.now(), restEnd:null, restTotal:0, ai:null, exercises:ex, dash:true, tm:{acc:0, since:null}, estMin:est};
   saveSess(); return sess;
 }
 function dashList(w) {
-  const ss = dSess(w), exs = ss ? ss.exercises : w.exercises, tm = ss && ss.tm, used = tm && (tm.acc > 0 || tm.since);
-  const sw = `<div class="sh-row sh-sb" style="margin:12px 0 8px"><span class="sh-lbl">Упражнения</span><button class="sh-chip${ui.swOpen ? ' on' : ''}" data-act="dswo" title="Секундомер (по желанию)" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px">${swIco}${used ? `<span data-t="sw">${fmtT(swMs())}</span>` : ''}</button></div>`
-    + (ui.swOpen ? `<div class="sh-dsw"><div class="sh-mu" style="margin-bottom:6px">Секундомер необязателен: если не включать, время возьмётся по плану.</div><div class="sh-row sh-sb"><b data-t="sw" style="font-size:28px;font-variant-numeric:tabular-nums">${fmtT(swMs())}</b><span class="sh-row" style="gap:8px"><button class="sh-chip on" data-act="dsw" data-id="${w.id}">${tm && tm.since ? 'Пауза' : used ? 'Продолжить' : 'Старт'}</button>${used ? `<button class="sh-chip" data-act="dswr" data-id="${w.id}">Сбросить</button>` : ''}</span></div></div>` : '');
+  const ss = dSess(w), ss0 = ss || snapSess(w), exs = ss0 ? ss0.exercises : w.exercises, tm = ss0 && ss0.tm, used = tm && (tm.acc > 0 || tm.since), tmMs = tm ? tm.acc + (tm.since ? Date.now() - tm.since : 0) : 0;
+  const sw = `<div class="sh-row sh-sb" style="margin:12px 0 8px"><span class="sh-lbl">Упражнения</span><button class="sh-chip${ui.swOpen ? ' on' : ''}" data-act="dswo" title="Секундомер (по желанию)" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px">${swIco}${used ? `<span data-t="sw">${fmtT(tmMs)}</span>` : ''}</button></div>`
+    + (ui.swOpen ? `<div class="sh-dsw"><div class="sh-mu" style="margin-bottom:6px">Секундомер необязателен: если не включать, время возьмётся по плану.</div><div class="sh-row sh-sb"><b data-t="sw" style="font-size:28px;font-variant-numeric:tabular-nums">${fmtT(tmMs)}</b><span class="sh-row" style="gap:8px"><button class="sh-chip on" data-act="dsw" data-id="${w.id}">${tm && tm.since ? 'Пауза' : used ? 'Продолжить' : 'Старт'}</button>${used ? `<button class="sh-chip" data-act="dswr" data-id="${w.id}">Сбросить</button>` : ''}</span></div></div>` : '');
   const rows = exs.map((e, i) => {
     const ns = e.sets.filter(z => z.type !== 'w'), r = ns[0] ? ns[0].reps : 0, wt = ns[0] ? num(ns[0].weight) : 0, done = e.sets.length > 0 && e.sets.every(z => z.done), open = ui.dopen === i && !!ss;
     let menu = '';
@@ -480,7 +484,7 @@ function dashList(w) {
 }
 const allDone = ss => ss.exercises.length > 0 && ss.exercises.every(e => e.sets.length && e.sets.every(z => z.done));
 function dashBtn(w) {
-  const ss = dSess(w), n = ss ? ss.exercises.filter(exOk).length : 0, dn = ss ? sessSets(ss) : 0, all = !!ss && allDone(ss), on = !!ss && (ss.saved || dn > 0), lab = ss && ss.saved ? 'Тренировка выполнена ✓' : all ? 'Тренировка выполнена' : 'Завершить тренировку';
+  const ss = dSess(w) || snapSess(w), n = ss ? ss.exercises.filter(exOk).length : 0, dn = ss ? sessSets(ss) : 0, all = !!ss && allDone(ss), on = !!ss && (ss.saved || dn > 0), lab = ss && ss.saved ? 'Тренировка выполнена ✓' : all ? 'Тренировка выполнена' : 'Завершить тренировку';
   const ai = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.8L18.6 9.6l-4.8 1.8L12 16.2l-1.8-4.8-4.8-1.8 4.8-1.8L12 3Z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/></svg>';
   return `<p class="sh-mu" style="margin:10px 0 8px">Выполнено упражнений: ${n} из ${w.exercises.length}${ss && ss.saved ? ' · сохранено' : ''}</p><div class="sh-row" style="gap:8px"><button class="sh-btn big${on ? '' : ' ghost'}" style="flex:1;margin:0" data-act="dfin" data-id="${w.id}">${lab}</button><button class="sh-sq sh-aibtn${ss && ss.review ? ' on' : ''}" data-act="rai" data-id="${w.id}" title="Разбор тренировки от ИИ" aria-label="Разбор тренировки от ИИ" style="width:56px;height:56px;flex:none;border-radius:16px;color:var(--lime)">${ai}</button></div>`;
 }
@@ -940,8 +944,8 @@ function saveSessEdit() { const d = ui.sdraft; d.exercises.forEach(x => { x.sets
 function finish() {
   if (sess.dash) { if (sess.tm && sess.tm.since) { sess.tm.acc += Date.now() - sess.tm.since; sess.tm.since = null; } const m0 = dashMin(); sess.startedAt = Date.now() - m0 * 6e4; }
   const min = Math.max(1, Math.round((Date.now() - sess.startedAt) / 6e4)), ton = sessTon(sess), kcal = kcalOf(min), total = sessSets(sess);
-  const rec = {id:sess.id,workoutId:sess.workoutId,title:sess.title,date:sess.date,startedAt:sess.startedAt,endedAt:Date.now(),minutes:min,review:sess.review || null, dash:!!sess.dash, pr:sess.dash ? wProg(sess).filter(x => x.pr).map(x => x.name) : [], timeSrc:sess.dash ? (swMs() >= 30000 ? 'timer' : 'plan') : 'clock', exercises:sess.exercises.map(e => ({name:e.name,muscles:e.muscles,total:(e.sets.filter(z => z.type !== 'w').length || e.sets.length),sets:doneSets(e).map(s => ({type:s.type,weight:num(s.weight),reps:Math.round(num(s.reps)),rir:Math.round(num(s.rir))}))})).filter(e => e.sets.length),missG:sess.exercises.filter(e => !doneSets(e).length).map(e => e.muscles[0])};
-  setHub(h => { h.sessions = h.sessions.filter(x => x.id !== rec.id); h.sessions.push(rec); });
+  const rec = {id:sess.id,workoutId:sess.workoutId,title:sess.title,date:sess.date,startedAt:sess.startedAt,endedAt:Date.now(),minutes:min,review:sess.review || null, dash:!!sess.dash, pr:sess.dash ? wProg(sess).filter(x => x.pr).map(x => x.name) : [], timeSrc:sess.dash ? (swMs() >= 30000 ? 'timer' : 'plan') : 'clock', exercises:sess.exercises.map(e => ({name:e.name,muscles:e.muscles,total:(e.sets.filter(z => z.type !== 'w').length || e.sets.length),sets:doneSets(e).map(s => ({type:s.type,weight:num(s.weight),reps:Math.round(num(s.reps)),rir:Math.round(num(s.rir))}))})).filter(e => e.sets.length),missG:sess.exercises.filter(e => !doneSets(e).length).map(e => e.muscles[0]),snap:sess.dash ? JSON.parse(JSON.stringify(sess.exercises)) : undefined};
+  setHub(h => { h.sessions = h.sessions.filter(x => x.id !== rec.id); h.sessions.forEach(x => { if (x.snap && x.date !== rec.date) delete x.snap; }); h.sessions.push(rec); });
   syncEntries(rec);
   markHabit(false);
   if (sess.dash) { sess.saved = true; sess.asked = true; } else sess = null;
@@ -994,7 +998,7 @@ function onClick(ev) {
     case 'dswo': ui.swOpen = !ui.swOpen; paint(true); break;
     case 'dsw': { const w = hub().workouts.find(x => x.id === id), ss = dashSess(w); if (!ss) break; if (ss.tm.since) { ss.tm.acc += Date.now() - ss.tm.since; ss.tm.since = null; } else ss.tm.since = Date.now(); saveSess(); paint(true); break; }
     case 'dswr': { const w = hub().workouts.find(x => x.id === id), ss = dSess(w); if (!ss) break; ss.tm = {acc:0, since:null}; saveSess(); paint(true); break; }
-    case 'dfin': { const w = hub().workouts.find(x => x.id === id), ss = dSess(w); if (!ss || !sessSets(ss)) { toast2('Отметьте выполненные упражнения'); break; } openResult(); break; }
+    case 'dfin': { const w = hub().workouts.find(x => x.id === id), ss = dSess(w) || (snapSess(w) && dashSess(w)); if (!ss || !sessSets(ss)) { toast2('Отметьте выполненные упражнения'); break; } openResult(); break; }
     case 'resume': ui.screen = 'workout'; paint(); break;
     case 'back': ui.screen = 'dash'; paint(); break;
     case 'editw': { const w = hub().workouts.find(x => x.id === id); if (!w) break; openDraft({title:w.title,status:'template',editId:w.id,scope:'date',exercises:JSON.parse(JSON.stringify(w.exercises)).map(e => { e.sets.forEach(z => { z.done = false; }); return e; })}); break; }
