@@ -21,14 +21,24 @@ css.textContent = ['#ff-sheet{top:calc(var(--ff-top,0px) + 20px)!important;left:
   '#up-plus-pop .up-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}',
   '#up-plus-pop button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:64px;border-radius:14px;border:1px solid rgba(178,232,207,.25);background:rgba(255,255,255,.05);color:#eef7f2;font:700 12.5px system-ui,sans-serif;cursor:pointer;flex-direction:column}',
   '#up-plus-pop button svg{width:24px;height:24px;color:#c6f85c}',
-  '#up-plus-pop .up-acc{width:100%;flex-direction:row;min-height:46px;margin-top:8px;background:#c6f85c;color:#0a1914;border:0;overflow-wrap:anywhere}'
+  '#up-plus-pop .up-acc{width:100%;flex-direction:row;min-height:46px;margin-top:8px;background:#c6f85c;color:#0a1914;border:0;overflow-wrap:anywhere}',
+  '#up-toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);transform:translateX(-50%);z-index:2147483600;max-width:min(92vw,420px);box-sizing:border-box;padding:11px 16px;border-radius:14px;background:#0d2620;border:1px solid rgba(198,248,92,.55);color:#eef7f2;font:600 14px/1.35 system-ui,sans-serif;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.55);pointer-events:none}'
 ].join('');
 document.head.append(css);
 const svg = p => "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'>" + p + '</svg>';
 const PLUS = svg("<path d='M12 5v14M5 12h14'/>");
 const PHOTO = svg("<rect x='3' y='5' width='18' height='14' rx='3'/><circle cx='9' cy='10' r='1.6'/><path d='M4 17l5-5 4 4 3-3 4 4'/>");
 const VIDEO = svg("<rect x='3' y='6' width='13' height='12' rx='3'/><path d='M16 10l5-3v10l-5-3z'/>");
-const say = m => { try { toast(m); } catch (e) {} };
+let toastEl = null, toastTm = 0;
+const banner = (m, ms) => {
+  if (!toastEl || !toastEl.isConnected) { toastEl = document.createElement('div'); toastEl.id = 'up-toast'; toastEl.setAttribute('role', 'status'); document.body.append(toastEl); }
+  toastEl.textContent = String(m == null ? '' : m);
+  toastEl.style.display = 'block';
+  clearTimeout(toastTm);
+  toastTm = setTimeout(() => { if (toastEl) toastEl.style.display = 'none'; }, typeof ms === 'number' && ms > 0 ? ms : 4000);
+};
+try { if (typeof window.toast === 'function') window.toast = banner; } catch (e) {}
+const say = m => banner(m);
 let curName = '';
 let tStart = 0, tx = 0, ty = 0, moved = false, lastEnd = 0, lastTap = true, pop = null;
 document.addEventListener('touchstart', e => { const t = e.touches[0]; tStart = Date.now(); tx = t.clientX; ty = t.clientY; moved = false; }, {passive: true, capture: true});
@@ -66,7 +76,7 @@ const pickFile = kind => {
 const openAccount = nm => {
   const d = document.getElementById('ff-sheet');
   if (!nm || !d) { say('Не удалось определить пользователя'); return; }
-  say('Открываю аккаунт @' + nm + '…');
+  say('Открываю аккаунт @' + nm + '…', 6000);
   const back = document.getElementById('fd-cin') ? d.querySelector('.fp-x') : null;
   if (back) back.click();
   const t0 = Date.now();
@@ -76,6 +86,9 @@ const openAccount = nm => {
     if (go) {
       if (go.disabled) { say('Доступ к аккаунту @' + nm + ' сейчас недоступен'); return; }
       go.click();
+      setTimeout(() => {
+        if (!document.getElementById('fd-bar') && document.getElementById('fd-list')) say('Сессия не открылась: сервер не ответил или доступ ограничен. Попробуйте ещё раз', 6000);
+      }, 8000);
       return;
     }
     if (Date.now() - t0 > 6000) { say('@' + nm + ' не открыл вам доступ к аккаунту, либо список ещё не загрузился'); return; }
