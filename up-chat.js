@@ -113,3 +113,27 @@ const enhance = () => {
 const schedChat = () => { if (!qc) { qc = true; requestAnimationFrame(enhance); } };
 new MutationObserver(schedChat).observe(document.documentElement, {childList: true, subtree: true});
 })();
+
+/* Up: вход гостя прямо в окне Up. Форма входа из «Мои данные» (#ac-top form) нужна обработчику входа в account.js,
+   но существует только на странице «Мои данные». Если её нет, добавляем скрытую форму-заглушку перед отправкой. */
+(() => {
+'use strict';
+if (window.__setupUpGuestLogin) return;
+window.__setupUpGuestLogin = true;
+const ensure = () => {
+  if (document.querySelector('#ac-top form')) return;
+  const s = document.createElement('section');
+  s.id = 'ac-top';
+  s.hidden = true;
+  s.innerHTML = '<form data-mode="login"><input name="l"><input name="p" type="password"><p class="ac-err"></p><button type="button" data-go></button></form>';
+  document.body.append(s);
+  setTimeout(() => { if (s.isConnected && !document.querySelector('#app #ac-top')) s.remove(); }, 60000);
+};
+const pre = e => {
+  const t = e.target;
+  if (!t || !t.closest) return;
+  if (e.type === 'click' ? t.closest('#ff-sheet [data-up="submit"]') : (e.key === 'Enter' && (t.id === 'up-l' || t.id === 'up-p'))) ensure();
+};
+document.addEventListener('click', pre, true);
+document.addEventListener('keydown', pre, true);
+})();
