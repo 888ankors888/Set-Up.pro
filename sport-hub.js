@@ -742,6 +742,7 @@ function modalHtml() {
   const m = ui.modal; if (!m) return '';
   const pro = mode() === 'pro';
   if (m === 'addmenu') return addHtml();
+  if (m === 'addmore') return sheet('Тренировка уже завершена', `<p style="margin:0 0 8px;font-size:15px;line-height:1.45">Вы уже сохранили результаты этой тренировки. Хотите добавить ещё одно выполненное упражнение?</p><p class="sh-mu" style="margin:0 0 16px;font-size:13px;line-height:1.4">После отметки нажмите «Завершить тренировку» ещё раз, чтобы обновить результат, время и калории.</p><div class="sh-row" style="gap:10px"><button class="sh-btn ghost big" style="flex:1;margin:0" data-act="addno">Отмена</button><button class="sh-btn big" style="flex:1;margin:0" data-act="addyes">Да, добавить</button></div>`);
   if (m === 'delmenu') return sheet('Удалить тренировку', `<p class="sh-mu" style="margin-bottom:14px">Эта тренировка повторяется по дням. Удалить только эту или эту и все следующие повторения?</p><button class="sh-btn big" data-act="delone">Только эту</button><button class="sh-btn red big" style="margin-top:8px" data-act="delall">Эту и все следующие</button>`);
   if (m === 'plan') {
     const h = hub(), t = wdOf(todayS());
@@ -983,6 +984,10 @@ function onClick(ev) {
   if (t.classList.contains('sh-modal') && ev.target !== t) return;
   const a = t.dataset.act, e = +t.dataset.e, s = +t.dataset.s, v = t.dataset.v, id = t.dataset.id;
   if (['dopen','dset','dtog','dchk','rai','dsw','dswr','dfin','dswo'].includes(a) && selDay() > todayS()) { ui.modal = 'futnote'; paint(true); return; }
+  if ((a === 'dtog' || a === 'dchk' || a === 'dexall') && !ui.addOk) {
+    const w0 = hub().workouts.find(x => x.id === id), base0 = dSess(w0) || snapSess(w0), ex0 = base0 && base0.saved && base0.exercises[e];
+    if (ex0) { const will = a === 'dtog' ? !(ex0.sets[s] && ex0.sets[s].done) : !ex0.sets.every(z => z.done); if (will) { ui.confirmAdd = {a, id, e, s}; ui.modal = 'addmore'; paint(true); return; } }
+  }
   switch (a) {
     case 'mode': setHub(h => { h.mode = v; }); paint(true); break;
     case 'sel': setSel(id); paint(true); break;
@@ -1085,6 +1090,12 @@ function onClick(ev) {
         ui.dopen = null; toast2(del ? 'Упражнение удалено' : 'Подход добавлен'); }
       paint(true); break; }
     case 'upgrade': { try { if (userTier() === 'guest') { toast2('Войдите в аккаунт или создайте новый, затем выберите Pro'); window.scrollTo(0, 0); } else if (window.FoodPlan && window.FoodPlan.open) window.FoodPlan.open(); else toast2('Откройте «Мой тариф» и выберите Pro'); } catch (e) {} break; }
+    case 'addno': { ui.confirmAdd = null; ui.modal = null; paint(true); break; }
+    case 'addyes': { const p = ui.confirmAdd; ui.confirmAdd = null; ui.modal = null; if (!p) { paint(true); break; }
+      const w1 = hub().workouts.find(x => x.id === p.id); if (w1) dashSess(w1);
+      ui.addOk = true; const el = document.createElement('button'); el.dataset.act = p.a; el.dataset.id = p.id; el.dataset.e = p.e; el.dataset.s = p.s; root.appendChild(el);
+      try { onClick({target: el}); } finally { el.remove(); ui.addOk = false; }
+      paint(true); break; }
     case 'undate': setHub(h => { delete h.dated[selDay()]; }); paint(true); break;
     case 'repeat': { const h = hub(), x = h.sessions.find(z => z.id === id); if (!x) break; let w = h.workouts.find(z => z.id === x.workoutId); if (!w) { w = {id:uid('w'),title:x.title,src:'manual',tags:[...new Set(x.exercises.flatMap(e => e.muscles))],exercises:x.exercises.map(e => { const l = find(e.name) || {}; return {id:uid('e'),name:e.name,muscles:e.muscles,tempo:l.tempo || '2-0-1',restSec:l.rest || 90,sets:e.sets.map(z => ({id:uid('s'),type:z.type,weight:z.weight,reps:z.reps,rir:z.rir,done:false}))}; })}; setHub(hh => { hh.workouts.push(w); }); } if (isFuture()) { assignDate(w.id); toast2('Тренировка добавлена в план'); paint(true); } else { if (sess && !confirm('Текущая тренировка будет заменена. Продолжить?')) break; startSess(w); } break; }
     case 'favdel': if (confirm('Удалить программу?')) { setHub(h => { h.workouts = h.workouts.filter(x => x.id !== id); h.repeats = h.repeats.filter(x => x.wid !== id); }); if (ui.sel === id) ui.sel = null; paint(true); } break;
