@@ -223,3 +223,10 @@ def install_push_routes(app):
         return {'ok': True, 'hooks': list(HOOKED)}
 
     _wrap_routes(app)
+
+    # поиск аккаунтов, принятие запроса с настройкой доступов и чат до дружбы; ошибка там не должна ронять остальной API
+    try:
+        from people_api import install_people_routes
+        install_people_routes(app)
+    except Exception:
+        log.exception('people routes failed')

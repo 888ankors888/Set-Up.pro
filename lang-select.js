@@ -7,15 +7,17 @@ document.documentElement.lang = 'ru';
 clean();
 })();
 
-/* Раздел «Чат»: подгрузка chat-nav.js (index.html править не пришлось). */
+/* Раздел «Чат»: подгрузка chat-nav.js и chat-people.js (index.html править не пришлось). */
 (() => {
 'use strict';
 if (window.__setupChatNavLoader) return;
 window.__setupChatNavLoader = true;
-const s = document.createElement('script');
-s.src = 'chat-nav.js?v=5';
-s.defer = true;
-document.head.appendChild(s);
+['chat-nav.js?v=5', 'chat-people.js?v=1'].forEach(src => {
+  const s = document.createElement('script');
+  s.src = src;
+  s.defer = true;
+  document.head.appendChild(s);
+});
 })();
 
 /* Кнопка Up удалена из нижнего меню: скрыта стилем, остальные кнопки растягиваются на её место. */
