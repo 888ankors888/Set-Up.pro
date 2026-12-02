@@ -5,9 +5,7 @@ if (window.__setupLangSelect) return;
 window.__setupLangSelect = true;
 const KEY = 'setup_lang';
 const LANGS = [
-  ['ru', 'Русский'], ['en', 'Английский (English)'], ['es', 'Испанский (Español)'], ['zh', 'Китайский (中文)'],
-  ['hi', 'Хинди (हिन्दी)'], ['ar', 'Арабский (العربية)'], ['pt', 'Португальский (Português)'],
-  ['fr', 'Французский (Français)'], ['de', 'Немецкий (Deutsch)'], ['ja', 'Японский (日本語)']
+  ['ru', 'Русский'], ['en', 'Английский (English)']
 ];
 const get = () => { try { const v = localStorage.getItem(KEY); return LANGS.some(l => l[0] === v) ? v : 'ru'; } catch (e) { return 'ru'; } };
 const css = document.createElement('style');
