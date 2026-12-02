@@ -13,7 +13,7 @@ clean();
 if (window.__setupChatNavLoader) return;
 window.__setupChatNavLoader = true;
 const s = document.createElement('script');
-s.src = 'chat-nav.js?v=3';
+s.src = 'chat-nav.js?v=4';
 s.defer = true;
 document.head.appendChild(s);
 })();

@@ -1,14 +1,63 @@
 /* Раздел «Чат»: кнопка в нижнем меню после «Привычек», синий шар и выемка, отдельная страница со списком чатов и перепиской.
    API то же, что у Up: /api/chat/threads, /api/chat/messages, /api/chat/send.
-   Анимация: шар летит по дуге 410 мс (как в design/setup-ui.js), выемка в меню скользит за ним кадр за кадром по той же кривой — между любыми пунктами, без рывка. */
+
+   Анимация шара для ВСЕХ переходов меню: полёт по дуге FLY=380 мс, высота дуги LIFT=38 px, горизонталь 0.5-0.5cos (без перелёта центра).
+   design/setup-ui.js запускает полёт через Element.animate — мы перехватываем этот вызов и подменяем кадры и длительность.
+   Если сайт перерисовал меню во время полёта (новый шар берёт старт заново), полёт продолжается с того же момента, а не с нуля.
+   Выемка скользит за шаром кадр за кадром; после полёта шар выравнивается по центру кнопки. */
 (() => {
 'use strict';
 if (window.__setupChatNav) return;
 window.__setupChatNav = true;
 const API = 'https://food-pro-api.onrender.com';
 const root = document.documentElement;
+const FLY = 380, LIFT = 38;
 const authNow = () => { try { return JSON.parse(localStorage.getItem('setup_auth')); } catch (e) { return null; } };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+
+/* ---------- Дуга полёта шара для всех переходов ---------- */
+const arc = (from, to) => {
+  const dist = to - from, N = 80, out = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, e = 0.5 - 0.5 * Math.cos(Math.PI * t);
+    out.push({transform: 'translate3d(' + (from + dist * e) + 'px, ' + (-Math.sin(Math.PI * t) * LIFT) + 'px, 0) translate(-50%, 0)'});
+  }
+  return out;
+};
+let flt = null;
+const origAnimate = Element.prototype.animate;
+if (origAnimate && !origAnimate.__setupPatched) {
+  const patched = function (kf, opts) {
+    try {
+      const cl = this.classList;
+      if (cl && Array.isArray(kf)) {
+        const isOrb = cl.contains('setup-nav-orb'), isGlow = cl.contains('setup-nav-glow');
+        if ((isOrb || isGlow) && kf.length > 10) {
+          const mf = /translate3d\(\s*(-?[\d.]+)px/.exec(kf[0].transform || '');
+          const ml = /translate3d\(\s*(-?[\d.]+)px/.exec(kf[kf.length - 1].transform || '');
+          if (mf && ml) {
+            const from = +mf[1], to = +ml[1], now = performance.now();
+            let el = 0;
+            if (flt && Math.abs(flt.to - to) < 3 && now - flt.t0 < FLY - 20) el = now - flt.t0;
+            else if (isOrb) flt = {from, to, t0: now};
+            const a = origAnimate.call(this, arc(from, to), {duration: FLY, easing: 'linear'});
+            if (el > 4) { try { a.currentTime = el; } catch (e) {} }
+            return a;
+          }
+        }
+        if (cl.contains('setup-nav-orb-inner') && kf.length === 5) {
+          const now = performance.now();
+          const a = origAnimate.call(this, kf, Object.assign({}, opts, {duration: FLY}));
+          if (flt && now - flt.t0 < FLY - 20 && now - flt.t0 > 8) { try { a.currentTime = now - flt.t0; } catch (e) {} }
+          return a;
+        }
+      }
+    } catch (e) {}
+    return origAnimate.call(this, kf, opts);
+  };
+  patched.__setupPatched = true;
+  Element.prototype.animate = patched;
+}
 
 const css = document.createElement('style');
 css.id = 'setup-chat-nav-css';
@@ -61,9 +110,8 @@ const ICON_BUBBLE = '<g fill="none" stroke="#ffffff" stroke-linecap="round" stro
 const SEND_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>';
 const BACK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 
-let active = false, view = 'list', peer = '', lastId = 0, threads = [], unread = 0, avatars = null, query = '', msgIv = 0, thrIv = 0, savedOn = new Set(), enq = false, busy = false, inEnf = false, leaving = false;
-let anim = null, animRaf = 0;
-const FLY = 410;
+let active = false, view = 'list', peer = '', lastId = 0, threads = [], unread = 0, avatars = null, query = '', msgIv = 0, thrIv = 0, savedOn = new Set(), enq = false, busy = false, inEnf = false, leaving = false, lastX = null;
+let anim = null, animRaf = 0, raq = 0;
 
 const getBar = () => document.querySelector('#nav .setup-wordnav');
 
@@ -156,7 +204,7 @@ function orbLive(bar) {
   return r.width ? r.left + r.width / 2 - br.left : null;
 }
 
-/* Та же дуга полёта, что у остальных пунктов меню (design/setup-ui.js, flyOrb) */
+/* Полёт шара для «Чата»: та же дуга (кадры и длительность подменяет перехват Element.animate) */
 function flyTo(from, to) {
   const bar = getBar();
   if (!bar || from == null || to == null || Math.abs(to - from) < 4) return false;
@@ -165,14 +213,10 @@ function flyTo(from, to) {
   const inner = orb && orb.querySelector('.setup-nav-orb-inner');
   if (!orb || typeof orb.animate !== 'function') return false;
   [orb, glow, inner].forEach(el => { if (el && el.getAnimations) el.getAnimations().forEach(a => a.cancel()); });
-  const dist = to - from, lift = 33, N = 80, move = [];
-  for (let i = 0; i <= N; i++) {
-    const t = i / N, e = 0.5 - 0.5 * Math.cos(Math.PI * t);
-    move.push({transform: 'translate3d(' + (from + dist * e) + 'px, ' + (-Math.sin(Math.PI * t) * lift) + 'px, 0) translate(-50%, 0)'});
-  }
-  const opts = {duration: FLY, easing: 'linear'};
-  orb.animate(move, opts);
-  if (glow) glow.animate(move, opts);
+  flt = null;
+  const move = arc(from, to);
+  orb.animate(move, {duration: FLY, easing: 'linear'});
+  if (glow) glow.animate(move, {duration: FLY, easing: 'linear'});
   if (inner) inner.animate([
     {transform: 'scale(1,1)', offset: 0},
     {transform: 'scale(1,1)', offset: 0.82},
@@ -183,12 +227,14 @@ function flyTo(from, to) {
   return true;
 }
 
-/* Выемка едет за шаром: та же кривая 0.5-0.5cos, каждый кадр; штатная перерисовка на 75% полёта перекрывается */
+/* Выемка едет за шаром: та же кривая 0.5-0.5cos, каждый кадр */
 function slideNotch(from, to) {
   if (from == null || to == null || Math.abs(to - from) < 4) return;
+  if (anim && Math.abs(anim.to - to) < 3) return;
   if (anim) from = anim.cur;
   anim = {from, to, t0: performance.now(), cur: from, p: null};
   if (!animRaf) animRaf = requestAnimationFrame(animFrame);
+  setTimeout(realignSoon, FLY + 60);
 }
 function animFrame(now) {
   animRaf = 0;
@@ -207,6 +253,37 @@ function animFrame(now) {
   if (bar) { const p = notchAt(bar, fin, false); if (p) writeD(bar, p); }
 }
 
+/* После полёта и при любом изменении размеров меню шар и выемка встают ровно по центру кнопки */
+function flying() { return !!anim || (flt && performance.now() - flt.t0 < FLY + 30); }
+function realign() {
+  raq = 0;
+  if (active || leaving || flying()) return;
+  if (document.getElementById('goals-questionnaire-about')) return;
+  const bar = getBar();
+  if (!bar) return;
+  const b = bar.querySelector(':scope > button.orb-under:not(.setup-menu-trigger):not(.setup-chat-trigger)') || bar.querySelector(':scope > [data-setup-destination].on:not(.setup-menu-trigger)');
+  if (!b || b.offsetWidth === 0) return;
+  const cx = b.offsetLeft + b.offsetWidth / 2;
+  const x = orbVar(bar);
+  if (x == null || Math.abs(x - cx) > 1.5) {
+    bar.style.setProperty('--orb-x', cx + 'px');
+    lastX = cx;
+    const p = notchAt(bar, cx, false);
+    if (p) writeD(bar, p);
+  }
+}
+function realignSoon() { if (!raq) raq = requestAnimationFrame(realign); }
+let ro = null;
+function watchSize(bar) {
+  if (!bar || (ro && ro.__bar === bar)) return;
+  if (ro) ro.disconnect();
+  if (typeof ResizeObserver !== 'function') return;
+  ro = new ResizeObserver(realignSoon);
+  ro.__bar = bar;
+  ro.observe(bar);
+  bar.querySelectorAll(':scope > button').forEach(b => ro.observe(b));
+}
+
 function enforce() {
   if (inEnf) return;
   inEnf = true;
@@ -216,6 +293,7 @@ function enforce() {
     if (!bar) return;
     const btn = ensureButton(bar);
     if (!btn) return;
+    watchSize(bar);
     paintBadge();
     if (anim && anim.p) writeD(bar, anim.p);
     if (!active) {
@@ -255,14 +333,15 @@ function enforce() {
 }
 function schedEnforce() { if (!enq) { enq = true; requestAnimationFrame(() => { enq = false; enforce(); }); } }
 
-/* Любой перелёт шара между пунктами меню (запускает design/setup-ui.js): выемка скользит вместе с ним */
+/* Срабатывает в микрозадаче сразу после любого изменения меню: кнопка «Чат» встаёт ДО того, как design/setup-ui.js измерит положения пунктов */
 function onNavMut() {
   const bar = getBar();
   if (bar) {
+    ensureButton(bar);
     const x = orbVar(bar);
     if (x != null) {
-      if (!active && !leaving && bar.__lx != null && Math.abs(x - bar.__lx) > 4) slideNotch(bar.__lx, x);
-      bar.__lx = x;
+      if (!active && !leaving && lastX != null && Math.abs(x - lastX) > 4) slideNotch(lastX, x);
+      lastX = x;
     }
     if (anim && anim.p) writeD(bar, anim.p);
   }
@@ -505,9 +584,10 @@ function leaveChat() {
     } else {
       try { window.dispatchEvent(new Event('resize')); } catch (e) {}
     }
-    if (b && to != null) b.__lx = to;
+    if (to != null) lastX = to;
     leaving = false;
     enforce();
+    setTimeout(realignSoon, FLY + 60);
   });
 }
 
@@ -540,10 +620,10 @@ document.addEventListener('keydown', e => {
   const t = e.target;
   if (e.key === 'Enter' && t && t.id === 'sc-in') { e.preventDefault(); sendMsg(); }
 });
-window.addEventListener('resize', () => { layout(); schedEnforce(); });
+window.addEventListener('resize', () => { layout(); schedEnforce(); realignSoon(); });
 if (window.visualViewport) { window.visualViewport.addEventListener('resize', layout); window.visualViewport.addEventListener('scroll', layout); }
 
-const tick = () => { watchNav(); const b = getBar(); if (b && b.__lx == null) { const x = orbVar(b); if (x != null) b.__lx = x; } schedEnforce(); };
+const tick = () => { watchNav(); const b = getBar(); if (b) { if (lastX == null) { const x = orbVar(b); if (x != null) lastX = x; } ensureButton(b); watchSize(b); } schedEnforce(); realignSoon(); };
 setInterval(tick, 1000);
 setInterval(() => { if (!active && authNow() && !document.hidden) loadThreads(); }, 30000);
 tick();
