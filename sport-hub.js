@@ -395,25 +395,35 @@ function dayCard(h, d) {
   en.forEach(e => { o += `<div class="sh-item"><span>${esc(e.name)}</span><span class="sh-mu">${e.minutes ? e.minutes + ' мин' : ''}</span></div>`; });
   return o + '</div>';
 }
+function dayPlanList(h, d, w) {
+  const list = dayList(h, d).map(id => h.workouts.find(x => x.id === id)).filter(Boolean);
+  if (d === todayS() && w && !list.some(x => x.id === w.id)) list.push(w);
+  return list;
+}
 function dayItems(h, d, w) {
-  const items = [];
+  const items = [], today = todayS();
   h.sessions.filter(x => x.date === d && !(sess && sess.dash && sess.id === x.id)).forEach(x => { x.exercises.forEach(e => items.push({g:e.muscles[0],done:!e.total || ((e.sets.filter(z => z.type !== 'w').length || e.sets.length) / e.total >= 0.55)})); (x.missG || []).forEach(g => items.push({g,done:false})); });
-  if (d === todayS()) {
-    const doneToday = h.sessions.some(x => x.date === d && x.workoutId === (w && w.id));
-    if (sess && sess.date === d && (!sess.dash || dayList(h, d).includes(sess.workoutId))) sess.exercises.forEach(e => items.push({g:e.muscles[0],done:exOk(e)}));
-    else if (w && !doneToday) w.exercises.forEach(e => items.push({g:e.muscles[0],done:false}));
+  if (d >= today) {
+    const list = dayPlanList(h, d, w), live = sess && sess.date === d;
+    list.forEach(wk => {
+      if (d === today) {
+        if (live && sess.workoutId === wk.id) { sess.exercises.forEach(e => items.push({g:e.muscles[0],done:exOk(e)})); return; }
+        if (h.sessions.some(x => x.date === d && x.workoutId === wk.id)) return;
+      }
+      wk.exercises.forEach(e => items.push({g:e.muscles[0],done:false}));
+    });
+    if (d === today && live && !sess.dash && !list.some(x => x.id === sess.workoutId)) sess.exercises.forEach(e => items.push({g:e.muscles[0],done:exOk(e)}));
   }
-  if (d > todayS() && w) { const pv = planOf(h, d), pw = pv && pv !== 'rest' ? h.workouts.find(x => x.id === pv) : null; if (pw) pw.exercises.forEach(e => items.push({g:e.muscles[0],done:false})); }
   return items;
 }
 const RC = {ex:'#b8ff2c', tm:'#38e8ff', kc:'#ff9f43'};
 function dayTime(h, d, w) {
   let done = h.sessions.filter(x => x.date === d && !(sess && sess.dash && sess.id === x.id)).reduce((a, x) => a + (x.minutes || 0), 0);
   if (sess && sess.date === d && (!sess.dash || dayList(h, d).includes(sess.workoutId))) done += sess.dash ? ((swMs() >= 30000 || sessSets(sess) > 0) ? dashMin() : 0) : Math.max(0, Math.round((Date.now() - sess.startedAt) / 6e4));
-  const plan = w ? Math.round(w.exercises.reduce((a, e) => a + e.sets.length * ((e.restSec || 60) + 40), 0) / 60) : 0;
+  const plan = dayPlanList(h, d, w).reduce((a, wk) => a + Math.round(wk.exercises.reduce((b, e) => b + e.sets.length * ((e.restSec || 60) + 40), 0) / 60), 0);
   return {done, plan};
 }
-function ringSvg(items, tm) {
+function ringSvg(items, tm, pct) {
   const S0 = 240, cx = 120, SW = 15, n = items.length, dn = items.filter(x => x.done).length;
   const rad = [104, 82, 60], C = r => 2 * Math.PI * r;
   const track = r => `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="#1f2a26" stroke-width="${SW}"/>`;
@@ -422,15 +432,16 @@ function ringSvg(items, tm) {
   if (n) { const r = rad[0], Cc = C(r), gap = n > 1 ? 9 : 0, seg = Cc / n; items.forEach((it, i) => { if (!it.done) return; o += `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${RC.ex}" stroke-width="${SW}" stroke-linecap="round" stroke-dasharray="${Math.max(2, seg - gap)} ${Cc}" transform="rotate(${-90 + i * 360 / n + gap / 2 / r * 57.3} ${cx} ${cx})" style="filter:drop-shadow(0 0 5px ${RC.ex}99)"/>`; }); }
   const tp = tm.plan ? Math.min(1, tm.done / tm.plan) : (tm.done > 0 ? 1 : 0);
   o += arc(rad[1], tp, RC.tm) + arc(rad[2], tp, RC.kc);
-  return o + `<text x="${cx}" y="${cx + 4}" text-anchor="middle" fill="#fff" font-size="26" font-weight="800">${dn}/${n}</text><text x="${cx}" y="${cx + 22}" text-anchor="middle" fill="#8b959c" font-size="11">упражнений</text></svg>`;
+  return o + `<text x="${cx}" y="${cx + 8}" text-anchor="middle" fill="#fff" font-size="32" font-weight="800">${pct}%</text><text x="${cx}" y="${cx + 26}" text-anchor="middle" fill="#8b959c" font-size="11">от плана дня</text></svg>`;
 }
 function hero(h, w, d) {
   const items = dayItems(h, d, w), n = items.length, dn = items.filter(x => x.done).length, left = n - dn;
   const tm = dayTime(h, d, w), kDone = kcalOf(tm.done), kPlan = tm.plan ? kcalOf(tm.plan) : 0;
+  const exP = n ? dn / n : 0, tP = tm.plan ? Math.min(1, tm.done / tm.plan) : (tm.done > 0 ? 1 : 0), kP = kPlan ? Math.min(1, kDone / kPlan) : (kDone > 0 ? 1 : 0), pct = n || tm.done ? Math.round((exP + tP + kP) / 3 * 100) : 0;
   const chip = !n ? (planOf(h, d) === 'rest' ? 'День отдыха' : 'Нет упражнений') : left ? 'Осталось: ' + left : 'Всё выполнено';
   const stat = (col, lab, val, sub) => `<div style="flex:1;min-width:0;text-align:center"><div class="sh-row" style="justify-content:center;gap:6px"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${col};box-shadow:0 0 8px ${col}"></i><span class="sh-mu" style="font-size:12px">${lab}</span></div><div style="font-size:18px;font-weight:800;line-height:1.25;color:${col}">${val}</div><div class="sh-mu" style="font-size:12px">${sub}</div></div>`;
   return `<div class="sh-card sh-hero"><div class="sh-row sh-sb sh-wrap" style="margin-bottom:10px"><h2 class="sh-h" style="font-size:22px">Тренировки дня</h2><span class="sh-chip" style="padding:8px 14px">${chip}</span></div>
-  <div class="sh-row sh-sb" style="gap:10px;align-items:center">${ringSvg(items, tm)}
+  <div class="sh-row sh-sb" style="gap:10px;align-items:center">${ringSvg(items, tm, pct)}
   <button data-act="addmenu" style="display:flex;flex-direction:column;align-items:center;gap:8px;flex:none;width:92px;color:var(--lime);font-weight:800;text-align:center;line-height:1.2;font-size:13px"><span style="width:76px;height:76px;border-radius:50%;border:3px solid var(--lime);box-shadow:0 0 18px rgba(184,255,44,.45),inset 0 0 14px rgba(184,255,44,.2);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#b8ff2c" stroke-width="2.6" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg></span>Добавить тренировку</button></div>
   <div class="sh-row" style="gap:8px;margin-top:12px">${stat(RC.ex, 'Упражнения', dn + ' / ' + n, left ? 'осталось ' + left : 'готово')}${stat(RC.tm, 'Время', tm.done + ' мин', tm.plan ? 'из ' + tm.plan + ' мин' : 'по факту')}${stat(RC.kc, 'Калории', kDone + ' ккал', kPlan ? 'из ' + kPlan + ' ккал' : 'сожжено')}</div>
   <div class="sh-row" style="margin-top:12px"><button class="sh-chip" data-act="progress">↗ Прогресс и PR</button></div></div>`;
