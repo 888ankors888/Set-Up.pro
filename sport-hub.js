@@ -212,7 +212,7 @@ const num = v => { const n = parseFloat(String(v).replace(',', '.')); return Num
 const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const r05 = v => Math.round(v * 2) / 2;
 const todayS = () => { try { return today(); } catch (e) { return new Date().toISOString().slice(0, 10); } };
-const toast2 = t => { try { toast(t); } catch (e) {} };
+const toast2 = (t, ms) => { try { toast(t, ms); } catch (e) {} };
 const fmtT = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 const fmtN = n => Math.round(n).toLocaleString('ru-RU');
 
@@ -516,7 +516,7 @@ function dashList(w) {
 }
 const allDone = ss => ss.exercises.length > 0 && ss.exercises.every(e => e.sets.length && e.sets.every(z => z.done));
 function dashBtn(w) {
-  const ss = dSess(w) || snapSess(w), n = ss ? ss.exercises.filter(exOk).length : 0, dn = ss ? sessSets(ss) : 0, all = !!ss && allDone(ss), on = !!ss && (ss.saved || dn > 0), lab = ss && ss.saved ? 'Тренировка выполнена ✓' : all ? 'Тренировка выполнена' : 'Завершить тренировку';
+  const ss = dSess(w) || snapSess(w), n = ss ? ss.exercises.filter(exOk).length : 0, dn = ss ? sessSets(ss) : 0, all = !!ss && allDone(ss), on = !!ss && (ss.saved || dn > 0), lab = ss && ss.saved ? 'Тренировка завершена ✓' : 'Завершить тренировку';
   const ai = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.8L18.6 9.6l-4.8 1.8L12 16.2l-1.8-4.8-4.8-1.8 4.8-1.8L12 3Z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/></svg>';
   return `<p class="sh-mu" style="margin:10px 0 8px">Выполнено упражнений: ${n} из ${w.exercises.length}${ss && ss.saved ? ' · сохранено' : ''}</p><div class="sh-row" style="gap:8px"><button class="sh-btn big${on ? '' : ' ghost'}" style="flex:1;margin:0" data-act="dfin" data-id="${w.id}">${lab}</button><button class="sh-sq sh-aibtn${ss && ss.review ? ' on' : ''}" data-act="rai" data-id="${w.id}" title="Разбор тренировки от ИИ" aria-label="Разбор тренировки от ИИ" style="width:56px;height:56px;flex:none;border-radius:16px;color:var(--lime)">${ai}</button></div>`;
 }
@@ -984,7 +984,7 @@ function finish() {
   markHabit(false);
   if (sess.dash) { sess.saved = true; sess.asked = true; } else sess = null;
   saveSess(); ui.screen = 'dash';
-  if (rec.dash) { ui.modal = null; ui.rev = null; paint(true); toast2('Тренировка сохранена: ' + min + ' мин' + (rec.pr && rec.pr.length ? ', рекорды: ' + rec.pr.length : '')); return; }
+  if (rec.dash) { ui.modal = null; ui.rev = null; paint(true); toast2('Данные сохранены', 3000); return; }
   ui.result = {min, ton, kcal}; ui.modal = 'result'; paint(); scrollTo(0, 0);
 }
 function markHabit(enable) {
@@ -1036,7 +1036,7 @@ function onClick(ev) {
     case 'dswo': ui.swOpen = !ui.swOpen; paint(true); break;
     case 'dsw': { const w = hub().workouts.find(x => x.id === id), ss = dashSess(w); if (!ss) break; if (ss.tm.since) { ss.tm.acc += Date.now() - ss.tm.since; ss.tm.since = null; } else ss.tm.since = Date.now(); saveSess(); paint(true); break; }
     case 'dswr': { const w = hub().workouts.find(x => x.id === id), ss = dSess(w); if (!ss) break; ss.tm = {acc:0, since:null}; saveSess(); paint(true); break; }
-    case 'dfin': { const w = hub().workouts.find(x => x.id === id), ss = dSess(w) || (snapSess(w) && dashSess(w)); if (!ss || !sessSets(ss)) { toast2('Отметьте выполненные упражнения'); break; } openResult(); break; }
+    case 'dfin': { const w = hub().workouts.find(x => x.id === id), ss = dSess(w) || (snapSess(w) && dashSess(w)); if (!ss || !sessSets(ss)) { toast2('Отметьте выполненные упражнения'); break; } ui.dopen = null; sess = ss; finish(); break; }
     case 'resume': ui.screen = 'workout'; paint(); break;
     case 'back': ui.screen = 'dash'; paint(); break;
     case 'editw': { const w = hub().workouts.find(x => x.id === id); if (!w) break; openDraft({title:w.title,status:'template',editId:w.id,scope:'date',exercises:JSON.parse(JSON.stringify(w.exercises)).map(e => { e.sets.forEach(z => { z.done = false; }); return e; })}); break; }
