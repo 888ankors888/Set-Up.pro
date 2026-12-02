@@ -453,8 +453,7 @@ function hero(h, w, d) {
   return `<div class="sh-card sh-hero"><div class="sh-row sh-sb sh-wrap" style="margin-bottom:10px"><h2 class="sh-h" style="font-size:22px">Тренировки дня</h2><span class="sh-chip" style="padding:8px 14px">${chip}</span></div>
   <div class="sh-row sh-sb" style="gap:10px;align-items:center">${ringSvg(items, tm, pct)}
   <button data-act="addmenu" style="display:flex;flex-direction:column;align-items:center;gap:8px;flex:none;width:92px;color:var(--lime);font-weight:800;text-align:center;line-height:1.2;font-size:13px"><span style="width:76px;height:76px;border-radius:50%;border:3px solid var(--lime);box-shadow:0 0 18px rgba(184,255,44,.45),inset 0 0 14px rgba(184,255,44,.2);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#b8ff2c" stroke-width="2.6" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg></span>Добавить тренировку</button></div>
-  <div class="sh-row" style="gap:8px;margin-top:12px">${stat(RC.ex, 'Упражнения', dn + ' / ' + n, left ? 'осталось ' + left : 'готово')}${stat(RC.tm, 'Время', tm.done + ' мин', tm.plan ? 'из ' + tm.plan + ' мин' : 'по факту')}${stat(RC.kc, 'Калории', kDone + ' ккал', kPlan ? 'из ' + kPlan + ' ккал' : 'сожжено')}</div>
-  <div class="sh-row" style="margin-top:12px"><button class="sh-chip" data-act="progress">↗ Прогресс и PR</button></div></div>`;
+  <div class="sh-row" style="gap:8px;margin-top:12px">${stat(RC.ex, 'Упражнения', dn + ' / ' + n, left ? 'осталось ' + left : 'готово')}${stat(RC.tm, 'Время', tm.done + ' мин', tm.plan ? 'из ' + tm.plan + ' мин' : 'по факту')}${stat(RC.kc, 'Калории', kDone + ' ккал', kPlan ? 'из ' + kPlan + ' ккал' : 'сожжено')}</div></div>`;
 }
 
 
@@ -808,13 +807,7 @@ function modalHtml() {
     const a = ui.ai, sel = (k, arr) => `<div class="sh-seg" style="margin-bottom:12px">${arr.map(([v, t]) => `<button data-act="aiset" data-k="${k}" data-v="${v}" class="${String(a[k]) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
     return sheet('Программа на ' + dateLabel(selDay()), `<p class="sh-mu" style="margin-bottom:12px">Программа собирается автоматически по вашим параметрам и забитости мышц. Нейросеть здесь не используется.</p><div class="sh-lbl">Цель</div>${goalSel(a)}<div class="sh-lbl">Оборудование</div>${sel('eq', [['gym','Инвентарь + тренажёры'],['none','Без инвентаря']])}<div class="sh-lbl">Время, мин</div>${sel('min', [[20,'20'],[30,'30'],[45,'45'],[60,'60'],[75,'75'],[90,'90']])}<div class="sh-lbl" style="margin-bottom:6px">Акцент на мышцы (пусто — подберу по забитости)</div><div class="sh-row sh-wrap" style="margin-bottom:14px">${Object.keys(GROUPS).map(g => `<button class="sh-chip${a.focus.includes(g) ? ' on' : ''}" data-act="aiset" data-k="focus" data-v="${g}">${GROUPS[g]}</button>`).join('')}</div><button class="sh-btn big" data-act="aigen">Собрать программу</button>`);
   }
-  if (m === 'progress') {
-    const h = hub(), p = prs(h), ws = weekSets(h), top = Object.entries(p).sort((a, b) => b[1] - a[1]).slice(0, 12), mm = {};
-    h.sessions.forEach(x => x.exercises.forEach(e => { mm[e.name] = e.muscles[0]; }));
-    return sheet('Прогресс и PR', `<div class="sh-lbl">Расчётный 1ПМ (формула Эпли)</div>${top.length ? top.map(([n, v]) => { const g = mm[n] || (find(n) || {}).m; return `<div class="sh-item" style="border-left:3px solid ${gc(g)}"><span>${esc(n)}<br>${g ? gtxt(g) : ''}</span><b style="color:${gc(g)}">${Math.round(v)} кг</b></div>`; }).join('') : '<p class="sh-mu" style="margin:8px 0">Пока нет завершённых тренировок.</p>'}<div class="sh-lbl" style="margin:16px 0 6px">Подходов за неделю (цель 10–16)</div>${Object.keys(GROUPS).map(g => { const v = ws[g] || 0; return `<div style="margin-top:8px"><div class="sh-row sh-sb"><span>${gtxt(g)}</span><b style="color:${gc(g)}">${v}</b></div><div class="sh-bar"><i style="width:${Math.min(100, v / 12 * 100)}%;background:${gc(g)}"></i></div></div>`; }).join('')}`);
-  }
-
-  if (m === 'swap') {
+    if (m === 'swap') {
     const ex = sess.exercises[ui.swapE], base = find(ex.name), grp = ex.muscles[0];
     const alts = LIB.filter(x => x.m === grp && x.n !== ex.name && !sess.exercises.some(e => e.name === x.n));
     return sheet('Заменить упражнение', `<p class="sh-mu">${esc(ex.name)} — вес невыполненных подходов пересчитается.</p>${alts.length ? alts.map(x => `<button class="sh-item" data-act="swapto" data-n="${esc(x.n)}"><span>${esc(x.n)}<br><span class="sh-mu">${x.w ? x.w + ' кг × ' : ''}${x.r}</span></span><b style="color:${gc(x.m)}">→</b></button>`).join('') : '<p class="sh-mu" style="margin-top:10px">Альтернатив в библиотеке нет.</p>'}`);
@@ -1153,7 +1146,6 @@ function onClick(ev) {
       const nw = Object.assign({}, w, {id:uid('w'), exercises:ex, tags:[...new Set(ex.flatMap(q => q.muscles))], forDate:selDay()}); delete nw.estMin;
       setHub(hh => { hh.workouts.push(nw); addToDay(hh, selDay(), nw.id); }); setSel(nw.id);
       ui.apw = null; ui.pve = null; ui.pved = null; ui.apAdd = false; ui.ap = null; ui.modal = null; paint(true); toast2('Программа добавлена на ' + dateLabel(selDay())); break; }
-    case 'progress': ui.modal = 'progress'; paint(true); break;
     case 'mclose': if (t.classList.contains('sh-modal') && ev.target !== t) break;
       if ((ui.modal === 'manual' && ui.draft && ui.draft.exercises.length && JSON.stringify(ui.draft) !== ui.snap) || (ui.modal === 'sedit' && ui.sdraft && JSON.stringify(ui.sdraft) !== ui.ssnap)) { ui.confirmClose = true; paint(true); break; }
       ui.modal = null; paint(true); break;
