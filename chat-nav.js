@@ -1,6 +1,6 @@
 /* Раздел «Чат»: кнопка в нижнем меню после «Привычек», синий шар и выемка, отдельная страница со списком чатов и перепиской.
    API то же, что у Up: /api/chat/threads, /api/chat/messages, /api/chat/send.
-   Шар летит на «Чат» и с него по той же дуге (410 мс), что и между остальными пунктами; выемка меняется на 75% полёта. */
+   Анимация: шар летит по дуге 410 мс (как в design/setup-ui.js), выемка в меню скользит за ним кадр за кадром по той же кривой — между любыми пунктами, без рывка. */
 (() => {
 'use strict';
 if (window.__setupChatNav) return;
@@ -61,8 +61,8 @@ const ICON_BUBBLE = '<g fill="none" stroke="#ffffff" stroke-linecap="round" stro
 const SEND_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>';
 const BACK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 
-let active = false, view = 'list', peer = '', lastId = 0, threads = [], unread = 0, avatars = null, query = '', msgIv = 0, thrIv = 0, savedOn = new Set(), enq = false, busy = false, inEnf = false;
-let hold = null, holdTm = 0;
+let active = false, view = 'list', peer = '', lastId = 0, threads = [], unread = 0, avatars = null, query = '', msgIv = 0, thrIv = 0, savedOn = new Set(), enq = false, busy = false, inEnf = false, leaving = false;
+let anim = null, animRaf = 0;
 const FLY = 410;
 
 const getBar = () => document.querySelector('#nav .setup-wordnav');
@@ -117,12 +117,13 @@ function paintBadge() {
   else if (!b.hidden) b.hidden = true;
 }
 
-function notchPaths(w, h, cx, habitsCx) {
+/* Выемка дока. stable=true: всегда одинаковое число команд (нужно для плавного сдвига по кадрам) */
+function notchPaths(w, h, cx, habitsCx, stable) {
   const D = window.innerWidth < 1000 ? 26 : 42, TIGHT = 40;
   const S = Math.min(90, Math.max(56, Math.min(150, habitsCx - 16, w - 16 - habitsCx)));
   const ls = cx - S, rs = cx + S, a = S * 0.63;
-  const startD = ls >= 16 ? 'M 0 16 C 0 6 6 0 16 0 L ' + ls + ' 0' : 'M ' + ls + ' 0';
-  const endD = rs <= w - 16 ? 'L ' + (w - 16) + ' 0 C ' + (w - 6) + ' 0 ' + w + ' 6 ' + w + ' 16' : '';
+  const startD = (stable || ls >= 16) ? 'M 0 16 C 0 6 6 0 16 0 L ' + ls + ' 0' : 'M ' + ls + ' 0';
+  const endD = (stable || rs <= w - 16) ? 'L ' + (w - 16) + ' 0 C ' + (w - 6) + ' 0 ' + w + ' 6 ' + w + ' 16' : '';
   const curve = 'C ' + (ls + a) + ' 0, ' + (cx - TIGHT) + ' ' + D + ', ' + cx + ' ' + D + ' C ' + (cx + TIGHT) + ' ' + D + ', ' + (rs - a) + ' 0, ' + rs + ' 0';
   return {
     fill: 'M -20 0 L ' + ls + ' 0 ' + curve + ' L ' + (w + 20) + ' 0 L ' + (w + 20) + ' ' + (h + 20) + ' L -20 ' + (h + 20) + ' Z',
@@ -134,22 +135,18 @@ function dockPaths(bar) {
   const ps = svg ? svg.querySelectorAll(':scope > path') : [];
   return ps.length >= 2 ? ps : null;
 }
-function readD(bar) {
-  const ps = dockPaths(bar);
-  return ps ? {fill: ps[0].getAttribute('d') || '', top: ps[1].getAttribute('d') || ''} : null;
-}
 function writeD(bar, d) {
   const ps = dockPaths(bar);
   if (!ps || !d) return;
   if (ps[0].getAttribute('d') !== d.fill) ps[0].setAttribute('d', d.fill);
   if (ps[1].getAttribute('d') !== d.top) ps[1].setAttribute('d', d.top);
 }
-function notchAt(bar, cx) {
+function notchAt(bar, cx, stable) {
   const w = bar.offsetWidth, h = bar.offsetHeight;
   if (!(w > 0) || !(h > 0)) return null;
   const tr = bar.querySelector(':scope > [data-setup-destination="tracker"]');
   const hc = tr ? tr.offsetLeft + tr.offsetWidth / 2 : cx;
-  return notchPaths(w, h, cx, hc);
+  return notchPaths(w, h, cx, hc, stable);
 }
 const orbVar = bar => { const v = parseFloat(bar && bar.style.getPropertyValue('--orb-x')); return isFinite(v) ? v : null; };
 function orbLive(bar) {
@@ -185,21 +182,29 @@ function flyTo(from, to) {
   ], {duration: FLY, easing: 'ease-in-out'});
   return true;
 }
-/* Выемка остаётся на старом месте до 75% полёта, потом переходит на новое */
-function startHold(d) {
-  if (!d) return;
-  hold = d;
-  clearTimeout(holdTm);
-  holdTm = setTimeout(() => {
-    hold = null;
-    const bar = getBar();
-    if (bar && !active) {
-      const cx = orbVar(bar);
-      const p = cx != null ? notchAt(bar, cx) : null;
-      if (p) writeD(bar, p);
-    }
-    enforce();
-  }, Math.round(FLY * 0.75));
+
+/* Выемка едет за шаром: та же кривая 0.5-0.5cos, каждый кадр; штатная перерисовка на 75% полёта перекрывается */
+function slideNotch(from, to) {
+  if (from == null || to == null || Math.abs(to - from) < 4) return;
+  if (anim) from = anim.cur;
+  anim = {from, to, t0: performance.now(), cur: from, p: null};
+  if (!animRaf) animRaf = requestAnimationFrame(animFrame);
+}
+function animFrame(now) {
+  animRaf = 0;
+  if (!anim) return;
+  const bar = getBar();
+  const t = Math.max(0, Math.min(1, (now - anim.t0) / FLY));
+  const e = 0.5 - 0.5 * Math.cos(Math.PI * t);
+  anim.cur = anim.from + (anim.to - anim.from) * e;
+  if (bar) {
+    const p = notchAt(bar, anim.cur, true);
+    if (p) { anim.p = p; writeD(bar, p); }
+  }
+  if (t < 1) { animRaf = requestAnimationFrame(animFrame); return; }
+  const fin = anim.to;
+  anim = null;
+  if (bar) { const p = notchAt(bar, fin, false); if (p) writeD(bar, p); }
 }
 
 function enforce() {
@@ -212,7 +217,7 @@ function enforce() {
     const btn = ensureButton(bar);
     if (!btn) return;
     paintBadge();
-    if (hold) writeD(bar, hold);
+    if (anim && anim.p) writeD(bar, anim.p);
     if (!active) {
       if (bar.hasAttribute('data-chat-on')) bar.removeAttribute('data-chat-on');
       return;
@@ -245,17 +250,30 @@ function enforce() {
         if (l.classList.contains('is-on') !== on) l.classList.toggle('is-on', on);
       });
     }
-    if (!hold) { const p = notchAt(bar, cx); if (p) writeD(bar, p); }
+    if (!anim) { const p = notchAt(bar, cx, false); if (p) writeD(bar, p); }
   } finally { inEnf = false; }
 }
 function schedEnforce() { if (!enq) { enq = true; requestAnimationFrame(() => { enq = false; enforce(); }); } }
 
+/* Любой перелёт шара между пунктами меню (запускает design/setup-ui.js): выемка скользит вместе с ним */
+function onNavMut() {
+  const bar = getBar();
+  if (bar) {
+    const x = orbVar(bar);
+    if (x != null) {
+      if (!active && !leaving && bar.__lx != null && Math.abs(x - bar.__lx) > 4) slideNotch(bar.__lx, x);
+      bar.__lx = x;
+    }
+    if (anim && anim.p) writeD(bar, anim.p);
+  }
+  if (active) enforce(); else schedEnforce();
+}
 let obsNav = null;
 function watchNav() {
   const nav = document.getElementById('nav');
   if (!nav || obsNav === nav) return;
   obsNav = nav;
-  new MutationObserver(() => { if (active || hold) enforce(); else schedEnforce(); }).observe(nav, {childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'd', 'aria-current', 'style']});
+  new MutationObserver(onNavMut).observe(nav, {childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'd', 'aria-current', 'style']});
 }
 
 /* ---------- Страница чата ---------- */
@@ -431,7 +449,6 @@ function openChat() {
   const bar = getBar();
   const btn = bar ? ensureButton(bar) : null;
   const from = bar ? orbLive(bar) : null;
-  const d0 = bar ? readD(bar) : null;
   const to = btn ? btn.offsetLeft + btn.offsetWidth / 2 : null;
   active = true;
   root.setAttribute('data-chat-on', '1');
@@ -446,7 +463,7 @@ function openChat() {
   thrIv = setInterval(() => { if (active && view === 'list' && !document.hidden) loadThreads(); }, 6000);
   window.scrollTo(0, 0);
   const flies = from != null && to != null && Math.abs(to - from) >= 4;
-  if (flies && d0) startHold(d0);
+  if (flies) slideNotch(from, to);
   enforce();
   if (flies) flyTo(from, to);
   setTimeout(schedEnforce, 120);
@@ -473,22 +490,24 @@ function closeChat() {
   }
   savedOn = new Set();
 }
-/* Уход с «Чата» через нажатие другого пункта: шар летит с кнопки «Чат», выемка ещё держится под ним */
+/* Уход с «Чата» нажатием другого пункта. Цель полёта читаем после того, как design/setup-ui.js обработал это же нажатие (в следующем кадре, до отрисовки) */
 function leaveChat() {
   const bar = getBar();
   const from = bar ? orbLive(bar) : null;
-  const d0 = bar ? readD(bar) : null;
+  leaving = true;
   closeChat();
-  Promise.resolve().then(() => {
+  requestAnimationFrame(() => {
     const b = getBar();
     const to = b ? orbVar(b) : null;
     if (from != null && to != null && Math.abs(to - from) >= 4) {
-      if (d0) startHold(d0);
-      enforce();
+      slideNotch(from, to);
       flyTo(from, to);
     } else {
       try { window.dispatchEvent(new Event('resize')); } catch (e) {}
     }
+    if (b && to != null) b.__lx = to;
+    leaving = false;
+    enforce();
   });
 }
 
@@ -524,7 +543,7 @@ document.addEventListener('keydown', e => {
 window.addEventListener('resize', () => { layout(); schedEnforce(); });
 if (window.visualViewport) { window.visualViewport.addEventListener('resize', layout); window.visualViewport.addEventListener('scroll', layout); }
 
-const tick = () => { watchNav(); schedEnforce(); };
+const tick = () => { watchNav(); const b = getBar(); if (b && b.__lx == null) { const x = orbVar(b); if (x != null) b.__lx = x; } schedEnforce(); };
 setInterval(tick, 1000);
 setInterval(() => { if (!active && authNow() && !document.hidden) loadThreads(); }, 30000);
 tick();
