@@ -304,3 +304,22 @@ const sched = () => { if (!q) { q = true; requestAnimationFrame(sync); } };
 new MutationObserver(sched).observe(document.documentElement, {childList: true, subtree: true, attributes: true, attributeFilter: ['open']});
 sched();
 })();
+
+/* Up: при открытии окна поля ввода не получают фокус сами: клавиатура открывается только после нажатия пользователя на поле. */
+(() => {
+'use strict';
+if (window.__setupUpNoAutoFocus) return;
+window.__setupUpNoAutoFocus = true;
+let lastPtr = 0;
+const mark = e => { const t = e.target; if (t && t.closest && t.closest('#ff-sheet')) lastPtr = Date.now(); };
+document.addEventListener('pointerdown', mark, true);
+document.addEventListener('touchstart', mark, {passive: true, capture: true});
+document.addEventListener('mousedown', mark, true);
+document.addEventListener('focusin', e => {
+  const a = e.target;
+  if (!a || !a.closest || !/^(INPUT|TEXTAREA)$/.test(a.tagName) || !a.closest('#ff-sheet')) return;
+  if (Date.now() - lastPtr < 1200) return;
+  a.blur();
+  setTimeout(() => { try { window.scrollTo(0, 0); } catch (x) {} }, 50);
+}, true);
+})();
