@@ -406,21 +406,36 @@ function dayItems(h, d, w) {
   if (d > todayS() && w) { const pv = planOf(h, d), pw = pv && pv !== 'rest' ? h.workouts.find(x => x.id === pv) : null; if (pw) pw.exercises.forEach(e => items.push({g:e.muscles[0],done:false})); }
   return items;
 }
-function ringSvg(items) {
-  const n = items.length, R = 60, C = 2 * Math.PI * R; let o = '<svg viewBox="0 0 150 150" style="width:150px;height:150px;flex:none"><circle cx="75" cy="75" r="60" fill="none" stroke="#1f2a26" stroke-width="12"/>';
-  if (n) { const gap = n > 1 ? 7 : 0, seg = C / n; items.forEach((it, i) => { if (!it.done) return; o += `<circle cx="75" cy="75" r="60" fill="none" stroke="${GCOL[it.g] || '#b8ff2c'}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${Math.max(2, seg - gap)} ${C}" transform="rotate(${-90 + i * 360 / n + gap / 2 / R * 57.3} 75 75)" style="filter:drop-shadow(0 0 4px ${GCOL[it.g] || '#b8ff2c'}88)"/>`; }); }
-  const dn = items.filter(x => x.done).length;
-  return o + `<text x="75" y="76" text-anchor="middle" fill="#fff" font-size="24" font-weight="800">${dn} / ${n}</text><text x="75" y="96" text-anchor="middle" fill="#8b959c" font-size="12">выполнено</text></svg>`;
+const RC = {ex:'#b8ff2c', tm:'#38e8ff', kc:'#ff9f43'};
+function dayTime(h, d, w) {
+  let done = h.sessions.filter(x => x.date === d && !(sess && sess.dash && sess.id === x.id)).reduce((a, x) => a + (x.minutes || 0), 0);
+  if (sess && sess.date === d && (!sess.dash || dayList(h, d).includes(sess.workoutId))) done += sess.dash ? ((swMs() >= 30000 || sessSets(sess) > 0) ? dashMin() : 0) : Math.max(0, Math.round((Date.now() - sess.startedAt) / 6e4));
+  const plan = w ? Math.round(w.exercises.reduce((a, e) => a + e.sets.length * ((e.restSec || 60) + 40), 0) / 60) : 0;
+  return {done, plan};
+}
+function ringSvg(items, tm) {
+  const S0 = 240, cx = 120, SW = 15, n = items.length, dn = items.filter(x => x.done).length;
+  const rad = [104, 82, 60], C = r => 2 * Math.PI * r;
+  const track = r => `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="#1f2a26" stroke-width="${SW}"/>`;
+  const arc = (r, p, col) => p > 0 ? `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${col}" stroke-width="${SW}" stroke-linecap="round" stroke-dasharray="${Math.max(1, C(r) * Math.min(1, p) - (p < 1 ? 0 : 0))} ${C(r)}" transform="rotate(-90 ${cx} ${cx})" style="filter:drop-shadow(0 0 5px ${col}99)"/>` : '';
+  let o = `<svg viewBox="0 0 ${S0} ${S0}" style="width:100%;max-width:250px;height:auto;flex:1 1 auto;display:block">` + track(rad[0]) + track(rad[1]) + track(rad[2]);
+  if (n) { const r = rad[0], Cc = C(r), gap = n > 1 ? 9 : 0, seg = Cc / n; items.forEach((it, i) => { if (!it.done) return; o += `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${RC.ex}" stroke-width="${SW}" stroke-linecap="round" stroke-dasharray="${Math.max(2, seg - gap)} ${Cc}" transform="rotate(${-90 + i * 360 / n + gap / 2 / r * 57.3} ${cx} ${cx})" style="filter:drop-shadow(0 0 5px ${RC.ex}99)"/>`; }); }
+  const tp = tm.plan ? Math.min(1, tm.done / tm.plan) : (tm.done > 0 ? 1 : 0);
+  o += arc(rad[1], tp, RC.tm) + arc(rad[2], tp, RC.kc);
+  return o + `<text x="${cx}" y="${cx + 4}" text-anchor="middle" fill="#fff" font-size="26" font-weight="800">${dn}/${n}</text><text x="${cx}" y="${cx + 22}" text-anchor="middle" fill="#8b959c" font-size="11">упражнений</text></svg>`;
 }
 function hero(h, w, d) {
-  const items = dayItems(h, d, w), n = items.length, dn = items.filter(x => x.done).length, pct = n ? Math.round(dn / n * 100) : 0, left = n - dn;
-  const [y, m, dd] = d.split('-').map(Number), isT = d === todayS();
+  const items = dayItems(h, d, w), n = items.length, dn = items.filter(x => x.done).length, left = n - dn;
+  const tm = dayTime(h, d, w), kDone = kcalOf(tm.done), kPlan = tm.plan ? kcalOf(tm.plan) : 0;
   const chip = !n ? (planOf(h, d) === 'rest' ? 'День отдыха' : 'Нет упражнений') : left ? 'Осталось: ' + left : 'Всё выполнено';
+  const stat = (col, lab, val, sub) => `<div style="flex:1;min-width:0;text-align:center"><div class="sh-row" style="justify-content:center;gap:6px"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${col};box-shadow:0 0 8px ${col}"></i><span class="sh-mu" style="font-size:12px">${lab}</span></div><div style="font-size:18px;font-weight:800;line-height:1.25;color:${col}">${val}</div><div class="sh-mu" style="font-size:12px">${sub}</div></div>`;
   return `<div class="sh-card sh-hero"><div class="sh-row sh-sb sh-wrap" style="margin-bottom:10px"><h2 class="sh-h" style="font-size:22px">Тренировки дня</h2><span class="sh-chip" style="padding:8px 14px">${chip}</span></div>
-  <div class="sh-row sh-sb" style="gap:6px">${ringSvg(items)}<div style="text-align:center;flex:1"><div class="sh-mu" style="font-size:14px">Выполнение</div><div style="font-size:40px;font-weight:800;line-height:1.1">${pct}<span class="sh-mu" style="font-size:22px"> %</span></div><div class="sh-mu" style="font-size:14px">${isT ? 'сегодня' : dd + ' ' + RU_M[m - 1]}</div></div>
-  <button data-act="addmenu" style="display:flex;flex-direction:column;align-items:center;gap:8px;flex:none;width:96px;color:var(--lime);font-weight:800;text-align:center;line-height:1.2"><span style="width:84px;height:84px;border-radius:50%;border:3px solid var(--lime);box-shadow:0 0 18px rgba(184,255,44,.45),inset 0 0 14px rgba(184,255,44,.2);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="#b8ff2c" stroke-width="2.6" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg></span>Добавить тренировку</button></div>
+  <div class="sh-row sh-sb" style="gap:10px;align-items:center">${ringSvg(items, tm)}
+  <button data-act="addmenu" style="display:flex;flex-direction:column;align-items:center;gap:8px;flex:none;width:92px;color:var(--lime);font-weight:800;text-align:center;line-height:1.2;font-size:13px"><span style="width:76px;height:76px;border-radius:50%;border:3px solid var(--lime);box-shadow:0 0 18px rgba(184,255,44,.45),inset 0 0 14px rgba(184,255,44,.2);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#b8ff2c" stroke-width="2.6" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg></span>Добавить тренировку</button></div>
+  <div class="sh-row" style="gap:8px;margin-top:12px">${stat(RC.ex, 'Упражнения', dn + ' / ' + n, left ? 'осталось ' + left : 'готово')}${stat(RC.tm, 'Время', tm.done + ' мин', tm.plan ? 'из ' + tm.plan + ' мин' : 'по факту')}${stat(RC.kc, 'Калории', kDone + ' ккал', kPlan ? 'из ' + kPlan + ' ккал' : 'сожжено')}</div>
   <div class="sh-row" style="margin-top:12px"><button class="sh-chip" data-act="progress">↗ Прогресс и PR</button></div></div>`;
 }
+
 
 const chkI = n => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
 const ctlI = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
