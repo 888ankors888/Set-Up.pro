@@ -18,6 +18,11 @@ window.__setupChatNavLoader = true;
   s.defer = true;
   document.head.appendChild(s);
 });
+/* В шапке «Чата» вместо кнопки «Доступы» — аватар и логин текущего пользователя справа */
+const hs = document.createElement('style');
+hs.id = 'setup-chat-head-css';
+hs.textContent = 'html body #setup-chat-page .sc-head .pp-ff{display:none!important}html body #setup-chat-page .sc-head .pp-me{flex:1 1 auto;justify-content:flex-end;margin-left:auto;max-width:60%}';
+document.head.appendChild(hs);
 })();
 
 /* Кнопка Up удалена из нижнего меню: скрыта стилем, остальные кнопки растягиваются на её место. */
