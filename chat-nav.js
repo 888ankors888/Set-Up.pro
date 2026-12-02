@@ -3,7 +3,7 @@
 
    Анимация шара для ВСЕХ переходов меню: полёт по дуге FLY=380 мс, высота дуги LIFT=38 px, горизонталь 0.5-0.5cos (без перелёта центра).
    design/setup-ui.js запускает полёт через Element.animate — мы перехватываем этот вызов и подменяем кадры и длительность.
-   Если сайт перерисовал меню во время полёта (новый шар берёт старт заново), полёт продолжается с того же момента, а не с нуля.
+   Если сайт перерисовал меню во время полёта (новый шар берёт старт заново), полёт продолжается с того же момента и с той же точки старта дуги.
    Выемка скользит за шаром кадр за кадром; после полёта шар выравнивается по центру кнопки. */
 (() => {
 'use strict';
@@ -24,6 +24,13 @@ const arc = (from, to) => {
   }
   return out;
 };
+const INNER_KF = [
+  {transform: 'scale(1,1)', offset: 0},
+  {transform: 'scale(1,1)', offset: 0.82},
+  {transform: 'scale(1.08,0.92)', offset: 0.92},
+  {transform: 'scale(0.98,1.02)', offset: 0.97},
+  {transform: 'scale(1,1)', offset: 1}
+];
 let flt = null;
 const origAnimate = Element.prototype.animate;
 if (origAnimate && !origAnimate.__setupPatched) {
@@ -36,9 +43,10 @@ if (origAnimate && !origAnimate.__setupPatched) {
           const mf = /translate3d\(\s*(-?[\d.]+)px/.exec(kf[0].transform || '');
           const ml = /translate3d\(\s*(-?[\d.]+)px/.exec(kf[kf.length - 1].transform || '');
           if (mf && ml) {
-            const from = +mf[1], to = +ml[1], now = performance.now();
+            let from = +mf[1];
+            const to = +ml[1], now = performance.now();
             let el = 0;
-            if (flt && Math.abs(flt.to - to) < 3 && now - flt.t0 < FLY - 20) el = now - flt.t0;
+            if (flt && Math.abs(flt.to - to) < 3 && now - flt.t0 < FLY - 20) { el = now - flt.t0; from = flt.from; }
             else if (isOrb) flt = {from, to, t0: now};
             const a = origAnimate.call(this, arc(from, to), {duration: FLY, easing: 'linear'});
             if (el > 4) { try { a.currentTime = el; } catch (e) {} }
@@ -110,7 +118,7 @@ const ICON_BUBBLE = '<g fill="none" stroke="#ffffff" stroke-linecap="round" stro
 const SEND_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>';
 const BACK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 
-let active = false, view = 'list', peer = '', lastId = 0, threads = [], unread = 0, avatars = null, query = '', msgIv = 0, thrIv = 0, savedOn = new Set(), enq = false, busy = false, inEnf = false, leaving = false, lastX = null;
+let active = false, view = 'list', peer = '', lastId = 0, threads = [], unread = 0, avatars = null, query = '', msgIv = 0, thrIv = 0, savedOn = new Set(), enq = false, busy = false, inEnf = false, leaving = false, lastX = null, lastBar = null;
 let anim = null, animRaf = 0, raq = 0;
 
 const getBar = () => document.querySelector('#nav .setup-wordnav');
@@ -217,14 +225,23 @@ function flyTo(from, to) {
   const move = arc(from, to);
   orb.animate(move, {duration: FLY, easing: 'linear'});
   if (glow) glow.animate(move, {duration: FLY, easing: 'linear'});
-  if (inner) inner.animate([
-    {transform: 'scale(1,1)', offset: 0},
-    {transform: 'scale(1,1)', offset: 0.82},
-    {transform: 'scale(1.08,0.92)', offset: 0.92},
-    {transform: 'scale(0.98,1.02)', offset: 0.97},
-    {transform: 'scale(1,1)', offset: 1}
-  ], {duration: FLY, easing: 'ease-in-out'});
+  if (inner) inner.animate(INNER_KF, {duration: FLY, easing: 'ease-in-out'});
   return true;
+}
+
+/* Если сайт пересобрал меню посреди полёта, новый шар сразу (до отрисовки кадра) продолжает ту же дугу с того же момента */
+function resumeFlight(bar) {
+  if (!flt || performance.now() - flt.t0 >= FLY - 20) return;
+  const orb = bar.querySelector(':scope > .setup-nav-orb');
+  if (!orb || typeof orb.animate !== 'function') return;
+  if (orb.getAnimations && orb.getAnimations().length) return;
+  const glow = bar.querySelector(':scope > .setup-nav-glow');
+  const inner = orb.querySelector('.setup-nav-orb-inner');
+  if (orbVar(bar) == null) bar.style.setProperty('--orb-x', flt.to + 'px');
+  const move = arc(flt.from, flt.to);
+  orb.animate(move, {duration: FLY, easing: 'linear'});
+  if (glow) glow.animate(move, {duration: FLY, easing: 'linear'});
+  if (inner) inner.animate(INNER_KF, {duration: FLY, easing: 'ease-in-out'});
 }
 
 /* Выемка едет за шаром: та же кривая 0.5-0.5cos, каждый кадр */
@@ -338,6 +355,7 @@ function onNavMut() {
   const bar = getBar();
   if (bar) {
     ensureButton(bar);
+    if (bar !== lastBar) { lastBar = bar; resumeFlight(bar); }
     const x = orbVar(bar);
     if (x != null) {
       if (!active && !leaving && lastX != null && Math.abs(x - lastX) > 4) slideNotch(lastX, x);
@@ -623,7 +641,7 @@ document.addEventListener('keydown', e => {
 window.addEventListener('resize', () => { layout(); schedEnforce(); realignSoon(); });
 if (window.visualViewport) { window.visualViewport.addEventListener('resize', layout); window.visualViewport.addEventListener('scroll', layout); }
 
-const tick = () => { watchNav(); const b = getBar(); if (b) { if (lastX == null) { const x = orbVar(b); if (x != null) lastX = x; } ensureButton(b); watchSize(b); } schedEnforce(); realignSoon(); };
+const tick = () => { watchNav(); const b = getBar(); if (b) { if (lastX == null) { const x = orbVar(b); if (x != null) lastX = x; } ensureButton(b); watchSize(b); if (!lastBar) lastBar = b; } schedEnforce(); realignSoon(); };
 setInterval(tick, 1000);
 setInterval(() => { if (!active && authNow() && !document.hidden) loadThreads(); }, 30000);
 tick();
