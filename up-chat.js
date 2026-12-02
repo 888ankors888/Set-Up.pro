@@ -240,7 +240,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { pi
 setTimeout(ping, 1500);
 })();
 
-/* Up: вверху окна — мой аватар и логин, нажатие открывает «Мои данные». */
+/* Up: вверху окна — мой аватар и логин, нажатие открывает «Мои данные». Шар и выемка меню остаются на Up. */
 (() => {
 'use strict';
 if (window.__setupUpMe) return;
@@ -258,20 +258,30 @@ const avatar = login => {
   if (/^p:\d{1,3}$/.test(v)) { try { if (window.setupAvatar && window.setupAvatar.html) return window.setupAvatar.html(40, v); } catch (e) {} }
   return esc(String(login || '?').slice(0, 1).toUpperCase());
 };
-const findBtn = () => Array.from(document.querySelectorAll('#nav button, nav button')).find(x => x.dataset.setupDestination !== 'up' && /данн|цел|profile|goals/i.test((x.dataset.setupDestination || '') + ' ' + x.textContent.replace(/\s+/g, ' ')));
+let keepUp = false;
+window.addEventListener('close', e => { if (keepUp && e.target && e.target.id === 'ff-sheet') e.stopImmediatePropagation(); }, true);
+const findBtn = () => Array.from(document.querySelectorAll('#nav button')).find(x => x.dataset.setupNavKind === 'questionnaire' || (x.dataset.setupDestination !== 'up' && /данн|цел|анкет/i.test(x.textContent.replace(/\s+/g, ' '))));
 const goProfile = () => {
-  let n = 0;
-  const step = () => {
-    const b = findBtn();
-    if (b) b.click();
-    n++;
+  const d = document.getElementById('ff-sheet');
+  const tile = document.querySelector('#setup-quick-menu [data-q="data"]');
+  keepUp = true;
+  if (d && d.open) { try { d.close(); } catch (e) {} }
+  if (tile) tile.click();
+  else { const b = findBtn(); if (b) b.click(); }
+  setTimeout(() => {
+    const upBtn = document.querySelector('#nav .setup-wordnav > [data-setup-destination="up"]');
+    const FF = window.FoodFriends;
+    const orig = FF && FF.open;
+    let fake = false;
+    try { if (FF) FF.open = () => {}; } catch (e) {}
+    if (d) { try { Object.defineProperty(d, 'open', {configurable: true, get: () => true}); fake = true; } catch (e) {} }
+    if (upBtn) upBtn.click();
+    try { if (FF && orig) FF.open = orig; } catch (e) {}
     setTimeout(() => {
-      const bb = findBtn();
-      const active = !!bb && (bb.classList.contains('on') || bb.getAttribute('aria-current') === 'page' || bb.getAttribute('aria-selected') === 'true');
-      if (n < 3 && bb && !active) step();
-    }, 500);
-  };
-  step();
+      if (fake) { try { delete d.open; } catch (e) {} }
+      keepUp = false;
+    }, 1800);
+  }, 400);
 };
 document.addEventListener('click', e => {
   if (e.target && e.target.closest && e.target.closest('#ff-sheet .up-me')) { e.preventDefault(); e.stopPropagation(); goProfile(); }
