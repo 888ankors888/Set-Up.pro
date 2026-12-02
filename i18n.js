@@ -25,14 +25,20 @@ const translate = (value, lang) => {
   const item = DICT[trimmed];
   return item && item[lang] ? value.replace(trimmed, item[lang]) : value;
 };
+// rec = {src: исходный русский текст, out: то, что записали мы}.
+// Если приложение изменило текст само, новое значение становится исходным.
+function track(store, current, lang) {
+  if (!store || (current !== store.src && current !== store.out)) store = {src: current, out: current};
+  store.out = translate(store.src, lang);
+  return store;
+}
 function saveAndTranslateText(node, lang) {
   const parent = node.parentElement;
   if (!parent || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|CODE|PRE)$/i.test(parent.tagName)) return;
   if (parent.closest('[data-i18n-ignore]')) return;
-  if (!originals.has(node)) originals.set(node, node.nodeValue);
-  const original = originals.get(node);
-  const next = translate(original, lang);
-  if (node.nodeValue !== next) node.nodeValue = next;
+  const rec = track(originals.get(node), node.nodeValue, lang);
+  originals.set(node, rec);
+  if (node.nodeValue !== rec.out) node.nodeValue = rec.out;
 }
 const ATTRS = ['placeholder','title','aria-label','alt'];
 function saveAndTranslateAttrs(el, lang) {
@@ -40,13 +46,14 @@ function saveAndTranslateAttrs(el, lang) {
   const saved = attrOriginals.get(el);
   for (const attr of ATTRS) {
     if (!el.hasAttribute(attr)) continue;
-    if (!(attr in saved)) saved[attr] = el.getAttribute(attr);
-    const next = translate(saved[attr], lang);
-    if (el.getAttribute(attr) !== next) el.setAttribute(attr, next);
+    const rec = track(saved[attr], el.getAttribute(attr), lang);
+    saved[attr] = rec;
+    if (el.getAttribute(attr) !== rec.out) el.setAttribute(attr, rec.out);
   }
   if (el.matches('input[type=button],input[type=submit]')) {
-    if (!('value' in saved)) saved.value = el.value;
-    el.value = translate(saved.value, lang);
+    const rec = track(saved.value, el.value, lang);
+    saved.value = rec;
+    if (el.value !== rec.out) el.value = rec.out;
   }
 }
 function apply() {
@@ -60,9 +67,12 @@ function apply() {
     saveAndTranslateAttrs(el, lang);
     if (el.hasAttribute('data-i18n')) {
       const key = el.getAttribute('data-i18n');
-      if (!el.dataset.i18nOriginal) el.dataset.i18nOriginal = el.textContent;
+      const cur = el.textContent;
+      if (!el.dataset.i18nOriginal || (cur !== el.dataset.i18nOriginal && cur !== el.dataset.i18nOut)) el.dataset.i18nOriginal = cur;
       const source = DICT[key] ? key : el.dataset.i18nOriginal;
-      el.textContent = translate(source, lang);
+      const out = translate(source, lang);
+      el.dataset.i18nOut = out;
+      if (cur !== out) el.textContent = out;
     }
   });
   window.dispatchEvent(new CustomEvent('setup-i18n-applied', {detail:{lang}}));
