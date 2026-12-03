@@ -369,7 +369,7 @@ function swStart(ev) {
   const xe = ev.target.closest && ev.target.closest('[data-swx]');
   if (xe && root.contains(xe)) { const p0 = ev.touches[0]; swG = {xk:xe.dataset.id + '|' + xe.dataset.e, x:p0.clientX, y:p0.clientY, fired:false}; return; }
   const el = ev.target.closest && ev.target.closest('[data-swk]'); if (!el || !root.contains(el) || ev.target.closest('button,a,input,textarea,select')) { swG = null; return; }
-  const p = ev.touches[0]; swG = {k:el.dataset.swk, x:p.clientX, y:p.clientY, fired:false, row:el.closest('.sh-dx')};
+  const p = ev.touches[0]; swG = {k:el.dataset.swk, x:p.clientX, y:p.clientY, fired:false, row:el.closest('.sh-dxw')};
   swG.t = setTimeout(() => { if (swG && !swG.fired) { swG.fired = true; if (String(swG.k).indexOf('d|') === 0 && swG.row) dragBegin(); else swOpenK(swG.k); } }, 520);
 }
 function swMove(ev) {
@@ -456,10 +456,12 @@ function hero(h, w, d) {
 const chkI = n => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
 const ctlI = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
 const swIco = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 2.5h5M12 2.5v3.5M18.5 6l1.4-1.4"/></svg>';
+const REST_MAX = 30 * 60000;
 const exMs = e => (e.tsec || 0) + (e.tsince ? Date.now() - e.tsince : 0);
-const restMsOf = r => r ? r.acc + (r.since ? Date.now() - r.since : 0) : 0;
+const restLive = r => r && r.since ? Math.min(Date.now() - r.since, REST_MAX) : 0;
+const restMsOf = r => r ? r.acc + restLive(r) : 0;
 const restHold = r => !!(r && !r.since && r.stopAt && Date.now() - r.stopAt < 3000);
-const restShow = r => !r ? 0 : r.since ? Date.now() - r.since : (restHold(r) ? (r.last || 0) : r.acc);
+const restShow = r => !r ? 0 : r.since ? restLive(r) : (restHold(r) ? (r.last || 0) : r.acc);
 const restBadge = r => !r || !r.n ? '' : (r.since || restHold(r) ? String(r.n) : 'Σ');
 const dashMs = ss => ss.exercises.reduce((a, e) => a + exMs(e), 0) + (ss.tm ? ss.tm.acc + (ss.tm.since ? Date.now() - ss.tm.since : 0) : 0);
 const swMs = () => sess && sess.dash ? dashMs(sess) : (sess && sess.tm ? sess.tm.acc + (sess.tm.since ? Date.now() - sess.tm.since : 0) : 0);
@@ -470,20 +472,20 @@ const XI_PEN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stro
 const XI_TRASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
 const XI_CHK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
 const XI_INFO = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6h.01"/></svg>';
-const swActD = k => ui.swk === k ? `<div class="sh-swact" style="position:absolute;right:2px;top:0;bottom:0;display:flex;align-items:center;gap:8px;z-index:5"><button class="sh-sq" data-act="exedit" data-k="${k}" title="Редактировать упражнение" aria-label="Редактировать упражнение" style="width:42px;height:42px;line-height:0;display:inline-flex;align-items:center;justify-content:center;color:var(--lime,#b8ff2c)">${XI_PEN}</button><button class="sh-sq" data-act="exdel" data-k="${k}" title="Удалить упражнение" aria-label="Удалить упражнение" style="width:42px;height:42px;line-height:0;display:inline-flex;align-items:center;justify-content:center;color:#ff6b6b">${XI_TRASH}</button></div>` : '';
+const swActD = k => ui.swk === k ? `<div class="sh-swact" style="flex:none;display:flex;align-items:center;gap:6px;padding-top:2px"><button class="sh-sq" data-act="exedit" data-k="${k}" title="Редактировать упражнение" aria-label="Редактировать упражнение" style="width:40px;height:40px;line-height:0;display:inline-flex;align-items:center;justify-content:center;color:var(--lime,#b8ff2c)">${XI_PEN}</button><button class="sh-sq" data-act="exdel" data-k="${k}" title="Удалить упражнение" aria-label="Удалить упражнение" style="width:40px;height:40px;line-height:0;display:inline-flex;align-items:center;justify-content:center;color:#ff6b6b">${XI_TRASH}</button></div>` : '';
 function dragBegin() {
   const r = swG.row; swG.mode = 'drag'; swG.wid = r.dataset.dxw; ui.swk = null;
-  r.style.outline = '2px solid #b8ff2c'; r.style.boxShadow = '0 8px 24px rgba(0,0,0,.55)'; r.style.transform = 'scale(1.02)'; r.style.zIndex = '8'; r.style.transition = 'none';
+  r.style.outline = '2px solid #b8ff2c'; r.style.borderRadius = '14px'; r.style.boxShadow = '0 8px 24px rgba(0,0,0,.55)'; r.style.transform = 'scale(1.02)'; r.style.zIndex = '8'; r.style.transition = 'none';
   try { navigator.vibrate && navigator.vibrate(20); } catch (e) {}
 }
 function dragMove(y) {
-  const r = swG.row, rows = Array.from(root.querySelectorAll('.sh-dx[data-dxw="' + swG.wid + '"]')), i = rows.indexOf(r); if (i < 0) return;
+  const r = swG.row, rows = Array.from(root.querySelectorAll('.sh-dxw[data-dxw="' + swG.wid + '"]')), i = rows.indexOf(r); if (i < 0) return;
   const pv = rows[i - 1], nx = rows[i + 1];
   if (pv) { const b = pv.getBoundingClientRect(); if (y < b.top + b.height * 0.6) { r.after(pv); return; } }
   if (nx) { const b = nx.getBoundingClientRect(); if (y > b.top + b.height * 0.4) r.before(nx); }
 }
 function dragEnd() {
-  const wid = swG.wid, rows = Array.from(root.querySelectorAll('.sh-dx[data-dxw="' + wid + '"]')), perm = rows.map(x => +x.dataset.dxi);
+  const wid = swG.wid, rows = Array.from(root.querySelectorAll('.sh-dxw[data-dxw="' + wid + '"]')), perm = rows.map(x => +x.dataset.dxi);
   swSupp = Date.now();
   if (perm.some((v, i) => v !== i)) reorderEx(wid, perm); else paint(true);
 }
@@ -650,7 +652,7 @@ function stopEx(ss, ex) {
   if (!z) z = extraSet(ex);
   z.done = true; z.sec = lap; return ex.sets.indexOf(z);
 }
-function restStop(ss) { const r = ss.rest; if (r && r.since) { const lap = Date.now() - r.since; r.acc += lap; r.last = lap; r.stopAt = Date.now(); r.since = null; (r.laps = r.laps || []).push({e:r.ctx ? r.ctx.e : -1, s:r.ctx ? r.ctx.s : -1, ms:lap}); r.ctx = null; } }
+function restStop(ss) { const r = ss.rest; if (r && r.since) { const lap = Math.min(Date.now() - r.since, REST_MAX); r.acc += lap; r.last = lap; r.stopAt = Date.now(); r.since = null; (r.laps = r.laps || []).push({e:r.ctx ? r.ctx.e : -1, s:r.ctx ? r.ctx.s : -1, ms:lap}); r.ctx = null; } }
 function restGo(ss, e, s) { const r = ss.rest = ss.rest || {acc:0, since:null, n:0, laps:[]}; if (!r.since) { r.since = Date.now(); r.n = (r.n || 0) + 1; r.stopAt = null; r.ctx = e === undefined ? null : {e, s}; } }
 function anaHtml(ss) {
   const r = ss.rest || {acc:0, n:0, laps:[]}, laps = r.laps || [], sum = (e, s) => laps.filter(l => l.e === e && l.s === s).reduce((a, l) => a + l.ms, 0);
@@ -704,7 +706,7 @@ function dashList(w) {
   const rs = ss0 && ss0.rest, restOn = !!(rs && rs.since), exRun = !!(ss0 && ss0.exercises.some(x => x.tsince)), totMs = ss0 ? dashMs(ss0) : 0, rbd = restBadge(rs), tmShow = !!(ui.exTm && ui.exTm[w.id]);
   const chipBase = 'display:inline-flex;align-items:center;gap:6px;padding:6px 10px;transition:all .2s;font-variant-numeric:tabular-nums;';
   const actR = 'border-color:#ff9f43;color:#ff9f43;background:rgba(255,159,67,.12);box-shadow:0 0 12px rgba(255,159,67,.35);', actT = 'border-color:#b8ff2c;color:#b8ff2c;background:rgba(184,255,44,.12);box-shadow:0 0 12px rgba(184,255,44,.35);';
-  let sw = `<div class="sh-row sh-sb" style="margin:12px 0 8px;gap:8px"><span class="sh-lbl">Упражнения</span><span class="sh-row" style="gap:8px;flex:none"><button class="sh-chip" data-act="rtog" data-id="${w.id}" title="Таймер перерывов" aria-label="Таймер перерывов" style="${chipBase}${restOn ? actR : ''}">${XI_REST}<span data-xw="${w.id}" data-rt="1">${fmtT(restShow(rs))}</span>${rbd ? `<b data-xw="${w.id}" data-rb="1" style="min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:${restOn ? '#ff9f43' : 'rgba(255,255,255,.18)'};color:${restOn ? '#06130f' : 'inherit'};font-size:11px;display:inline-flex;align-items:center;justify-content:center">${rbd}</b>` : ''}</button><button class="sh-chip${tmShow ? ' on' : ''}" data-act="ttog" data-id="${w.id}" title="${tmShow ? 'Скрыть таймеры упражнений' : 'Показать таймеры упражнений'}" aria-pressed="${tmShow ? 'true' : 'false'}" style="${chipBase}${exRun || tmShow ? actT : ''}">${swIco}<span data-xw="${w.id}" data-tt="1">${fmtT(totMs)}</span></button></span></div>`;
+  let sw = `<div class="sh-row sh-sb" style="margin:12px 0 8px;gap:8px"><span class="sh-lbl">Упражнения</span><span class="sh-row" style="gap:8px;flex:none"><button class="sh-chip" data-act="rtog" data-id="${w.id}" title="Таймер перерывов (максимум 30 минут)" aria-label="Таймер перерывов" style="${chipBase}${restOn ? actR : ''}">${XI_REST}<span data-xw="${w.id}" data-rt="1">${fmtT(restShow(rs))}</span>${rbd ? `<b data-xw="${w.id}" data-rb="1" style="min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:${restOn ? '#ff9f43' : 'rgba(255,255,255,.18)'};color:${restOn ? '#06130f' : 'inherit'};font-size:11px;display:inline-flex;align-items:center;justify-content:center">${rbd}</b>` : ''}</button><button class="sh-chip${tmShow ? ' on' : ''}" data-act="ttog" data-id="${w.id}" title="${tmShow ? 'Скрыть таймеры упражнений' : 'Показать таймеры упражнений'}" aria-pressed="${tmShow ? 'true' : 'false'}" style="${chipBase}${exRun || tmShow ? actT : ''}">${swIco}<span data-xw="${w.id}" data-tt="1">${fmtT(totMs)}</span></button></span></div>`;
   if (ui.ana === w.id && ss0 && ss0.saved) sw += anaHtml(ss0);
   const rows = exs.map((e, i) => {
     const ns = e.sets.filter(z => z.type !== 'w'), r = ns[0] ? ns[0].reps : 0, wt = ns[0] ? num(ns[0].weight) : 0, done = e.sets.length > 0 && e.sets.every(z => z.done), open = ui.dopen === i && !!ss;
@@ -717,7 +719,7 @@ function dashList(w) {
       const st = (j, key, val) => `<span class="sh-row" style="gap:4px"><button class="sh-sq sm" data-act="dset" data-id="${w.id}" data-e="${i}" data-s="${j}" data-k="${key}" data-d="-1">−</button><b style="min-width:50px;text-align:center;font-size:13px">${val}</b><button class="sh-sq sm" data-act="dset" data-id="${w.id}" data-e="${i}" data-s="${j}" data-k="${key}" data-d="1">+</button></span>`;
       menu = `<div class="sh-dmenu">` + e.sets.map((z, j) => { if (z.type !== 'w') k++; return `<div class="sh-dset"><div class="sh-row sh-sb"><span class="sh-lbl" style="margin:0">${(z.type === 'w' ? 'Разминка' : 'Подход ' + k) + (z.sec ? ' · ' + fmtT(z.sec) : '')}</span><button class="sh-dchk sm${z.done ? ' on' : ''}" data-act="dtog" data-id="${w.id}" data-e="${i}" data-s="${j}" aria-label="Подход выполнен">${z.done ? chkI(16) : ''}</button></div><div class="sh-row sh-sb" style="margin-top:6px">${st(j, 'w', num(z.weight) ? num(z.weight) + ' кг' : 'вес')}${st(j, 'r', Math.round(num(z.reps)) + ' пов.')}</div></div>`; }).join('') + `<div style="display:flex;justify-content:center;margin:8px 0 2px"><button data-act="dsadd" data-id="${w.id}" data-e="${i}" title="Добавить подход" aria-label="Добавить подход" style="width:34px;height:34px;border-radius:50%;border:1.5px dashed rgba(184,255,44,.55);color:var(--lime);background:rgba(184,255,44,.08);display:inline-flex;align-items:center;justify-content:center;padding:0"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div></div>`;
     }
-    return `<div class="sh-dx${done ? ' ok' : ''}" data-dxw="${w.id}" data-dxi="${i}" style="border-left:4px solid ${gc(e.muscles[0])};position:relative"><div style="position:relative"><div class="sh-row sh-sb sh-dhead" data-act="dopen" data-swk="d|${w.id}|${i}" data-id="${w.id}" data-e="${i}" style="gap:8px;cursor:pointer;${SWSTY}${ui.swk === 'd|' + w.id + '|' + i ? ';margin-right:104px' : ''}"><div style="min-width:0;flex:1"><div class="sh-h" style="font-size:16px">${esc(e.name)}</div><div class="sh-mu">${gtxt(e.muscles[0])} · ${ns.length} × ${r}${wt ? ' · ' + wt + ' кг' : ''}</div></div><span class="sh-row" style="gap:6px;flex:none">${infoBtn('d|' + w.id + '|' + i)}<button class="sh-dchk${done ? ' on' : ''}" data-act="dchk" data-id="${w.id}" data-e="${i}" aria-label="Упражнение выполнено" style="display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;${doneN && !done ? 'color:#cfd6da' : ''}">${doneN || ''}</button></span></div>${swActD('d|' + w.id + '|' + i)}</div>${xt}${infoPanel(e.name, e.muscles[0], 'd|' + w.id + '|' + i)}${menu}</div>`;
+    return `<div class="sh-dxw" data-dxw="${w.id}" data-dxi="${i}" style="display:flex;align-items:flex-start;gap:8px"><div class="sh-dx${done ? ' ok' : ''}" style="flex:1;min-width:0;border-left:4px solid ${gc(e.muscles[0])};position:relative"><div class="sh-row sh-sb sh-dhead" data-act="dopen" data-swk="d|${w.id}|${i}" data-id="${w.id}" data-e="${i}" style="gap:8px;cursor:pointer;${SWSTY}"><div style="min-width:0;flex:1"><div class="sh-h" style="font-size:16px">${esc(e.name)}</div><div class="sh-mu">${gtxt(e.muscles[0])} · ${ns.length} × ${r}${wt ? ' · ' + wt + ' кг' : ''}</div></div><span class="sh-row" style="gap:6px;flex:none">${infoBtn('d|' + w.id + '|' + i)}<button class="sh-dchk${done ? ' on' : ''}" data-act="dchk" data-id="${w.id}" data-e="${i}" aria-label="Упражнение выполнено" style="display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;${doneN && !done ? 'color:#cfd6da' : ''}">${doneN || ''}</button></span></div>${xt}${infoPanel(e.name, e.muscles[0], 'd|' + w.id + '|' + i)}${menu}</div>${swActD('d|' + w.id + '|' + i)}</div>`;
   }).join('');
   return sw + rows;
 }
@@ -1088,6 +1090,7 @@ function syncTicker() {
 function tick() {
   if (!root || !root.isConnected || root.offsetParent === null || !sess) return;
   root.querySelectorAll('[data-t=sw]').forEach(x => { x.textContent = fmtT(swMs()); });
+  if (sess.dash && sess.rest && sess.rest.since && Date.now() - sess.rest.since >= REST_MAX) { restStop(sess); saveSess(); toast2('Отдых ограничен 30 минутами: таймер остановлен', 4000); paint(true); return; }
   if (sess.dash) {
     const live = x => x.dataset.xw === sess.workoutId;
     root.querySelectorAll('[data-xl]').forEach(x => { if (!live(x)) return; const ex = sess.exercises[+x.dataset.xl]; if (ex) x.textContent = fmtT(ex.tsince ? Date.now() - ex.tsince : 0); });
