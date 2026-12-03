@@ -462,7 +462,9 @@ const ctlI = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke
 const swIco = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 2.5h5M12 2.5v3.5M18.5 6l1.4-1.4"/></svg>';
 const exMs = e => (e.tsec || 0) + (e.tsince ? Date.now() - e.tsince : 0);
 const restMsOf = r => r ? r.acc + (r.since ? Date.now() - r.since : 0) : 0;
-const restShow = r => !r ? 0 : r.since ? Date.now() - r.since : (r.stopAt && Date.now() - r.stopAt < 3000 ? (r.last || 0) : r.acc);
+const restHold = r => !!(r && !r.since && r.stopAt && Date.now() - r.stopAt < 3000);
+const restShow = r => !r ? 0 : r.since ? Date.now() - r.since : (restHold(r) ? (r.last || 0) : r.acc);
+const restBadge = r => !r || !r.n ? '' : (r.since || restHold(r) ? String(r.n) : 'Σ');
 const dashMs = ss => ss.exercises.reduce((a, e) => a + exMs(e), 0) + (ss.tm ? ss.tm.acc + (ss.tm.since ? Date.now() - ss.tm.since : 0) : 0);
 const swMs = () => sess && sess.dash ? dashMs(sess) : (sess && sess.tm ? sess.tm.acc + (sess.tm.since ? Date.now() - sess.tm.since : 0) : 0);
 const XI_PLAY = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 001.5.86l10.5-6.5a1 1 0 000-1.72L9.5 4.64A1 1 0 008 5.5z"/></svg>';
@@ -504,8 +506,10 @@ function dashSess(w) {
 }
 function dashList(w) {
   const ss = dSess(w), ss0 = ss || snapSess(w), exs = ss0 ? ss0.exercises : w.exercises, tm = ss0 && ss0.tm, used = tm && (tm.acc > 0 || tm.since), tmMs = tm ? tm.acc + (tm.since ? Date.now() - tm.since : 0) : 0;
-  const rs = ss0 && ss0.rest, restOn = !!(rs && rs.since), restN = rs ? rs.n : 0, totMs = ss0 ? dashMs(ss0) : 0;
-  const sw = `<div class="sh-row sh-sb" style="margin:12px 0 8px;gap:8px"><span class="sh-lbl">Упражнения</span><span class="sh-row" style="gap:8px;flex:none"><button class="sh-chip" data-act="rtog" data-id="${w.id}" title="Таймер перерывов" aria-label="Таймер перерывов" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;${restOn ? 'border-color:#ff9f43;color:#ff9f43;box-shadow:0 0 12px rgba(255,159,67,.35)' : ''}">${XI_REST}<span data-xw="${w.id}" data-rt="1" style="font-variant-numeric:tabular-nums">${fmtT(restShow(rs))}</span>${restN ? `<b style="min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#ff9f43;color:#06130f;font-size:11px;display:inline-flex;align-items:center;justify-content:center">${restN}</b>` : ''}</button><span class="sh-chip on" title="Общее время тренировки" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px">${swIco}<span data-xw="${w.id}" data-tt="1" style="font-variant-numeric:tabular-nums">${fmtT(totMs)}</span></span></span></div>`;
+  const rs = ss0 && ss0.rest, restOn = !!(rs && rs.since), exRun = !!(ss0 && ss0.exercises.some(x => x.tsince)), totMs = ss0 ? dashMs(ss0) : 0, rbd = restBadge(rs);
+  const chipBase = 'display:inline-flex;align-items:center;gap:6px;padding:6px 10px;transition:all .2s;font-variant-numeric:tabular-nums;';
+  const actR = 'border-color:#ff9f43;color:#ff9f43;background:rgba(255,159,67,.12);box-shadow:0 0 12px rgba(255,159,67,.35);', actT = 'border-color:#b8ff2c;color:#b8ff2c;background:rgba(184,255,44,.12);box-shadow:0 0 12px rgba(184,255,44,.35);';
+  const sw = `<div class="sh-row sh-sb" style="margin:12px 0 8px;gap:8px"><span class="sh-lbl">Упражнения</span><span class="sh-row" style="gap:8px;flex:none"><button class="sh-chip" data-act="rtog" data-id="${w.id}" title="Таймер перерывов" aria-label="Таймер перерывов" style="${chipBase}${restOn ? actR : ''}">${XI_REST}<span data-xw="${w.id}" data-rt="1">${fmtT(restShow(rs))}</span>${rbd ? `<b data-xw="${w.id}" data-rb="1" style="min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:${restOn ? '#ff9f43' : 'rgba(255,255,255,.18)'};color:${restOn ? '#06130f' : 'inherit'};font-size:11px;display:inline-flex;align-items:center;justify-content:center">${rbd}</b>` : ''}</button><span class="sh-chip" title="Общее время тренировки" style="${chipBase}${exRun ? actT : ''}">${swIco}<span data-xw="${w.id}" data-tt="1">${fmtT(totMs)}</span></span></span></div>`;
   const rows = exs.map((e, i) => {
     const ns = e.sets.filter(z => z.type !== 'w'), r = ns[0] ? ns[0].reps : 0, wt = ns[0] ? num(ns[0].weight) : 0, done = e.sets.length > 0 && e.sets.every(z => z.done), open = ui.dopen === i && !!ss;
     const run = !!e.tsince, lap = run ? Date.now() - e.tsince : 0, doneN = e.sets.filter(z => z.done).length, nextN = Math.min(e.sets.length, doneN + 1), allSets = e.sets.length > 0 && doneN === e.sets.length;
@@ -868,6 +872,7 @@ function tick() {
     root.querySelectorAll('[data-xe]').forEach(x => { if (!live(x)) return; const ex = sess.exercises[+x.dataset.xe]; if (ex) x.textContent = fmtT(exMs(ex)); });
     root.querySelectorAll('[data-tt]').forEach(x => { if (live(x)) x.textContent = fmtT(dashMs(sess)); });
     root.querySelectorAll('[data-rt]').forEach(x => { if (live(x)) x.textContent = fmtT(restShow(sess.rest)); });
+    root.querySelectorAll('[data-rb]').forEach(x => { if (live(x)) x.textContent = restBadge(sess.rest); });
   }
   const q = s => root.querySelector(s), el = q('[data-t=elapsed]'); if (el) el.textContent = fmtT(Date.now() - sess.startedAt);
   const r = q('[data-t=rest]'); if (r) { const had = !!r.firstElementChild; if (sess.restEnd && sess.restEnd <= Date.now()) { sess.restEnd = null; saveSess(); toast2('Отдых закончен'); try { navigator.vibrate && navigator.vibrate(200); } catch (e) {} } const html = restHtml(); if (html || had) r.innerHTML = html; }
