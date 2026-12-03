@@ -462,6 +462,7 @@ const ctlI = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke
 const swIco = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 2.5h5M12 2.5v3.5M18.5 6l1.4-1.4"/></svg>';
 const exMs = e => (e.tsec || 0) + (e.tsince ? Date.now() - e.tsince : 0);
 const restMsOf = r => r ? r.acc + (r.since ? Date.now() - r.since : 0) : 0;
+const restShow = r => !r ? 0 : r.since ? Date.now() - r.since : (r.stopAt && Date.now() - r.stopAt < 3000 ? (r.last || 0) : r.acc);
 const dashMs = ss => ss.exercises.reduce((a, e) => a + exMs(e), 0) + (ss.tm ? ss.tm.acc + (ss.tm.since ? Date.now() - ss.tm.since : 0) : 0);
 const swMs = () => sess && sess.dash ? dashMs(sess) : (sess && sess.tm ? sess.tm.acc + (sess.tm.since ? Date.now() - sess.tm.since : 0) : 0);
 const XI_PLAY = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 001.5.86l10.5-6.5a1 1 0 000-1.72L9.5 4.64A1 1 0 008 5.5z"/></svg>';
@@ -469,16 +470,21 @@ const XI_PAUSE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentC
 const XI_REST = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13v5a5 5 0 01-5 5H9a5 5 0 01-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 010 5H17"/><path d="M8 3v2M12 3v2"/></svg>';
 function stopEx(ss, ex) {
   const lap = Math.max(0, Date.now() - ex.tsince); ex.tsince = null; ex.tsec = (ex.tsec || 0) + lap;
-  const z = ex.sets.find(q => !q.done); if (z) { z.done = true; z.sec = lap; }
+  const z = ex.sets.find(q => !q.done);
+  if (z) { z.done = true; z.sec = lap; return; }
+  const src = [...ex.sets].reverse().find(q => q.type !== 'w') || ex.sets[ex.sets.length - 1] || {weight:0, reps:10, rir:2};
+  ex.sets.push({id:uid('s'), type:src.type === 'w' ? 'n' : (src.type || 'n'), weight:src.weight, reps:src.reps, rir:src.rir, done:true, sec:lap});
 }
+function restStop(ss) { const r = ss.rest; if (r && r.since) { const lap = Date.now() - r.since; r.acc += lap; r.last = lap; r.stopAt = Date.now(); r.since = null; } }
+function restGo(ss) { const r = ss.rest = ss.rest || {acc:0, since:null, n:0}; if (!r.since) { r.since = Date.now(); r.n = (r.n || 0) + 1; r.stopAt = null; } }
 function xTog(wid, ei) {
   const w = hub().workouts.find(x => x.id === wid); if (!w) return;
   if (selDay() > todayS()) { ui.modal = 'futnote'; paint(true); return; }
   const base = dSess(w) || snapSess(w), eb = base && base.exercises[ei];
   if (eb && !eb.tsince && base.saved && !ui.addOk) { ui.confirmAdd = {a:'xtog', id:wid, e:ei, s:0}; ui.modal = 'addmore'; paint(true); return; }
   const ss = dashSess(w); if (!ss) return; const ex = ss.exercises[ei]; if (!ex) return;
-  if (ex.tsince) stopEx(ss, ex);
-  else { ss.exercises.forEach(o => { if (o !== ex && o.tsince) stopEx(ss, o); }); ex.tsince = Date.now(); }
+  if (ex.tsince) { stopEx(ss, ex); restGo(ss); }
+  else { ss.exercises.forEach(o => { if (o !== ex && o.tsince) stopEx(ss, o); }); restStop(ss); ex.tsince = Date.now(); }
   ss.saved = false; saveSess(); paint(true);
   try { navigator.vibrate && navigator.vibrate(ex.tsince ? 12 : [12, 40, 12]); } catch (e) {}
 }
@@ -499,11 +505,11 @@ function dashSess(w) {
 function dashList(w) {
   const ss = dSess(w), ss0 = ss || snapSess(w), exs = ss0 ? ss0.exercises : w.exercises, tm = ss0 && ss0.tm, used = tm && (tm.acc > 0 || tm.since), tmMs = tm ? tm.acc + (tm.since ? Date.now() - tm.since : 0) : 0;
   const rs = ss0 && ss0.rest, restOn = !!(rs && rs.since), restN = rs ? rs.n : 0, totMs = ss0 ? dashMs(ss0) : 0;
-  const sw = `<div class="sh-row sh-sb" style="margin:12px 0 8px;gap:8px"><span class="sh-lbl">Упражнения</span><span class="sh-row" style="gap:8px;flex:none"><button class="sh-chip" data-act="rtog" data-id="${w.id}" title="Таймер перерывов" aria-label="Таймер перерывов" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;${restOn ? 'border-color:#ff9f43;color:#ff9f43;box-shadow:0 0 12px rgba(255,159,67,.35)' : ''}">${XI_REST}<span data-xw="${w.id}" data-rt="1" style="font-variant-numeric:tabular-nums">${fmtT(restMsOf(rs))}</span>${restN ? `<b style="min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#ff9f43;color:#06130f;font-size:11px;display:inline-flex;align-items:center;justify-content:center">${restN}</b>` : ''}</button><span class="sh-chip on" title="Общее время тренировки" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px">${swIco}<span data-xw="${w.id}" data-tt="1" style="font-variant-numeric:tabular-nums">${fmtT(totMs)}</span></span></span></div>`;
+  const sw = `<div class="sh-row sh-sb" style="margin:12px 0 8px;gap:8px"><span class="sh-lbl">Упражнения</span><span class="sh-row" style="gap:8px;flex:none"><button class="sh-chip" data-act="rtog" data-id="${w.id}" title="Таймер перерывов" aria-label="Таймер перерывов" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;${restOn ? 'border-color:#ff9f43;color:#ff9f43;box-shadow:0 0 12px rgba(255,159,67,.35)' : ''}">${XI_REST}<span data-xw="${w.id}" data-rt="1" style="font-variant-numeric:tabular-nums">${fmtT(restShow(rs))}</span>${restN ? `<b style="min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#ff9f43;color:#06130f;font-size:11px;display:inline-flex;align-items:center;justify-content:center">${restN}</b>` : ''}</button><span class="sh-chip on" title="Общее время тренировки" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px">${swIco}<span data-xw="${w.id}" data-tt="1" style="font-variant-numeric:tabular-nums">${fmtT(totMs)}</span></span></span></div>`;
   const rows = exs.map((e, i) => {
     const ns = e.sets.filter(z => z.type !== 'w'), r = ns[0] ? ns[0].reps : 0, wt = ns[0] ? num(ns[0].weight) : 0, done = e.sets.length > 0 && e.sets.every(z => z.done), open = ui.dopen === i && !!ss;
     const run = !!e.tsince, lap = run ? Date.now() - e.tsince : 0, doneN = e.sets.filter(z => z.done).length, nextN = Math.min(e.sets.length, doneN + 1), allSets = e.sets.length > 0 && doneN === e.sets.length;
-    const xt = `<div data-act="xtog" data-id="${w.id}" data-e="${i}" data-swx="1" style="display:flex;align-items:center;gap:8px;margin:6px 0 0;padding:4px 10px 4px 5px;border-radius:12px;border:1px solid ${run ? '#b8ff2c' : 'rgba(56,232,255,.35)'};background:${run ? 'linear-gradient(100deg,rgba(184,255,44,.2),rgba(184,255,44,.05))' : 'linear-gradient(100deg,rgba(56,232,255,.12),rgba(56,232,255,.03))'};box-shadow:${run ? '0 0 12px rgba(184,255,44,.3)' : 'none'};cursor:pointer;touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none"><span style="flex:none;width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:${run ? '#b8ff2c' : 'rgba(56,232,255,.18)'};color:${run ? '#06130f' : '#38e8ff'}">${run ? XI_PAUSE : XI_PLAY}</span><div style="flex:1;min-width:0;display:flex;align-items:baseline;justify-content:center;gap:8px;white-space:nowrap"><b data-xw="${w.id}" data-xl="${i}" style="font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2;${run ? 'color:#b8ff2c' : ''}">${fmtT(lap)}</b><span class="sh-mu" style="font-size:11px">${allSets && !run ? 'все подходы' : 'подход ' + nextN + '/' + e.sets.length}</span></div><div style="flex:none;display:flex;align-items:baseline;gap:4px"><span class="sh-mu" style="font-size:11px">Σ</span><b data-xw="${w.id}" data-xe="${i}" style="font-size:14px;font-variant-numeric:tabular-nums">${fmtT(exMs(e))}</b></div></div>`;
+    const xt = `<div data-act="xtog" data-id="${w.id}" data-e="${i}" data-swx="1" style="display:flex;align-items:center;gap:8px;margin:6px 0 0;padding:4px 10px 4px 5px;border-radius:12px;border:1px solid ${run ? '#b8ff2c' : 'rgba(56,232,255,.35)'};background:${run ? 'linear-gradient(100deg,rgba(184,255,44,.2),rgba(184,255,44,.05))' : 'linear-gradient(100deg,rgba(56,232,255,.12),rgba(56,232,255,.03))'};box-shadow:${run ? '0 0 12px rgba(184,255,44,.3)' : 'none'};cursor:pointer;touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none"><span style="flex:none;width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:${run ? '#b8ff2c' : 'rgba(56,232,255,.18)'};color:${run ? '#06130f' : '#38e8ff'}">${run ? XI_PAUSE : XI_PLAY}</span><div style="flex:1;min-width:0;display:flex;align-items:baseline;justify-content:center;gap:8px;white-space:nowrap"><b data-xw="${w.id}" data-xl="${i}" style="font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2;${run ? 'color:#b8ff2c' : ''}">${fmtT(lap)}</b><span class="sh-mu" style="font-size:11px">${allSets ? 'доп. подход ' + (e.sets.length + 1) : 'подход ' + nextN + '/' + e.sets.length}</span></div><div style="flex:none;display:flex;align-items:baseline;gap:4px"><span class="sh-mu" style="font-size:11px">Σ</span><b data-xw="${w.id}" data-xe="${i}" style="font-size:14px;font-variant-numeric:tabular-nums">${fmtT(exMs(e))}</b></div></div>`;
     let menu = '';
     if (open) {
       let k = 0;
@@ -850,7 +856,7 @@ function paint(keep) {
   syncTicker();
 }
 function syncTicker() {
-  const need = sess && (ui.screen === 'workout' || (sess.dash && ((sess.tm && sess.tm.since) || (sess.rest && sess.rest.since) || sess.exercises.some(e => e.tsince))));
+  const need = sess && (ui.screen === 'workout' || (sess.dash && ((sess.tm && sess.tm.since) || (sess.rest && (sess.rest.since || (sess.rest.stopAt && Date.now() - sess.rest.stopAt < 3500))) || sess.exercises.some(e => e.tsince))));
   if (need && !ticker) ticker = setInterval(tick, 1000); else if (!need && ticker) { clearInterval(ticker); ticker = null; }
 }
 function tick() {
@@ -861,7 +867,7 @@ function tick() {
     root.querySelectorAll('[data-xl]').forEach(x => { if (!live(x)) return; const ex = sess.exercises[+x.dataset.xl]; if (ex) x.textContent = fmtT(ex.tsince ? Date.now() - ex.tsince : 0); });
     root.querySelectorAll('[data-xe]').forEach(x => { if (!live(x)) return; const ex = sess.exercises[+x.dataset.xe]; if (ex) x.textContent = fmtT(exMs(ex)); });
     root.querySelectorAll('[data-tt]').forEach(x => { if (live(x)) x.textContent = fmtT(dashMs(sess)); });
-    root.querySelectorAll('[data-rt]').forEach(x => { if (live(x)) x.textContent = fmtT(restMsOf(sess.rest)); });
+    root.querySelectorAll('[data-rt]').forEach(x => { if (live(x)) x.textContent = fmtT(restShow(sess.rest)); });
   }
   const q = s => root.querySelector(s), el = q('[data-t=elapsed]'); if (el) el.textContent = fmtT(Date.now() - sess.startedAt);
   const r = q('[data-t=rest]'); if (r) { const had = !!r.firstElementChild; if (sess.restEnd && sess.restEnd <= Date.now()) { sess.restEnd = null; saveSess(); toast2('Отдых закончен'); try { navigator.vibrate && navigator.vibrate(200); } catch (e) {} } const html = restHtml(); if (html || had) r.innerHTML = html; }
@@ -976,7 +982,7 @@ function addExDay(name, l, pre) {
 }
 function saveSessEdit() { const d = ui.sdraft; d.exercises.forEach(x => { x.sets = x.sets.map(z => ({...z, weight:Math.min(10000, Math.max(0, num(z.weight))), reps:Math.max(1, Math.round(num(z.reps)) || 1)})); }); const ex = d.exercises.filter(x => x.sets.length); if (!ex.length) return toast2('Оставьте хотя бы один подход или удалите тренировку'); let rec = null; setHub(h => { const x = h.sessions.find(z => z.id === d.id); if (x) { x.exercises = ex; rec = x; } }); if (rec) syncEntries(rec); ui.modal = null; ui.sdraft = null; paint(true); toast2('Изменения сохранены');}
 function finish() {
-  if (sess.dash) { if (sess.tm && sess.tm.since) { sess.tm.acc += Date.now() - sess.tm.since; sess.tm.since = null; } sess.exercises.forEach(o => { if (o.tsince) stopEx(sess, o); }); if (sess.rest && sess.rest.since) { sess.rest.acc += Date.now() - sess.rest.since; sess.rest.since = null; } const m0 = dashMin(); sess.startedAt = Date.now() - m0 * 6e4; }
+  if (sess.dash) { if (sess.tm && sess.tm.since) { sess.tm.acc += Date.now() - sess.tm.since; sess.tm.since = null; } sess.exercises.forEach(o => { if (o.tsince) stopEx(sess, o); }); restStop(sess); const m0 = dashMin(); sess.startedAt = Date.now() - m0 * 6e4; }
   const min = Math.max(1, Math.round((Date.now() - sess.startedAt) / 6e4)), ton = sessTon(sess), kcal = kcalOf(min), total = sessSets(sess);
   const rec = {id:sess.id,workoutId:sess.workoutId,title:sess.title,date:sess.date,startedAt:sess.startedAt,endedAt:Date.now(),minutes:min,review:sess.review || null, dash:!!sess.dash, pr:sess.dash ? wProg(sess).filter(x => x.pr).map(x => x.name) : [], timeSrc:sess.dash ? (swMs() >= 30000 ? 'timer' : 'plan') : 'clock', exercises:sess.exercises.map(e => ({name:e.name,muscles:e.muscles,total:(e.sets.filter(z => z.type !== 'w').length || e.sets.length),sets:doneSets(e).map(s => ({type:s.type,weight:num(s.weight),reps:Math.round(num(s.reps)),rir:Math.round(num(s.rir))}))})).filter(e => e.sets.length),missG:sess.exercises.filter(e => !doneSets(e).length).map(e => e.muscles[0]),snap:sess.dash ? JSON.parse(JSON.stringify(sess.exercises)) : undefined,rest:sess.dash && sess.rest ? {ms:sess.rest.acc, n:sess.rest.n} : undefined};
   setHub(h => { h.sessions = h.sessions.filter(x => x.id !== rec.id); h.sessions.forEach(x => { if (x.snap && x.date !== rec.date) delete x.snap; }); h.sessions.push(rec); });
@@ -1124,7 +1130,7 @@ function onClick(ev) {
       paint(true); break; }
     case 'upgrade': { try { if (userTier() === 'guest') { toast2('Войдите в аккаунт или создайте новый, затем выберите Pro'); window.scrollTo(0, 0); } else if (window.FoodPlan && window.FoodPlan.open) window.FoodPlan.open(); else toast2('Откройте «Мой тариф» и выберите Pro'); } catch (e) {} break; }
     case 'xtog': xTog(id, e); break;
-    case 'rtog': { const w = hub().workouts.find(x => x.id === id), ss = dashSess(w); if (!ss) break; const r = ss.rest = ss.rest || {acc:0, since:null, n:0}; if (r.since) { r.acc += Date.now() - r.since; r.since = null; } else { r.since = Date.now(); r.n = (r.n || 0) + 1; } saveSess(); paint(true); break; }
+    case 'rtog': { const w = hub().workouts.find(x => x.id === id), ss = dashSess(w); if (!ss) break; if (ss.rest && ss.rest.since) restStop(ss); else restGo(ss); saveSess(); paint(true); break; }
     case 'addno': { ui.confirmAdd = null; ui.modal = null; paint(true); break; }
     case 'addyes': { const p = ui.confirmAdd; ui.confirmAdd = null; ui.modal = null; if (!p) { paint(true); break; }
       const w1 = hub().workouts.find(x => x.id === p.id); if (w1) dashSess(w1);
