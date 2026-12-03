@@ -473,26 +473,41 @@ const XI_REST = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" str
 function stopEx(ss, ex) {
   const lap = Math.max(0, Date.now() - ex.tsince); ex.tsince = null; ex.tsec = (ex.tsec || 0) + lap;
   const z = ex.sets.find(q => !q.done);
-  if (z) { z.done = true; z.sec = lap; return; }
+  if (z) { z.done = true; z.sec = lap; return ex.sets.indexOf(z); }
   const src = [...ex.sets].reverse().find(q => q.type !== 'w') || ex.sets[ex.sets.length - 1] || {weight:0, reps:10, rir:2};
   ex.sets.push({id:uid('s'), type:src.type === 'w' ? 'n' : (src.type || 'n'), weight:src.weight, reps:src.reps, rir:src.rir, done:true, sec:lap});
+  return ex.sets.length - 1;
 }
-function restStop(ss) { const r = ss.rest; if (r && r.since) { const lap = Date.now() - r.since; r.acc += lap; r.last = lap; r.stopAt = Date.now(); r.since = null; } }
-function restGo(ss) { const r = ss.rest = ss.rest || {acc:0, since:null, n:0}; if (!r.since) { r.since = Date.now(); r.n = (r.n || 0) + 1; r.stopAt = null; } }
+function restStop(ss) { const r = ss.rest; if (r && r.since) { const lap = Date.now() - r.since; r.acc += lap; r.last = lap; r.stopAt = Date.now(); r.since = null; (r.laps = r.laps || []).push({e:r.ctx ? r.ctx.e : -1, s:r.ctx ? r.ctx.s : -1, ms:lap}); r.ctx = null; } }
+function restGo(ss, e, s) { const r = ss.rest = ss.rest || {acc:0, since:null, n:0, laps:[]}; if (!r.since) { r.since = Date.now(); r.n = (r.n || 0) + 1; r.stopAt = null; r.ctx = e === undefined ? null : {e, s}; } }
+function anaHtml(ss) {
+  const r = ss.rest || {acc:0, n:0, laps:[]}, laps = r.laps || [], sum = (e, s) => laps.filter(l => l.e === e && l.s === s).reduce((a, l) => a + l.ms, 0);
+  const line = (a, b, c) => `<div class="sh-row sh-sb" style="font-size:13px;padding:2px 0;${c || ''}"><span>${a}</span><b style="font-variant-numeric:tabular-nums">${b}</b></div>`;
+  let h = `<div class="sh-dsw" style="margin-bottom:10px">` + line('Время тренировки', fmtT(dashMs(ss)), 'color:#b8ff2c;font-size:14px') + line('Отдых всего · перерывов: ' + (r.n || 0), fmtT(r.acc), 'color:#ff9f43;font-size:14px');
+  ss.exercises.forEach((e, i) => {
+    const ds = e.sets.map((z, j) => ({z, j})).filter(x => x.z.done); if (!ds.length && !exMs(e)) return;
+    h += `<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)">` + line('<b>' + esc(e.name) + '</b>', fmtT(exMs(e)));
+    let k = 0;
+    e.sets.forEach((z, j) => { if (z.type !== 'w') k++; if (!z.done) return; h += line((z.type === 'w' ? 'Разминка' : 'Подход ' + k), z.sec ? fmtT(z.sec) : '—', 'color:#cfd6da;padding-left:8px'); const rr = sum(i, j); if (rr) h += line('отдых после', fmtT(rr), 'color:#ff9f43;padding-left:20px;font-size:12px'); });
+    h += `</div>`;
+  });
+  const other = laps.filter(l => l.e < 0).reduce((a, l) => a + l.ms, 0); if (other) h += line('Прочие перерывы', fmtT(other), 'color:#ff9f43;margin-top:8px');
+  return h + `</div>`;
+}
 function xTog(wid, ei) {
   const w = hub().workouts.find(x => x.id === wid); if (!w) return;
   if (selDay() > todayS()) { ui.modal = 'futnote'; paint(true); return; }
   const base = dSess(w) || snapSess(w), eb = base && base.exercises[ei];
   if (eb && !eb.tsince && base.saved && !ui.addOk) { ui.confirmAdd = {a:'xtog', id:wid, e:ei, s:0}; ui.modal = 'addmore'; paint(true); return; }
   const ss = dashSess(w); if (!ss) return; const ex = ss.exercises[ei]; if (!ex) return;
-  if (ex.tsince) { stopEx(ss, ex); restGo(ss); }
+  if (ex.tsince) { const si = stopEx(ss, ex); restGo(ss, ei, si); }
   else { ss.exercises.forEach(o => { if (o !== ex && o.tsince) stopEx(ss, o); }); restStop(ss); ex.tsince = Date.now(); }
   ss.saved = false; saveSess(); paint(true);
   try { navigator.vibrate && navigator.vibrate(ex.tsince ? 12 : [12, 40, 12]); } catch (e) {}
 }
 const dSess = w => sess && sess.dash && w && sess.workoutId === w.id && sess.date === todayS() ? sess : null;
 function snapRec(w) { return w ? (hub().sessions.find(x => x.date === todayS() && x.workoutId === w.id && x.snap) || null) : null; }
-function snapSess(w) { const r = snapRec(w); return r ? {id:r.id, workoutId:r.workoutId, title:r.title, date:r.date, startedAt:r.startedAt, exercises:r.snap, dash:true, saved:true, asked:true, review:r.review || null, tm:{acc:r.snap.some(e => e.tsec) ? 0 : (r.minutes || 0) * 6e4, since:null}, rest:r.rest ? {acc:r.rest.ms || 0, since:null, n:r.rest.n || 0} : null} : null; }
+function snapSess(w) { const r = snapRec(w); return r ? {id:r.id, workoutId:r.workoutId, title:r.title, date:r.date, startedAt:r.startedAt, exercises:r.snap, dash:true, saved:true, asked:true, review:r.review || null, tm:{acc:r.snap.some(e => e.tsec) ? 0 : (r.minutes || 0) * 6e4, since:null}, rest:r.rest ? {acc:r.rest.ms || 0, since:null, n:r.rest.n || 0, laps:r.rest.laps || []} : null} : null; }
 function dashSess(w) {
   if (!w) return null; const cur = dSess(w); if (cur) return cur;
   if (sess && !sess.dash && sessSets(sess) > 0 && !confirm('Начатая ранее тренировка будет заменена. Продолжить?')) return null;
@@ -509,7 +524,8 @@ function dashList(w) {
   const rs = ss0 && ss0.rest, restOn = !!(rs && rs.since), exRun = !!(ss0 && ss0.exercises.some(x => x.tsince)), totMs = ss0 ? dashMs(ss0) : 0, rbd = restBadge(rs);
   const chipBase = 'display:inline-flex;align-items:center;gap:6px;padding:6px 10px;transition:all .2s;font-variant-numeric:tabular-nums;';
   const actR = 'border-color:#ff9f43;color:#ff9f43;background:rgba(255,159,67,.12);box-shadow:0 0 12px rgba(255,159,67,.35);', actT = 'border-color:#b8ff2c;color:#b8ff2c;background:rgba(184,255,44,.12);box-shadow:0 0 12px rgba(184,255,44,.35);';
-  const sw = `<div class="sh-row sh-sb" style="margin:12px 0 8px;gap:8px"><span class="sh-lbl">Упражнения</span><span class="sh-row" style="gap:8px;flex:none"><button class="sh-chip" data-act="rtog" data-id="${w.id}" title="Таймер перерывов" aria-label="Таймер перерывов" style="${chipBase}${restOn ? actR : ''}">${XI_REST}<span data-xw="${w.id}" data-rt="1">${fmtT(restShow(rs))}</span>${rbd ? `<b data-xw="${w.id}" data-rb="1" style="min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:${restOn ? '#ff9f43' : 'rgba(255,255,255,.18)'};color:${restOn ? '#06130f' : 'inherit'};font-size:11px;display:inline-flex;align-items:center;justify-content:center">${rbd}</b>` : ''}</button><span class="sh-chip" title="Общее время тренировки" style="${chipBase}${exRun ? actT : ''}">${swIco}<span data-xw="${w.id}" data-tt="1">${fmtT(totMs)}</span></span></span></div>`;
+  let sw = `<div class="sh-row sh-sb" style="margin:12px 0 8px;gap:8px"><span class="sh-lbl">Упражнения</span><span class="sh-row" style="gap:8px;flex:none"><button class="sh-chip" data-act="rtog" data-id="${w.id}" title="Таймер перерывов" aria-label="Таймер перерывов" style="${chipBase}${restOn ? actR : ''}">${XI_REST}<span data-xw="${w.id}" data-rt="1">${fmtT(restShow(rs))}</span>${rbd ? `<b data-xw="${w.id}" data-rb="1" style="min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:${restOn ? '#ff9f43' : 'rgba(255,255,255,.18)'};color:${restOn ? '#06130f' : 'inherit'};font-size:11px;display:inline-flex;align-items:center;justify-content:center">${rbd}</b>` : ''}</button><button class="sh-chip" data-act="ttog" data-id="${w.id}" title="Общее время тренировки" style="${chipBase}${exRun ? actT : ''}">${swIco}<span data-xw="${w.id}" data-tt="1">${fmtT(totMs)}</span></button></span></div>`;
+  if (ui.ana === w.id && ss0 && ss0.saved) sw += anaHtml(ss0);
   const rows = exs.map((e, i) => {
     const ns = e.sets.filter(z => z.type !== 'w'), r = ns[0] ? ns[0].reps : 0, wt = ns[0] ? num(ns[0].weight) : 0, done = e.sets.length > 0 && e.sets.every(z => z.done), open = ui.dopen === i && !!ss;
     const run = !!e.tsince, lap = run ? Date.now() - e.tsince : 0, doneN = e.sets.filter(z => z.done).length, nextN = Math.min(e.sets.length, doneN + 1), allSets = e.sets.length > 0 && doneN === e.sets.length;
@@ -520,7 +536,7 @@ function dashList(w) {
       const st = (j, key, val) => `<span class="sh-row" style="gap:4px"><button class="sh-sq sm" data-act="dset" data-id="${w.id}" data-e="${i}" data-s="${j}" data-k="${key}" data-d="-1">−</button><b style="min-width:50px;text-align:center;font-size:13px">${val}</b><button class="sh-sq sm" data-act="dset" data-id="${w.id}" data-e="${i}" data-s="${j}" data-k="${key}" data-d="1">+</button></span>`;
       menu = `<div class="sh-dmenu">` + e.sets.map((z, j) => { if (z.type !== 'w') k++; return `<div class="sh-dset"><div class="sh-row sh-sb"><span class="sh-lbl" style="margin:0">${(z.type === 'w' ? 'Разминка' : 'Подход ' + k) + (z.sec ? ' · ' + fmtT(z.sec) : '')}</span><button class="sh-dchk sm${z.done ? ' on' : ''}" data-act="dtog" data-id="${w.id}" data-e="${i}" data-s="${j}" aria-label="Подход выполнен">${z.done ? chkI(16) : ''}</button></div><div class="sh-row sh-sb" style="margin-top:6px">${st(j, 'w', num(z.weight) ? num(z.weight) + ' кг' : 'вес')}${st(j, 'r', Math.round(num(z.reps)) + ' пов.')}</div></div>`; }).join('') + `</div>`;
     }
-    return `<div class="sh-dx${done ? ' ok' : ''}" style="border-left:4px solid ${gc(e.muscles[0])};position:relative"><div class="sh-row sh-sb sh-dhead" data-act="dopen" data-swk="d|${w.id}|${i}" data-id="${w.id}" data-e="${i}" style="gap:8px;cursor:pointer;${SWSTY}"><div style="min-width:0;flex:1"><div class="sh-h" style="font-size:16px">${esc(e.name)}</div><div class="sh-mu">${gtxt(e.muscles[0])} · ${ns.length} × ${r}${wt ? ' · ' + wt + ' кг' : ''}</div></div><span class="sh-row" style="gap:6px;flex:none">${ytBtn(e.name)}<button class="sh-dchk${done ? ' on' : ''}" data-act="dchk" data-id="${w.id}" data-e="${i}" aria-label="Упражнение выполнено">${done ? chkI(20) : ''}</button></span></div>${xt}${menu}${swAct('d|' + w.id + '|' + i)}</div>`;
+    return `<div class="sh-dx${done ? ' ok' : ''}" style="border-left:4px solid ${gc(e.muscles[0])};position:relative"><div class="sh-row sh-sb sh-dhead" data-act="dopen" data-swk="d|${w.id}|${i}" data-id="${w.id}" data-e="${i}" style="gap:8px;cursor:pointer;${SWSTY}"><div style="min-width:0;flex:1"><div class="sh-h" style="font-size:16px">${esc(e.name)}</div><div class="sh-mu">${gtxt(e.muscles[0])} · ${ns.length} × ${r}${wt ? ' · ' + wt + ' кг' : ''}</div></div><span class="sh-row" style="gap:6px;flex:none">${ytBtn(e.name)}<button class="sh-dchk${done ? ' on' : ''}" data-act="dchk" data-id="${w.id}" data-e="${i}" aria-label="Упражнение выполнено" style="display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;${doneN && !done ? 'color:#cfd6da' : ''}">${doneN || ''}</button></span></div>${xt}${menu}${swAct('d|' + w.id + '|' + i)}</div>`;
   }).join('');
   return sw + rows;
 }
@@ -989,7 +1005,7 @@ function saveSessEdit() { const d = ui.sdraft; d.exercises.forEach(x => { x.sets
 function finish() {
   if (sess.dash) { if (sess.tm && sess.tm.since) { sess.tm.acc += Date.now() - sess.tm.since; sess.tm.since = null; } sess.exercises.forEach(o => { if (o.tsince) stopEx(sess, o); }); restStop(sess); const m0 = dashMin(); sess.startedAt = Date.now() - m0 * 6e4; }
   const min = Math.max(1, Math.round((Date.now() - sess.startedAt) / 6e4)), ton = sessTon(sess), kcal = kcalOf(min), total = sessSets(sess);
-  const rec = {id:sess.id,workoutId:sess.workoutId,title:sess.title,date:sess.date,startedAt:sess.startedAt,endedAt:Date.now(),minutes:min,review:sess.review || null, dash:!!sess.dash, pr:sess.dash ? wProg(sess).filter(x => x.pr).map(x => x.name) : [], timeSrc:sess.dash ? (swMs() >= 30000 ? 'timer' : 'plan') : 'clock', exercises:sess.exercises.map(e => ({name:e.name,muscles:e.muscles,total:(e.sets.filter(z => z.type !== 'w').length || e.sets.length),sets:doneSets(e).map(s => ({type:s.type,weight:num(s.weight),reps:Math.round(num(s.reps)),rir:Math.round(num(s.rir))}))})).filter(e => e.sets.length),missG:sess.exercises.filter(e => !doneSets(e).length).map(e => e.muscles[0]),snap:sess.dash ? JSON.parse(JSON.stringify(sess.exercises)) : undefined,rest:sess.dash && sess.rest ? {ms:sess.rest.acc, n:sess.rest.n} : undefined};
+  const rec = {id:sess.id,workoutId:sess.workoutId,title:sess.title,date:sess.date,startedAt:sess.startedAt,endedAt:Date.now(),minutes:min,review:sess.review || null, dash:!!sess.dash, pr:sess.dash ? wProg(sess).filter(x => x.pr).map(x => x.name) : [], timeSrc:sess.dash ? (swMs() >= 30000 ? 'timer' : 'plan') : 'clock', exercises:sess.exercises.map(e => ({name:e.name,muscles:e.muscles,total:(e.sets.filter(z => z.type !== 'w').length || e.sets.length),sets:doneSets(e).map(s => ({type:s.type,weight:num(s.weight),reps:Math.round(num(s.reps)),rir:Math.round(num(s.rir))}))})).filter(e => e.sets.length),missG:sess.exercises.filter(e => !doneSets(e).length).map(e => e.muscles[0]),snap:sess.dash ? JSON.parse(JSON.stringify(sess.exercises)) : undefined,rest:sess.dash && sess.rest ? {ms:sess.rest.acc, n:sess.rest.n, laps:sess.rest.laps || []} : undefined};
   setHub(h => { h.sessions = h.sessions.filter(x => x.id !== rec.id); h.sessions.forEach(x => { if (x.snap && x.date !== rec.date) delete x.snap; }); h.sessions.push(rec); });
   syncEntries(rec);
   markHabit(false);
@@ -1135,7 +1151,11 @@ function onClick(ev) {
       paint(true); break; }
     case 'upgrade': { try { if (userTier() === 'guest') { toast2('Войдите в аккаунт или создайте новый, затем выберите Pro'); window.scrollTo(0, 0); } else if (window.FoodPlan && window.FoodPlan.open) window.FoodPlan.open(); else toast2('Откройте «Мой тариф» и выберите Pro'); } catch (e) {} break; }
     case 'xtog': xTog(id, e); break;
-    case 'rtog': { const w = hub().workouts.find(x => x.id === id), ss = dashSess(w); if (!ss) break; if (ss.rest && ss.rest.since) restStop(ss); else restGo(ss); saveSess(); paint(true); break; }
+    case 'ttog': { const w = hub().workouts.find(x => x.id === id), sn = dSess(w) || snapSess(w); if (sn && sn.saved && !sn.exercises.some(x => x.tsince)) { ui.ana = ui.ana === id ? null : id; paint(true); } break; }
+    case 'rtog': { const w = hub().workouts.find(x => x.id === id), lv = dSess(w), sn = lv || snapSess(w);
+      if (sn && sn.exercises.some(x => x.tsince)) break;
+      if (sn && sn.saved) { ui.ana = ui.ana === id ? null : id; paint(true); break; }
+      const ss = dashSess(w); if (!ss) break; if (ss.rest && ss.rest.since) restStop(ss); else restGo(ss); saveSess(); paint(true); break; }
     case 'addno': { ui.confirmAdd = null; ui.modal = null; paint(true); break; }
     case 'addyes': { const p = ui.confirmAdd; ui.confirmAdd = null; ui.modal = null; if (!p) { paint(true); break; }
       const w1 = hub().workouts.find(x => x.id === p.id); if (w1) dashSess(w1);
