@@ -471,7 +471,13 @@ const TX = [{"r": "жим штанги лежа|жим в машине смит�
 const RG = {chest:'Грудь', fdelt:'Передние дельты', sdelt:'Средние дельты', rdelt:'Задние дельты', biceps:'Бицепс', triceps:'Трицепс', forearm:'Предплечья', abs:'Пресс', obl:'Косые мышцы', quads:'Квадрицепс', hams:'Бицепс бедра', glutes:'Ягодицы', calves:'Икры', lats:'Широчайшие', traps:'Трапеции', mid:'Середина спины', lback:'Поясница'};
 const TXF = {chest:['chest', 'fdelt triceps'], back:['lats mid', 'biceps rdelt'], shoulders:['fdelt sdelt rdelt', 'traps triceps'], arms:['biceps triceps', 'forearm'], legs:['quads glutes', 'hams calves'], glutes:['glutes', 'hams lback'], abs:['abs', 'obl']};
 function techOf(l) { const n = l.n.toLowerCase(), x = TX.find(z => z.re.test(n)); if (x) return x; const f = TXF[l.m] || ['', '']; return {p:f[0], s:f[1], a:'Займите устойчивое исходное положение, корпус прямой, снаряд под контролем.', b:'Выполняйте движение плавно, без рывков, на выдохе в усилии, возвращайтесь медленно.', c:'Следите за техникой и берите вес, при котором она не нарушается.'}; }
+const DOSE_KEY = 'sh_dose_v1';
+function doseMap() { try { return JSON.parse(localStorage.getItem(DOSE_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function doseGet(n) { const x = doseMap()[n]; if (!x) return null; const s = Math.round(num(x.sets)), r = Math.round(num(x.reps)), w = Math.round(num(x.w)); return s >= 1 && r >= 1 ? {sets:Math.min(99, s), reps:Math.min(999, r), w:Math.min(999, Math.max(0, w)), src:'last'} : null; }
+function doseSave(n, sets, reps, w) { try { const m = doseMap(); m[n] = {sets:Math.round(num(sets)), reps:Math.round(num(reps)), w:Math.round(num(w))}; localStorage.setItem(DOSE_KEY, JSON.stringify(m)); } catch (e) {} }
+function doseSaveEx(ex) { try { const z = ex.sets.find(q => q.type !== 'w') || ex.sets[0]; if (z) doseSave(ex.name, ex.sets.filter(q => q.type !== 'w').length || ex.sets.length, z.reps, z.weight); } catch (e) {} }
 function autoDose(l) {
+  const sv = doseGet(l.n); if (sv) return sv;
   let pf = {}, sp = {}; try { pf = S.profile || {}; sp = (S.sports && S.sports.profile) || {}; } catch (e) {}
   const age = num(pf.age), kg = num(pf.w), fem = pf.sex === 'f', lvl = sp.level, strength = sp.goal === 'strength', lose = pf.goal === 'lose', lim = sp.restrictions === 'yes', mins = num(sp.minutes);
   const lf = lvl === 'beginner' ? 0.65 : lvl === 'experienced' ? 1.2 : 1;
@@ -489,13 +495,15 @@ function autoDose(l) {
   reps = Math.min(999, Math.max(l.e === 'bw' ? 3 : 1, reps));
   let w = 0;
   if (l.w > 0) { w = l.w * bf * sf * lf * af * (lim ? 0.85 : 1) * (strength && comp && l.e === 'bar' ? 1.15 : 1); w = Math.min(999, Math.max(1, Math.round(w))); }
-  return {sets, reps, w};
+  return {sets, reps, w, src:'profile'};
 }
 function doseRow(c) {
-  let hint = false; try { hint = !!(S.profile && (num(S.profile.age) || num(S.profile.w))); } catch (e) {}
+  let hint = '';
+  if (c.src === 'last') hint = 'Подставлены ваши последние значения';
+  else { try { if (S.profile && (num(S.profile.age) || num(S.profile.w))) hint = 'Стартовые значения подобраны по вашей анкете'; } catch (e) {} }
   const bt = (k, d, s) => `<button class="sh-sq sm" data-act="cfgs" data-k="${k}" data-d="${d}" aria-label="${d > 0 ? 'Больше' : 'Меньше'}" style="width:22px;height:28px;min-height:0;border-radius:8px;font-size:15px;line-height:1;flex:none;margin:0;padding:0">${s}</button>`;
   const g = (k, lab) => `<div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px"><span class="sh-lbl" style="font-size:9px;letter-spacing:.02em;white-space:nowrap;line-height:1.1">${lab}</span><span style="display:flex;align-items:center;gap:3px;width:100%">${bt(k, -1, '−')}<input data-cfgin data-k="${k}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" value="${c[k]}" aria-label="${lab}" style="flex:1;min-width:0;width:100%;height:28px;padding:0;text-align:center;font-size:14px;font-weight:800;border-radius:8px">${bt(k, 1, '+')}</span></div>`;
-  return `<div style="margin:0 0 12px"><div style="display:flex;gap:14px">${g('sets', 'Подходы')}${g('reps', 'Повторения')}${g('w', 'Вес, кг')}</div>${hint ? '<div class="sh-mu" style="font-size:10px;text-align:center;margin-top:4px">Стартовые значения подобраны по вашей анкете</div>' : ''}</div>`;
+  return `<div style="margin:0 0 12px"><div style="display:flex;gap:14px">${g('sets', 'Подходы')}${g('reps', 'Повторения')}${g('w', 'Вес, кг')}</div>${hint ? `<div class="sh-mu" style="font-size:10px;text-align:center;margin-top:4px">${hint}</div>` : ''}</div>`;
 }
 function exBodySvg(p, s) {
   const P = (p || '').split(' ').filter(Boolean), S = (s || '').split(' ').filter(Boolean);
@@ -1185,7 +1193,7 @@ function onClick(ev) {
     case 'axpick': { const l = find(t.dataset.n); if (!l) break; ui.cfg = Object.assign({n:l.n}, autoDose(l)); ui.back = ui.aq.trim() ? null : ui.ap; ui.aq = ''; ui.ap = 'cfg'; (ui.scr = ui.scr || {}).cfg = 0; paint(true); break; }
     case 'cfgs': { const k = t.dataset.k, dl = +t.dataset.d, c = ui.cfg; if (k === 'sets') c.sets = Math.min(99, Math.max(1, num(c.sets) + dl)); else if (k === 'reps') c.reps = Math.min(999, Math.max(1, num(c.reps) + dl)); else c.w = Math.min(999, Math.max(0, Math.round(num(c.w)) + dl)); paint(true); break; }
     case 'cfgbw': { const l = find(ui.cfg.n); ui.cfg.w = ui.cfg.w ? 0 : (l.w || 20); paint(true); break; }
-    case 'cfgadd': { const c = ui.cfg, l = find(c.n), ex = xSelEx(l, c.sets, c.reps, c.w); ui.xsel = ui.xsel || []; const ix = ui.xsel.findIndex(q => q.name === c.n); if (ix >= 0) ui.xsel[ix] = ex; else ui.xsel.push(ex); ui.ap = ui.back || 'lib'; ui.back = null; ui.cfg = null; paint(true); toast2('В тренировке упражнений: ' + ui.xsel.length); break; }
+    case 'cfgadd': { const c = ui.cfg, l = find(c.n), ex = xSelEx(l, c.sets, c.reps, c.w); doseSave(c.n, c.sets, c.reps, c.w); ui.xsel = ui.xsel || []; const ix = ui.xsel.findIndex(q => q.name === c.n); if (ix >= 0) ui.xsel[ix] = ex; else ui.xsel.push(ex); ui.ap = ui.back || 'lib'; ui.back = null; ui.cfg = null; paint(true); toast2('В тренировке упражнений: ' + ui.xsel.length); break; }
     case 'cfgm': { ui.libm = v; ui.ap = 'lib'; ui.back = null; ui.cfg = null; (ui.scr = ui.scr || {}).lib = 0; paint(true); break; }
     case 'xsel': { const l = find(t.dataset.n); if (!l) break; ui.xsel = ui.xsel || []; const ix = ui.xsel.findIndex(q => q.name === l.n); if (ix >= 0) ui.xsel.splice(ix, 1); else ui.xsel.push(xSelEx(l)); paint(true); break; }
     case 'xtpl': { if (!(ui.xsel || []).length) { toast2('Выберите хотя бы одно упражнение'); break; } const td = todayS(); ui.xtpl = {title:'Своя тренировка', date:selDay() >= td ? selDay() : td, every:0, wd:[], len:4, repOpen:false, editName:false}; ui.xed = null; ui.back = 'lib'; ui.ap = 'xtpl'; paint(true); break; }
@@ -1200,6 +1208,7 @@ function onClick(ev) {
     case 'xtadd': { const x = ui.xtpl, list = ui.xsel || []; if (!x || !list.length) break;
       if (x.date < todayS()) { toast2('На прошедшую дату добавить нельзя'); break; }
       if (x.every === 'wd' && !x.wd.length) { toast2('Выберите хотя бы один день недели'); break; }
+      list.forEach(doseSaveEx);
       const ex = JSON.parse(JSON.stringify(list)); ex.forEach(q => { q.id = uid('e'); q.sets.forEach(z => { z.id = uid('s'); z.done = false; }); });
       const d = x.date, rp = x.every ? {every:x.every, wd:x.wd.slice().sort(), len:x.len} : null;
       const w = {id:uid('w'), title:(x.title || '').trim() || 'Своя тренировка', src:'manual', tags:[...new Set(ex.flatMap(q => q.muscles))], exercises:ex}; if (!rp) w.forDate = d;
