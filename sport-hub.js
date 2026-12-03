@@ -470,13 +470,15 @@ const swMs = () => sess && sess.dash ? dashMs(sess) : (sess && sess.tm ? sess.tm
 const XI_PLAY = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 001.5.86l10.5-6.5a1 1 0 000-1.72L9.5 4.64A1 1 0 008 5.5z"/></svg>';
 const XI_PAUSE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>';
 const XI_REST = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13v5a5 5 0 01-5 5H9a5 5 0 01-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 010 5H17"/><path d="M8 3v2M12 3v2"/></svg>';
+const setEst = z => z.type === 'w' ? 85000 : (Math.round(num(z.reps) * 3.5) + 5) * 1000;
+function markSet(ex, z) { z.done = true; if (!z.sec) { z.sec = setEst(z); ex.tsec = (ex.tsec || 0) + z.sec; } }
+function unmarkSet(ex, z) { z.done = false; if (z.sec) { ex.tsec = Math.max(0, (ex.tsec || 0) - z.sec); z.sec = 0; } }
+function extraSet(ex) { const src = [...ex.sets].reverse().find(q => q.type !== 'w') || ex.sets[ex.sets.length - 1] || {weight:0, reps:10, rir:2}; const z = {id:uid('s'), type:src.type === 'w' ? 'n' : (src.type || 'n'), weight:src.weight, reps:src.reps, rir:src.rir, done:false}; ex.sets.push(z); return z; }
 function stopEx(ss, ex) {
   const lap = Math.max(0, Date.now() - ex.tsince); ex.tsince = null; ex.tsec = (ex.tsec || 0) + lap;
-  const z = ex.sets.find(q => !q.done);
-  if (z) { z.done = true; z.sec = lap; return ex.sets.indexOf(z); }
-  const src = [...ex.sets].reverse().find(q => q.type !== 'w') || ex.sets[ex.sets.length - 1] || {weight:0, reps:10, rir:2};
-  ex.sets.push({id:uid('s'), type:src.type === 'w' ? 'n' : (src.type || 'n'), weight:src.weight, reps:src.reps, rir:src.rir, done:true, sec:lap});
-  return ex.sets.length - 1;
+  let z = ex.sets.find(q => !q.done);
+  if (!z) z = extraSet(ex);
+  z.done = true; z.sec = lap; return ex.sets.indexOf(z);
 }
 function restStop(ss) { const r = ss.rest; if (r && r.since) { const lap = Date.now() - r.since; r.acc += lap; r.last = lap; r.stopAt = Date.now(); r.since = null; (r.laps = r.laps || []).push({e:r.ctx ? r.ctx.e : -1, s:r.ctx ? r.ctx.s : -1, ms:lap}); r.ctx = null; } }
 function restGo(ss, e, s) { const r = ss.rest = ss.rest || {acc:0, since:null, n:0, laps:[]}; if (!r.since) { r.since = Date.now(); r.n = (r.n || 0) + 1; r.stopAt = null; r.ctx = e === undefined ? null : {e, s}; } }
@@ -1046,7 +1048,7 @@ function onClick(ev) {
   if (['dopen','dset','dtog','dchk','rai','dsw','dswr','dfin','dswo','rtog'].includes(a) && selDay() > todayS()) { ui.modal = 'futnote'; paint(true); return; }
   if ((a === 'dtog' || a === 'dchk' || a === 'dexall') && !ui.addOk) {
     const w0 = hub().workouts.find(x => x.id === id), base0 = dSess(w0) || snapSess(w0), ex0 = base0 && base0.saved && base0.exercises[e];
-    if (ex0) { const will = a === 'dtog' ? !(ex0.sets[s] && ex0.sets[s].done) : !ex0.sets.every(z => z.done); if (will) { ui.confirmAdd = {a, id, e, s}; ui.modal = 'addmore'; paint(true); return; } }
+    if (ex0) { const will = a === 'dtog' ? !(ex0.sets[s] && ex0.sets[s].done) : true; if (will) { ui.confirmAdd = {a, id, e, s}; ui.modal = 'addmore'; paint(true); return; } }
   }
   switch (a) {
     case 'mode': setHub(h => { h.mode = v; }); paint(true); break;
@@ -1054,9 +1056,9 @@ function onClick(ev) {
     case 'start': { const w = hub().workouts.find(x => x.id === id); if (!w) break; if (sess && !confirm('Текущая тренировка будет заменена. Продолжить?')) break; startSess(w); break; }
     case 'dopen': { const w = hub().workouts.find(x => x.id === id); if (!w || !dashSess(w)) break; ui.dopen = ui.dopen === e ? null : e; paint(true); break; }
     case 'dset': { const w = hub().workouts.find(x => x.id === id), ss = dSess(w), z = ss && ss.exercises[e] && ss.exercises[e].sets[s]; if (!z) break; const dl = +t.dataset.d; ss.saved = false; if (t.dataset.k === 'w') z.weight = Math.max(0, Math.round((num(z.weight) + dl * 2.5) * 10) / 10); else z.reps = Math.max(1, Math.round(num(z.reps)) + dl); saveSess(); paint(true); break; }
-    case 'dtog': { const w = hub().workouts.find(x => x.id === id), ss = dSess(w), z = ss && ss.exercises[e] && ss.exercises[e].sets[s]; if (!z) break; z.done = !z.done; ss.saved = false; saveSess(); paint(true); maybeAsk(); break; }
+    case 'dtog': { const w = hub().workouts.find(x => x.id === id), ss = dSess(w), z = ss && ss.exercises[e] && ss.exercises[e].sets[s]; if (!z) break; if (z.done) unmarkSet(ss.exercises[e], z); else markSet(ss.exercises[e], z); ss.saved = false; saveSess(); paint(true); maybeAsk(); break; }
     case 'dexall': { const w = hub().workouts.find(x => x.id === id), ss = dSess(w), ex = ss && ss.exercises[e]; if (!ex) break; const all = ex.sets.every(z => z.done); ex.sets.forEach(z => { z.done = !all; }); if (!all) ui.dopen = null; saveSess(); paint(true); break; }
-    case 'dchk': { const w = hub().workouts.find(x => x.id === id), ss = dashSess(w), ex = ss && ss.exercises[e]; if (!ex) break; const all = ex.sets.every(z => z.done); ex.sets.forEach(z => { z.done = !all; }); ss.saved = false; saveSess(); paint(true); maybeAsk(); break; }
+    case 'dchk': { const w = hub().workouts.find(x => x.id === id), ss = dashSess(w), ex = ss && ss.exercises[e]; if (!ex) break; const z0 = ex.sets.find(z => !z.done) || extraSet(ex); markSet(ex, z0); ss.saved = false; saveSess(); paint(true); maybeAsk(); break; }
     case 'rsave': if (!sess || !sess.dash) break; if (!sessSets(sess)) { toast2('Отметьте выполненные упражнения'); break; } finish(); break;
     case 'rai': { if (id) { const w = hub().workouts.find(x => x.id === id), ss = dashSess(w); if (!ss) break; if (!ss.review && !sessSets(ss)) { toast2('Отметьте выполненные упражнения'); break; } ui.modal = 'review'; } reviewRun(); break; }
     case 'gotoday': { ui.modal = null; ui.dopen = null; ui.selDay = null; try { day = todayS(); } catch (x) { } if (typeof window.render === 'function') window.render(); else paint(true); break; }
