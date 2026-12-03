@@ -318,13 +318,7 @@ function pvList(x, wk) {
 function pvRows(x, wk) {
   const list = pvList(x, wk);
   if (!list.length) return '<p class="sh-mu" style="margin:10px 0">Упражнений не осталось. Закройте окно и откройте программу заново.</p>';
-  const st = (i, k, lab, val) => `<div class="sh-row sh-sb" style="margin-top:10px"><span class="sh-lbl">${lab}</span><span class="sh-row" style="gap:10px"><button class="sh-sq sm" data-act="pvs" data-i="${i}" data-k="${k}" data-d="-1">−</button><b style="min-width:70px;text-align:center">${val}</b><button class="sh-sq sm" data-act="pvs" data-i="${i}" data-k="${k}" data-d="1">+</button></span></div>`;
-  return list.map((e, i) => {
-    const m = e.muscles[0], n = e.sets.length, r = e.sets[0] ? e.sets[0].reps : 0, w = e.sets[0] ? num(e.sets[0].weight) : 0, open = ui.pved === i;
-    return `<div class="sh-item" style="border-left:3px solid ${gc(m)};flex-wrap:wrap"><span style="flex:1;min-width:0">${i + 1}. ${esc(e.name)}<br><span class="sh-mu">${gtxt(m)} · ${n} × ${r}${w ? ' · ' + w + ' кг' : ''}</span></span>` +
-      `<span class="sh-row" style="gap:6px;flex:none">${ytBtn(e.name)}<button class="sh-chip${open ? ' on' : ''}" data-act="pved" data-i="${i}">${open ? 'Готово' : 'Изменить'}</button><button class="sh-chip" data-act="pvdel" data-i="${i}" style="color:var(--red);border-color:rgba(255,90,95,.4)">Удалить</button></span>` +
-      (open ? `<div style="width:100%;margin-top:4px">${st(i, 'sets', 'Подходы', n)}${st(i, 'reps', 'Повторения', r)}${st(i, 'w', 'Вес', w ? w + ' кг' : 'свой вес')}</div>` : '') + `</div>`;
-  }).join('');
+  return exCards(list, {ed:'pved', del:'pvdel', st:'pvs'}, ui.pved);
 }
 function suggest(h, rec) {
   let best = null, bs = 101;
@@ -470,6 +464,23 @@ const swMs = () => sess && sess.dash ? dashMs(sess) : (sess && sess.tm ? sess.tm
 const XI_PLAY = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 001.5.86l10.5-6.5a1 1 0 000-1.72L9.5 4.64A1 1 0 008 5.5z"/></svg>';
 const XI_PAUSE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>';
 const XI_REST = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13v5a5 5 0 01-5 5H9a5 5 0 01-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 010 5H17"/><path d="M8 3v2M12 3v2"/></svg>';
+const XI_PEN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4Z"/></svg>';
+const XI_TRASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
+const XI_CHK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+function repDesc(x) { return (x.every === 'wd' ? 'по ' + x.wd.slice().sort().map(i => WD[i]).join(', ') : ({1:'каждый день', 2:'через день', 7:'раз в неделю', 14:'раз в 2 недели'}[x.every] || 'каждые ' + x.every + ' дня')) + (x.len ? ', ' + x.len + ' нед.' : ', без конца'); }
+function exCards(list, a, openI) {
+  const st = (i, k, lab, val) => `<div class="sh-row sh-sb" style="margin-top:10px"><span class="sh-lbl">${lab}</span><span class="sh-row" style="gap:10px"><button class="sh-sq sm" data-act="${a.st}" data-i="${i}" data-k="${k}" data-d="-1">−</button><b style="min-width:70px;text-align:center">${val}</b><button class="sh-sq sm" data-act="${a.st}" data-i="${i}" data-k="${k}" data-d="1">+</button></span></div>`;
+  return list.map((e, i) => {
+    const m = e.muscles[0], n = e.sets.length, r = e.sets[0] ? e.sets[0].reps : 0, w = e.sets[0] ? num(e.sets[0].weight) : 0, open = openI === i;
+    return `<div class="sh-dx" style="border-left:4px solid ${gc(m)};position:relative"><div class="sh-row sh-sb" style="gap:8px"><div style="min-width:0;flex:1"><div class="sh-h" style="font-size:16px">${esc(e.name)}</div><div class="sh-mu">${gtxt(m)} · ${n} × ${r}${w ? ' · ' + w + ' кг' : ''}</div></div><span class="sh-row" style="gap:6px;flex:none">${ytBtn(e.name)}<button class="sh-chip${open ? ' on' : ''}" data-act="${a.ed}" data-i="${i}" title="Изменить" aria-label="Изменить" style="line-height:0;padding:7px 9px">${XI_PEN}</button><button class="sh-chip" data-act="${a.del}" data-i="${i}" title="Удалить" aria-label="Удалить" style="line-height:0;padding:7px 9px;color:var(--red);border-color:rgba(255,90,95,.4)">${XI_TRASH}</button></span></div>${open ? `<div style="margin-top:4px">${st(i, 'sets', 'Подходы', n)}${st(i, 'reps', 'Повторения', r)}${st(i, 'w', 'Вес', w ? w + ' кг' : 'свой вес')}</div>` : ''}</div>`;
+  }).join('');
+}
+function exAdjust(ex, k, dl) {
+  if (k === 'sets') { if (dl > 0) { const l = ex.sets[ex.sets.length - 1]; ex.sets.push(Object.assign({}, l, {id:uid('s'), done:false})); } else if (ex.sets.length > 1) ex.sets.pop(); }
+  else if (k === 'reps') ex.sets.forEach(z => { z.reps = Math.max(1, num(z.reps) + dl); });
+  else ex.sets.forEach(z => { z.weight = Math.max(0, Math.round((num(z.weight) + dl * 2.5) * 10) / 10); });
+}
+function xSelEx(l, sets, reps, w) { const ex = newEx(l.n, [l.m], l); ex.sets = Array.from({length:sets || 3}, () => ({id:uid('s'), type:'n', weight:w === undefined ? l.w : w, reps:reps || l.r, rir:2, done:false})); return ex; }
 const setEst = z => z.type === 'w' ? 85000 : (Math.round(num(z.reps) * 3.5) + 5) * 1000;
 function markSet(ex, z) { z.done = true; if (!z.sec) { z.sec = setEst(z); ex.tsec = (ex.tsec || 0) + z.sec; } }
 function unmarkSet(ex, z) { z.done = false; if (z.sec) { ex.tsec = Math.max(0, (ex.tsec || 0) - z.sec); z.sec = 0; } }
@@ -706,7 +717,7 @@ function progList() {
     .concat(h.workouts.filter(x => !x.forDate && !x.id.startsWith('preset-')).map(x => ({id:x.id, title:x.title, names:x.exercises.map(e => e.name), tags:x.tags || [], mine:true})));
 }
 const progRow = x => `<button class="sh-item" data-act="apv" data-id="${esc(x.id)}" style="border-left:4px solid ${gc(x.tags[0])};background:rgba(255,255,255,.05);align-items:center;gap:10px;padding:12px"><span style="flex:none;width:38px;height:38px;border-radius:11px;background:rgba(255,255,255,.08);color:${gc(x.tags[0])};display:inline-flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg></span><span style="flex:1;min-width:0;text-align:left"><span style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--lime);font-weight:700">Программа · ${x.names.length} упр.</span><br><b>${esc(x.title)}</b><br><span class="sh-mu">${x.tags.map(gtxt).join(', ')}</span></span><b style="color:var(--mu);font-size:18px">›</b></button>`;
-const exRow = (x, extra) => `<button class="sh-item" data-act="axpick" data-n="${esc(x.n)}" style="border:1px dashed rgba(255,255,255,.18);border-left:1px dashed rgba(255,255,255,.18);border-radius:14px;background:transparent;align-items:center;gap:10px;padding:8px 10px"><span style="flex:none;width:10px;height:10px;border-radius:50%;background:${gc(x.m)}"></span><span style="flex:1;min-width:0;text-align:left">${esc(x.n)}<br><span class="sh-mu" style="font-size:12px">${gtxt(x.m)} · ${x.w ? x.w + ' кг × ' : 'свой вес × '}${x.r}</span></span><b style="flex:none;width:26px;height:26px;border-radius:50%;border:1px solid var(--lime);color:var(--lime);display:inline-flex;align-items:center;justify-content:center">${extra || '+'}</b></button>`;
+const exRow = (x) => { const on = (ui.xsel || []).some(e => e.name === x.n); return `<div class="sh-item" style="border:1px dashed rgba(255,255,255,.18);border-left:1px dashed rgba(255,255,255,.18);border-radius:14px;background:transparent;align-items:center;gap:10px;padding:6px 10px"><button data-act="axpick" data-n="${esc(x.n)}" style="flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;padding:2px 0"><span style="flex:none;width:10px;height:10px;border-radius:50%;background:${gc(x.m)}"></span><span style="flex:1;min-width:0">${esc(x.n)}<br><span class="sh-mu" style="font-size:12px">${gtxt(x.m)} · ${x.w ? x.w + ' кг × ' : 'свой вес × '}${x.r}</span></span></button><button data-act="xsel" data-n="${esc(x.n)}" aria-label="${on ? 'Убрать из тренировки' : 'Выбрать для тренировки'}" style="flex:none;width:28px;height:28px;border-radius:50%;border:2px solid ${on ? 'var(--lime)' : 'rgba(255,255,255,.35)'};background:${on ? 'var(--lime)' : 'transparent'};color:#06130f;display:inline-flex;align-items:center;justify-content:center;padding:0">${on ? XI_CHK : ''}</button></div>`; };
 function acHtml() {
   const q = ui.aq.trim().toLowerCase(); if (!q) return '';
   const ex = LIB.filter(x => x.n.toLowerCase().includes(q) || GROUPS[x.m].toLowerCase().includes(q)).slice(0, 7);
@@ -717,7 +728,7 @@ const addSheet = (d, b) => `<div class="sh-modal sh-addm" data-act="mclose"><div
 function addHtml() {
   const d = dateLabel(selDay()), ap = ui.ap || 'prog', sc = (a, i) => `<button class="sh-sq${ap === a ? ' on' : ''}" data-act="apanel" data-v="${a}" title="${({auto:'Авто-подбор программы на день',fav:'Избранное',lib:'Библиотека упражнений',prog:'Программы тренировок'})[a]}">${i}</button>`;
   const back = `<div class="sh-row sh-sb" style="margin-bottom:10px"><button class="sh-chip" data-act="aback">← Назад</button>`;
-  const back0 = `<div class="sh-row sh-sb" style="margin-bottom:10px">`;
+  const back0 = `<div class="sh-row sh-sb" style="margin-bottom:10px">`, nS = (ui.xsel || (ui.xsel = [])).length;
   let body = '';
   if (ap === 'auto') {
     const a = ui.ai, sel = (k, arr) => `<div class="sh-seg" style="margin-bottom:12px">${arr.map(([v, t]) => `<button data-act="aiset" data-k="${k}" data-v="${v}" class="${String(a[k]) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
@@ -727,7 +738,7 @@ function addHtml() {
     body = back0 + `<b>Избранное · ${exs.length + prs.length}</b></div>` + (exs.length + prs.length ? (prs.length ? '<div class="sh-lbl">Программы</div>' + prs.map(progRow).join('') : '') + (exs.length ? '<div class="sh-lbl" style="margin-top:12px">Упражнения</div>' + exs.map(x => exRow(x)).join('') : '') : '<p class="sh-mu">Пока пусто. Отмечайте упражнения и программы сердечком, и они появятся здесь.</p>');
   } else if (ap === 'lib') {
     const m = ui.libm, l = LIB.filter(x => m === 'all' || x.m === m);
-    body = back0 + `<b>Упражнения · ${l.length}</b><button class="sh-chip" data-act="newprog">+ Новая программа</button></div><div class="sh-chips" style="margin-bottom:6px"><button class="sh-chip${m === 'all' ? ' on' : ''}" data-act="libm" data-v="all">Все</button>${Object.keys(GROUPS).map(g => `<button class="sh-chip" style="${m === g ? 'background:' + gc(g) + ';color:#000;border-color:' + gc(g) : gtint(g)}" data-act="libm" data-v="${g}">${GROUPS[g]}</button>`).join('')}</div>` + l.map(x => exRow(x)).join('');
+    body = `<button class="sh-btn" data-act="xtpl" style="margin:0 0 10px;display:flex;align-items:center;justify-content:center;gap:10px;${nS ? '' : 'opacity:.6'}"><span style="min-width:26px;height:26px;padding:0 7px;border-radius:13px;background:#06130f;color:var(--lime);display:inline-flex;align-items:center;justify-content:center;font-weight:800">${nS}</span>Добавить выбранную тренировку</button><div class="sh-chips" style="margin-bottom:6px"><button class="sh-chip${m === 'all' ? ' on' : ''}" data-act="libm" data-v="all">Все</button>${Object.keys(GROUPS).map(g => `<button class="sh-chip" style="${m === g ? 'background:' + gc(g) + ';color:#000;border-color:' + gc(g) : gtint(g)}" data-act="libm" data-v="${g}">${GROUPS[g]}</button>`).join('')}</div>` + l.map(x => exRow(x)).join('');
   } else if (ap === 'prog') {
     const np = ui.np, pg = ui.pg || 'all';
     const chips = `<div class="sh-chips" style="margin:2px 0 8px"><button class="sh-chip${pg === 'all' ? ' on' : ''}" data-act="pgm" data-v="all">Все</button>${Object.keys(GROUPS).map(g => `<button class="sh-chip" style="${pg === g ? 'background:' + gc(g) + ';color:#000;border-color:' + gc(g) : gtint(g)}" data-act="pgm" data-v="${g}">${GROUPS[g]}</button>`).join('')}</div>`;
@@ -741,7 +752,7 @@ function addHtml() {
     body = (ui.ptab === 'new' ? '<div class="sh-row sh-sb" style="margin-bottom:8px"><button class="sh-chip" data-act="ptab" data-v="ready">← К программам</button><b>Новая программа</b></div>' : '') + chips + (ui.ptab !== 'new' ? (progList().filter(x => pg === 'all' || x.tags.includes(pg) || x.names.some(n => { const l = find(n); return l && l.m === pg; })).map(progRow).join('') || '<p class="sh-mu" style="margin:10px 0">Нет программ для этой группы</p>') : `<input data-npn placeholder="Название программы (напр. Спина + Дельты)" value="${esc(np.name)}"><div class="sh-lbl" style="margin:12px 0 4px">Выберите упражнения (выбрано: ${np.sel.length})</div>${LIB.filter(x => pg === 'all' || x.m === pg).map(row).join('')}<button class="sh-btn big" style="margin-top:12px" data-act="npsave"${np.name.trim() && np.sel.length ? '' : ' disabled'}>Сохранить и добавить</button><button class="sh-chip" style="margin-top:10px" data-act="manual">Расширенный конструктор</button>`);
   } else if (ap === 'cfg') {
     const c = ui.cfg, l = find(c.n), on = favGet().ex.includes(c.n), st = (k, v, lab) => `<div class="sh-row sh-sb" style="margin-top:12px"><span class="sh-lbl">${lab}</span><span class="sh-row" style="gap:10px"><button class="sh-sq sm" data-act="cfgs" data-k="${k}" data-d="-1">−</button><b style="min-width:70px;text-align:center">${v}</b><button class="sh-sq sm" data-act="cfgs" data-k="${k}" data-d="1">+</button></span></div>`;
-    body = back + `<span class="sh-chip" style="${gtint(l.m)}">${GROUPS[l.m]}</span></div><div class="sh-row sh-sb"><h3 class="sh-h" style="color:${gc(l.m)}">${esc(c.n)}</h3><span class="sh-row" style="gap:6px">${ytBtn(c.n)}<button class="sh-chip" data-act="afav" data-k="ex" data-v="${esc(c.n)}" style="line-height:0;padding:7px 9px">${heartI(on)}</button></span></div>${st('sets', c.sets, 'Подходы')}${st('reps', c.reps, 'Повторения')}<div class="sh-row sh-sb" style="margin-top:12px"><span class="sh-lbl">Вес</span><button class="sh-chip${c.w ? '' : ' on'}" data-act="cfgbw">Свой вес</button></div>${c.w ? st('w', c.w + ' кг', '').replace('<span class="sh-lbl"></span>', '') : ''}<div class="sh-stats" style="margin-top:16px"><div class="sh-stat"><b>${c.sets}×${c.reps}</b>схема</div><div class="sh-stat"><b>${c.sets * c.reps}</b>повторов</div><div class="sh-stat"><b>${fmtN(c.sets * c.reps * c.w)}</b>кг объём</div></div><button class="sh-btn big" data-act="cfgadd">Добавить на ${d}</button>`;
+    body = back + `<span class="sh-chip" style="${gtint(l.m)}">${GROUPS[l.m]}</span></div><div class="sh-row sh-sb"><h3 class="sh-h" style="color:${gc(l.m)}">${esc(c.n)}</h3><span class="sh-row" style="gap:6px">${ytBtn(c.n)}<button class="sh-chip" data-act="afav" data-k="ex" data-v="${esc(c.n)}" style="line-height:0;padding:7px 9px">${heartI(on)}</button></span></div>${st('sets', c.sets, 'Подходы')}${st('reps', c.reps, 'Повторения')}<div class="sh-row sh-sb" style="margin-top:12px"><span class="sh-lbl">Вес</span><button class="sh-chip${c.w ? '' : ' on'}" data-act="cfgbw">Свой вес</button></div>${c.w ? st('w', c.w + ' кг', '').replace('<span class="sh-lbl"></span>', '') : ''}<div class="sh-stats" style="margin-top:16px"><div class="sh-stat"><b>${c.sets}×${c.reps}</b>схема</div><div class="sh-stat"><b>${c.sets * c.reps}</b>повторов</div><div class="sh-stat"><b>${fmtN(c.sets * c.reps * c.w)}</b>кг объём</div></div><button class="sh-btn big" data-act="cfgadd">${(ui.xsel || []).some(q => q.name === c.n) ? 'Обновить в тренировке' : 'Добавить в тренировку'}</button>`;
   } else if (ap === 'aprev') {
     const w = ui.apw; if (!w) { ui.ap = null; return addHtml(); }
     const L = w.exercises, pg = ui.pg || 'all', ns = L.reduce((a, e) => a + e.sets.filter(z => z.type !== 'w').length, 0);
@@ -752,6 +763,13 @@ function addHtml() {
     const x = progList().find(z => z.id === ui.pv); if (!x) { ui.ap = null; return addHtml(); }
     const on = favGet().pr.includes(x.id), h = hub(), wk = h.workouts.find(z => z.id === x.id);
     body = back + `<span class="sh-chip">${x.mine ? 'Моя программа' : 'Готовая программа'}</span></div><div class="sh-row sh-sb"><h3 class="sh-h">${esc(x.title)}</h3><button class="sh-chip" data-act="afav" data-k="pr" data-v="${esc(x.id)}" style="line-height:0;padding:7px 9px">${heartI(on)}</button></div><div style="margin:6px 0 10px">${x.tags.map(gtxt).join(', ')}</div><div data-pvtop><button class="sh-btn big" style="margin:0 0 10px" data-act="pvadd" data-id="${esc(x.id)}">Добавить на ${d}</button></div>` + pvRows(x, wk) + `<div data-pvbot style="position:sticky;bottom:8px;z-index:6;padding-top:8px;display:${ui.pvStick ? 'block' : 'none'}"><button class="sh-btn big" style="margin:0;box-shadow:0 6px 20px rgba(0,0,0,.5)" data-act="pvadd" data-id="${esc(x.id)}">Добавить на ${d}</button></div>`;
+  } else if (ap === 'xtpl' && ui.xtpl) {
+    const x = ui.xtpl, list = ui.xsel || [], tags = [...new Set(list.flatMap(e => e.muscles))], td = todayS();
+    const opt = [[1,'Каждый день'],[2,'Через день'],[3,'Каждые 3 дня'],[7,'Раз в неделю'],[14,'Раз в 2 недели'],['wd','По дням недели']];
+    const nameRow = x.editName ? `<div class="sh-row" style="gap:8px"><input data-xname value="${esc(x.title)}" style="flex:1" maxlength="60"><button class="sh-chip on" data-act="xnameok" style="padding:8px 12px">OK</button></div>` : `<div class="sh-row sh-sb" style="gap:8px"><h3 class="sh-h" style="margin:0">${esc(x.title)}</h3><button class="sh-chip" data-act="xname" title="Изменить название" aria-label="Изменить название" style="line-height:0;padding:7px 9px">${XI_PEN}</button></div>`;
+    const repBtn = `<button class="sh-chip${x.every ? ' on' : ''}" data-act="xrep" style="display:inline-flex;align-items:center;gap:6px;padding:8px 12px">↻ Повтор: ${x.every ? esc(repDesc(x)) : 'нет'}</button>`;
+    const repPanel = x.repOpen ? `<div style="margin-top:10px"><div class="sh-row sh-wrap" style="margin-bottom:10px"><button class="sh-chip${!x.every ? ' on' : ''}" data-act="xrset" data-k="every" data-v="0">Без повтора</button>${opt.map(([v, tt]) => `<button class="sh-chip${String(x.every) === String(v) ? ' on' : ''}" data-act="xrset" data-k="every" data-v="${v}">${tt}</button>`).join('')}</div>${x.every === 'wd' ? `<div class="sh-row" style="gap:5px;margin-bottom:10px">${WD.map((n2, i) => `<button class="sh-chip${x.wd.includes(i) ? ' on' : ''}" data-act="xrset" data-k="wd" data-v="${i}" style="flex:1;text-align:center;padding:7px 0">${n2}</button>`).join('')}</div>` : ''}${x.every ? `<div class="sh-lbl" style="margin-bottom:6px">Как долго</div><div class="sh-row sh-wrap">${[[4,'4 недели'],[8,'8 недель'],[12,'12 недель'],[0,'Без конца']].map(([v, tt]) => `<button class="sh-chip${x.len === v ? ' on' : ''}" data-act="xrset" data-k="len" data-v="${v}">${tt}</button>`).join('')}</div>` : ''}</div>` : '';
+    body = back + `<span class="sh-chip">Шаблон тренировки</span></div><div class="sh-card" style="margin-bottom:12px">${nameRow}<div class="sh-mu" style="margin:4px 0 10px">${list.length} упр. · ${tags.map(gtxt).join(', ')}</div>${exCards(list, {ed:'xed', del:'xdel', st:'xs'}, ui.xed)}</div><div class="sh-lbl" style="margin-bottom:6px">На какую дату запланировать?</div><div class="sh-row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap"><input type="date" data-xdate value="${x.date}" min="${td}" style="flex:1;min-width:150px"><button class="sh-chip${x.date === td ? ' on' : ''}" data-act="xday" data-v="0">Сегодня</button><button class="sh-chip" data-act="xday" data-v="1">Завтра</button></div><div style="margin-bottom:14px">${repBtn}${repPanel}</div><button class="sh-btn big" data-act="xtadd"${list.length ? '' : ' disabled'}>Добавить на ${dateLabel(x.date)}${x.every ? ' · повтор' : ''}</button>`;
   } else {
     body = '<p class="sh-mu" style="margin:2px 0 4px">Найдите упражнение или программу, либо выберите инструмент ниже.</p>';
   }
@@ -1093,11 +1111,7 @@ function onClick(ev) {
     case 'repdel': setHub(h => { h.repeats = h.repeats.filter(x => x.id !== id); }); paint(true); break;
     case 'pved': { const i = +t.dataset.i; ui.pved = ui.pved === i ? null : i; paint(true); break; }
     case 'pvdel': { const i = +t.dataset.i; if (ui.pve) { ui.pve.list.splice(i, 1); ui.pved = null; } paint(true); break; }
-    case 'pvs': { const ex = ui.pve && ui.pve.list[+t.dataset.i]; if (!ex) break; const k = t.dataset.k, dl = +t.dataset.d;
-      if (k === 'sets') { if (dl > 0) { const l = ex.sets[ex.sets.length - 1]; ex.sets.push(Object.assign({}, l, {id:uid('s'), done:false})); } else if (ex.sets.length > 1) ex.sets.pop(); }
-      else if (k === 'reps') ex.sets.forEach(z => { z.reps = Math.max(1, num(z.reps) + dl); });
-      else ex.sets.forEach(z => { z.weight = Math.max(0, Math.round((num(z.weight) + dl * 2.5) * 10) / 10); });
-      paint(true); break; }
+    case 'pvs': { const ex = ui.pve && ui.pve.list[+t.dataset.i]; if (!ex) break; exAdjust(ex, t.dataset.k, +t.dataset.d); paint(true); break; }
     case 'pvadd': { const x = progList().find(z => z.id === id); if (!x) break; const pe = ui.pve;
       if (pe && pe.id === id) {
         if (!pe.list.length) { toast2('В программе не осталось упражнений'); break; }
@@ -1109,16 +1123,36 @@ function onClick(ev) {
       ui.pve = null; ui.pved = null; ui.modal = null; paint(true); toast2('Программа добавлена на ' + dateLabel(selDay())); break; }
     case 'presetpick': { const pr = PRESETS.find(x => x.id === id); setHub(h => { if (!h.workouts.some(x => x.id === id)) h.workouts.push(mkW(pr.title, pr.names, 'preset', {id, meso:'Готовая программа'})); addToDay(h, selDay(), id); }); setSel(id); ui.modal = null; paint(true); toast2('Программа добавлена на ' + dateLabel(selDay())); break; }
     case 'plan': ui.modal = 'plan'; paint(true); break;
-    case 'addmenu': if (selDay() < todayS()) { toast2('На прошедшую дату добавить нельзя'); break; } ui.modal = 'addmenu'; ui.ap = null; ui.aq = ''; ui.aiErr = ''; ui.np = {name:'', sel:[], cfg:{}, edit:null}; paint(true); break;
+    case 'addmenu': if (selDay() < todayS()) { toast2('На прошедшую дату добавить нельзя'); break; } ui.modal = 'addmenu'; ui.ap = null; ui.xsel = []; ui.xtpl = null; ui.xed = null; ui.aq = ''; ui.aiErr = ''; ui.np = {name:'', sel:[], cfg:{}, edit:null}; paint(true); break;
     case 'apanel': if (v === 'auto') { try { const p = S.sports && S.sports.profile; if (p) { ui.ai.goal = p.goal === 'strength' ? 'strength' : 'hyper'; ui.ai.eq = /без/i.test(p.equipment || '') ? 'none' : 'gym'; const mm = Number(p.minutes); if (mm) ui.ai.min = mm <= 30 ? 30 : mm <= 45 ? 45 : mm <= 60 ? 60 : 75; } } catch (x) {} } ui.ap = ui.ap === v ? null : v; ui.back = null; paint(true); break;
     case 'aback': ui.ap = ui.back || null; ui.back = null; paint(true); break;
     case 'libm': ui.libm = v; paint(true); break;
     case 'ptab': ui.ptab = v; paint(true); break;
-    case 'newprog': ui.ap = 'prog'; ui.ptab = 'new'; paint(true); break;
     case 'axpick': { const l = find(t.dataset.n); if (!l) break; ui.cfg = {n:l.n, sets:3, reps:l.r, w:l.w}; ui.back = ui.aq.trim() ? null : ui.ap; ui.aq = ''; ui.ap = 'cfg'; paint(true); break; }
     case 'cfgs': { const k = t.dataset.k, dl = +t.dataset.d, c = ui.cfg; if (k === 'sets') c.sets = Math.min(10, Math.max(1, c.sets + dl)); else if (k === 'reps') c.reps = Math.min(50, Math.max(1, c.reps + dl)); else c.w = Math.min(500, Math.max(2.5, Math.round((c.w + dl * 2.5) * 10) / 10)); paint(true); break; }
     case 'cfgbw': { const l = find(ui.cfg.n); ui.cfg.w = ui.cfg.w ? 0 : (l.w || 20); paint(true); break; }
-    case 'cfgadd': { const c = ui.cfg, l = find(c.n), ex = newEx(c.n, [l.m], l); ex.sets = Array.from({length:c.sets}, () => ({id:uid('s'),type:'n',weight:c.w,reps:c.reps,rir:2,done:false})); addExDay(c.n, l, ex); ui.ap = ui.back || null; ui.back = null; ui.cfg = null; paint(true); break; }
+    case 'cfgadd': { const c = ui.cfg, l = find(c.n), ex = xSelEx(l, c.sets, c.reps, c.w); ui.xsel = ui.xsel || []; const ix = ui.xsel.findIndex(q => q.name === c.n); if (ix >= 0) ui.xsel[ix] = ex; else ui.xsel.push(ex); ui.ap = ui.back || 'lib'; ui.back = null; ui.cfg = null; paint(true); toast2('В тренировке упражнений: ' + ui.xsel.length); break; }
+    case 'xsel': { const l = find(t.dataset.n); if (!l) break; ui.xsel = ui.xsel || []; const ix = ui.xsel.findIndex(q => q.name === l.n); if (ix >= 0) ui.xsel.splice(ix, 1); else ui.xsel.push(xSelEx(l)); paint(true); break; }
+    case 'xtpl': { if (!(ui.xsel || []).length) { toast2('Выберите хотя бы одно упражнение'); break; } const td = todayS(); ui.xtpl = {title:'Своя тренировка', date:selDay() >= td ? selDay() : td, every:0, wd:[], len:4, repOpen:false, editName:false}; ui.xed = null; ui.back = 'lib'; ui.ap = 'xtpl'; paint(true); break; }
+    case 'xname': ui.xtpl.editName = true; paint(true); break;
+    case 'xnameok': ui.xtpl.editName = false; if (!ui.xtpl.title.trim()) ui.xtpl.title = 'Своя тренировка'; paint(true); break;
+    case 'xday': { const dd = dtl(todayS()); dd.setDate(dd.getDate() + (+v)); ui.xtpl.date = dkey(dd); paint(true); break; }
+    case 'xrep': ui.xtpl.repOpen = !ui.xtpl.repOpen; paint(true); break;
+    case 'xrset': { const x = ui.xtpl, k = t.dataset.k; if (k === 'wd') { const i = +v, j = x.wd.indexOf(i); if (j < 0) x.wd.push(i); else x.wd.splice(j, 1); } else if (k === 'every') x.every = v === 'wd' ? 'wd' : +v; else x.len = +v; paint(true); break; }
+    case 'xed': { const i = +t.dataset.i; ui.xed = ui.xed === i ? null : i; paint(true); break; }
+    case 'xdel': { const i = +t.dataset.i; ui.xsel.splice(i, 1); ui.xed = null; if (!ui.xsel.length) { ui.ap = 'lib'; ui.xtpl = null; } paint(true); break; }
+    case 'xs': { const ex = ui.xsel[+t.dataset.i]; if (!ex) break; exAdjust(ex, t.dataset.k, +t.dataset.d); paint(true); break; }
+    case 'xtadd': { const x = ui.xtpl, list = ui.xsel || []; if (!x || !list.length) break;
+      if (x.date < todayS()) { toast2('На прошедшую дату добавить нельзя'); break; }
+      if (x.every === 'wd' && !x.wd.length) { toast2('Выберите хотя бы один день недели'); break; }
+      const ex = JSON.parse(JSON.stringify(list)); ex.forEach(q => { q.id = uid('e'); q.sets.forEach(z => { z.id = uid('s'); z.done = false; }); });
+      const d = x.date, rp = x.every ? {every:x.every, wd:x.wd.slice().sort(), len:x.len} : null;
+      const w = {id:uid('w'), title:(x.title || '').trim() || 'Своя тренировка', src:'manual', tags:[...new Set(ex.flatMap(q => q.muscles))], exercises:ex}; if (!rp) w.forDate = d;
+      const until = rp && rp.len ? (() => { const dd = dtl(d); dd.setDate(dd.getDate() + rp.len * 7 - 1); return dkey(dd); })() : null;
+      setHub(h => { h.workouts.push(w); if (rp) h.repeats.push({id:uid('r'), wid:w.id, start:d, every:rp.every === 'wd' ? null : rp.every, wd:rp.every === 'wd' ? rp.wd : null, until}); addToDay(h, d, w.id); });
+      if (d === selDay()) setSel(w.id);
+      const msg = 'Тренировка успешно запланирована на ' + dateLabel(d) + (rp ? ', повтор: ' + repDesc({every:rp.every, wd:rp.wd, len:rp.len}) : '');
+      ui.xsel = []; ui.xtpl = null; ui.xed = null; ui.modal = null; ui.ap = null; paint(true); toast2(msg, 4000); break; }
     case 'afav': favToggle(t.dataset.k, t.dataset.v); paint(true); break;
     case 'apv': ui.pvStick = false; ui.pve = null; ui.pved = null; ui.pv = id; ui.back = ui.aq.trim() ? null : ui.ap; ui.aq = ''; ui.ap = 'pv'; paint(true); break;
     case 'acust': { const nm = ui.aq.trim(); if (!nm) break; addExDay(nm, null); ui.aq = ''; paint(true); break; }
@@ -1233,6 +1267,8 @@ function onClick(ev) {
 function onInput(ev) {
   const t = ev.target;
   if (t.matches('[data-aq]')) { ui.aq = t.value; const l = root.querySelector('[data-alist]'), r = root.querySelector('[data-arest]'); if (l) l.innerHTML = acHtml(); if (r) r.style.display = ui.aq.trim() ? 'none' : ''; return; }
+  if (t.matches('[data-xname]')) { if (ui.xtpl) ui.xtpl.title = t.value; return; }
+  if (t.matches('[data-xdate]')) { if (ui.xtpl && /^\d{4}-\d{2}-\d{2}$/.test(t.value)) { if (t.value < todayS()) toast2('На прошедшую дату добавить нельзя'); else ui.xtpl.date = t.value; paint(true); } return; }
   if (t.matches('[data-npn]')) { ui.np.name = t.value; const b = root.querySelector('[data-act=npsave]'); if (b) b.disabled = !(ui.np.name.trim() && ui.np.sel.length); return; }
   if (t.matches('[data-q]')) { ui.q = t.value; const l = root.querySelector('[data-exlist]'); if (l) l.innerHTML = exList(); return; }
   if (t.dataset.plan !== undefined) { const k = t.dataset.plan, val = t.value; setHub(h => { if (val) h.plan[k] = val; else delete h.plan[k]; }); return; }
