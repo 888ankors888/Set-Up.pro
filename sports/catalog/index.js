@@ -67,7 +67,7 @@ api.ready = new Promise(r => { resolveReady = r; });
 window.SportCatalog = api;
 let i = 0;
 function next() {
-  if (i >= categories.length) { resolveReady(api); try { window.dispatchEvent(new CustomEvent('sportcatalog:ready')); } catch (e) {} try { const s = document.createElement('script'); s.src = new URL('sport-sections.js?v=1', document.baseURI).href; document.head.appendChild(s); } catch (e) {} return; }
+  if (i >= categories.length) { resolveReady(api); try { window.dispatchEvent(new CustomEvent('sportcatalog:ready')); } catch (e) {} for (const name of ['sport-sections.js?v=1', 'sport-ai-bridge.js?v=1']) { try { const s = document.createElement('script'); s.src = new URL(name, document.baseURI).href; document.head.appendChild(s); } catch (e) {} } return; }
   const s = document.createElement('script');
   s.src = base + categories[i++].file + '?v=1';
   s.onload = s.onerror = next;
