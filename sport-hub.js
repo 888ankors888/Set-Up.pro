@@ -161,6 +161,14 @@ LIB.push(
  {n:'Ножницы',m:'abs',w:0,r:30,rest:30,tempo:'1-0-1',e:'bw'}
 );
 const find = n => LIB.find(x => x.n === n);
+const mergeCatalog = () => {
+  try {
+    const have = new Set(LIB.map(x => x.n));
+    window.SportCatalog.toLegacyLib().forEach(x => { if (!have.has(x.n)) LIB.push(x); });
+  } catch (e) {}
+};
+if (window.SportCatalog && window.SportCatalog.items('strength').length) mergeCatalog();
+else window.addEventListener('sportcatalog:ready', mergeCatalog);
 const GCOL = {chest:'#ff7a6b',back:'#7c7cff',legs:'#ffb35c',shoulders:'#38bdf8',arms:'#4fd1c5',abs:'#f6d860',glutes:'#e879f9'};
 const gc = g => GCOL[g] || '#b8ff2c';
 const gdot = g => `<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${gc(g)};margin-right:7px;flex:none"></i>`;
