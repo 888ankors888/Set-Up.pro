@@ -1,105 +1,133 @@
+/* Set-Up.pro: анкета «Спорт и тренировки» v2 (блок 3 в «Моих целях»). Данные и правила ветвления — sport-profile.js */
 (() => {
-  const cards = [['goal','🎯','Моя цель'],['experience','🏋️','Мой опыт'],['health','🩺','Моё здоровье'],['rhythm','📅','Мой ритм'],['energy','⚡','Моя энергия'],['format','❤️','Мой формат'],['expectations','📈','Мои ожидания']];
-  const fields = [
-    ['goal','priority','Что для вас важнее?','radio','health:Здоровье|appearance:Внешний вид|numbers:Измеримый результат|enjoyment:Удовольствие от занятий'],
-    ['goal','event','Есть событие или срок?','radio','no:Нет|yes:Да'],['goal','eventDate','Дата события','date',''],['goal','eventName','Что за событие?','text',''],
-    ['experience','experience','Как долго вы тренируетесь?','radio','novice:До 3 месяцев|starter:3–12 месяцев|intermediate:1–3 года|advanced:Более 3 лет'],
-    ['experience','previous','Занимались спортом раньше?','radio','no:Нет|yes:Да'],['experience','previousDetails','Каким спортом и сколько лет?','text',''],
-    ['experience','tried','Что уже пробовали?','check','machines:Тренажёры|weights:Свободные веса|groups:Групповые занятия|cardio:Кардиозону|pool:Бассейн'],
-    ['experience','technique','Насколько уверены в базовой технике?','radio','confident:Уверенно|partial:Частично|help:Нужен разбор'],
-    ['health','limitations','Есть ограничения именно для движений?','check','back:Спина|knees:Колени|joints:Суставы|breathing:Дыхание|other:Другие'],
-    ['health','limitationsOther','Какие ещё ограничения учитывать?','text',''],
-    ['health','injury','Были травмы или операции за последние 2 года?','radio','no:Нет|yes:Да|unknown:Не уверен'],['health','injuryDetails','Какие? Необязательно','text',''],
-    ['health','doctor','Обсуждали нагрузки с врачом?','radio','yes:Да|no:Нет|planned:Планирую консультацию'],
-    ['health','cardio','Есть противопоказания к кардио?','radio','no:Нет известных|yes:Да|unknown:Не знаю'],
-    ['rhythm','daysCount','Сколько занятий в неделю реально выделить?','select','1:Одно|2:Два|3:Три|4:Четыре|5:Пять'],
-    ['energy','afterWorkEnergy','Как вы чувствуете себя после обычного рабочего дня?','radio','energized:Полон(а) сил, могу еще тренироваться|tired:Устаю, но легкая тренировка взбодрит|exhausted:Очень устаю, сил хватает только на диван'],
-    ['format','avoid','Что не нравится?','check','running:Бег|squats:Приседания|plank:Планка|groups:Групповые занятия|steady:Однообразное кардио|other:Другое'],['format','avoidOther','Какие ещё нагрузки не нравятся?','text',''],
-    ['format','coach','Нужна помощь тренера?','radio','always:Постоянно|sometimes:Периодически|independent:Справляюсь самостоятельно'],
-    ['expectations','metrics','Что хотите отслеживать?','check','weight:Вес|measurements:Обхваты|photos:Фото|strength:Силовые показатели|steps:Шаги|wellbeing:Самочувствие'],
-    ['expectations','reminders','Как часто хотели бы получать напоминания?','radio','daily:Ежедневно|three:Три раза в неделю|weekly:Раз в неделю|none:Не напоминать'],
-    ['expectations','channels','Какой канал был бы удобен?','check','push:Push|email:Email|messenger:Telegram / WhatsApp|call:Звонок'],
-    ['expectations','motivation','Что помогает продолжать?','check','numbers:Цифры прогресса|streak:Серия дней|badges:Награды|coach:Поддержка тренера|community:Сообщество']
-  ];
-  const choices = text => text ? text.split('|').map(item => { const i=item.indexOf(':'); return [item.slice(0,i),item.slice(i+1)]; }) : [];
-  const escape = value => esc(String(value ?? ''));
-  function question([,key,title,type,text], answers) {
-    const options=choices(text), value=answers[key], id='sq-'+key;
-    if (type==='radio' || type==='check') return '<fieldset class="sport-question" data-sq="'+key+'"><legend>'+title+'</legend>'+options.map(([v,t],i)=>'<label class="chk"><input type="'+(type==='check'?'checkbox':'radio')+'" name="'+id+'" id="'+id+'-'+i+'" data-sq-key="'+key+'" value="'+v+'" '+((type==='check'?Array.isArray(value)&&value.includes(v):value===v)?'checked':'')+'>'+t+'</label>').join('')+'</fieldset>';
-    const control=type==='select'?'<select id="'+id+'"><option value="">Пока пропустить</option>'+options.map(([v,t])=>'<option value="'+v+'" '+(value===v?'selected':'')+'>'+t+'</option>').join('')+'</select>':'<input id="'+id+'" type="'+type+'" '+(type==='text'?'maxlength="300"':'')+' value="'+escape(value||'')+'">';
-    return '<div class="sport-question" data-sq="'+key+'"><label for="'+id+'">'+title+'</label>'+control+'</div>';
-  }
-  function link(section,label) { return '<button type="button" class="btn s" data-sq-jump="'+section+'">'+label+'</button>'; }
-  function move(root,id,target) {
-    const input=root.querySelector('#'+id);
-    if(!input)return;
-    const label=root.querySelector('label[for="'+id+'"]');
-    if(label)target.appendChild(label);
-    if(input.parentElement?.tagName==='LABEL')target.appendChild(input.parentElement);else target.appendChild(input);
-  }
-  function conditional(root) {
-    const selected=key=>root.querySelector('[data-sq-key="'+key+'"]:checked')?.value;
-    for(const [key,show] of Object.entries({eventDate:selected('event')==='yes',eventName:selected('event')==='yes',previousDetails:selected('previous')==='yes',injuryDetails:selected('injury')==='yes',limitationsOther:!!root.querySelector('[data-sq-key="limitations"][value="other"]:checked'),avoidOther:!!root.querySelector('[data-sq-key="avoid"][value="other"]:checked')})) {
-      const node=root.querySelector('[data-sq="'+key+'"]');if(node)node.hidden=!show;
+  const scriptSrc = (() => { try { return document.currentScript && document.currentScript.src || ''; } catch (e) { return ''; } })();
+  const query = (() => { try { return new URL(scriptSrc).search || '?v=1'; } catch (e) { return '?v=1'; } })();
+  function boot() {
+    if (window.foodSportQuestionnaireV2) return;
+    window.foodSportQuestionnaireV2 = true;
+    const P = window.SetUpSportProfile;
+    const e2 = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const say = t => { try { toast(t); } catch (e) {} };
+    let memo = null, extraOpen = false;
+
+    function fieldHtml(f, a) {
+      const id = 'sq-' + f.key, v = a[f.key];
+      if (f.type === 'radio' || f.type === 'check') {
+        const opts = P.visibleOpts(f, a);
+        return '<fieldset class="sport-question" data-sq="' + f.key + '"><legend>' + e2(f.title) + '</legend>' + (f.hint ? '<p class="subtle">' + e2(f.hint) + '</p>' : '') +
+          opts.map(([val, label], i) => '<label class="chk"><input type="' + (f.type === 'check' ? 'checkbox' : 'radio') + '" name="' + id + '" id="' + id + '-' + i + '" data-sq-key="' + f.key + '" value="' + e2(val) + '"' + ((f.type === 'check' ? Array.isArray(v) && v.includes(val) : v === val) ? ' checked' : '') + '>' + e2(label) + '</label>').join('') + '</fieldset>';
+      }
+      const isDate = f.type === 'date';
+      return '<div class="sport-question" data-sq="' + f.key + '"><label for="' + id + '">' + e2(f.title) + '</label><input id="' + id + '" type="' + (isDate ? 'date' : 'text') + '" data-sq-key="' + f.key + '" ' + (isDate ? 'min="' + e2(today()) + '"' : 'maxlength="300"') + ' value="' + e2(v || '') + '"></div>';
     }
+    function blockHtml(block, a) {
+      let html = '', last = '';
+      for (const f of P.FIELDS) {
+        if (f.block !== block || !P.isShown(f, a)) continue;
+        if (f.group && f.group !== last) {
+          if (!last) html += '<h4 class="sq-sub">6. Уточни по главным направлениям</h4>';
+          last = f.group; const d = P.DIRS.find(x => x.id === f.group);
+          html += '<h4 class="sq-group"><span aria-hidden="true">' + d.icon + '</span> ' + e2(d.label) + '</h4>';
+        }
+        html += fieldHtml(f, a);
+      }
+      return html;
+    }
+    function rootHtml(a) {
+      const v = P.validate(a), blockers = P.blockers(a), gentle = P.get(a).gentle;
+      const status = v.complete ? '<p class="sq-status ok">✅ Этого достаточно, чтобы ИИ собрал конкретную тренировку под тебя.</p>' : '<p class="sq-status">Осталось заполнить: ' + e2(v.missing.slice(0, 6).join(', ')) + (v.missing.length > 6 ? '…' : '') + '</p>';
+      const notes = v.errors.map(x => '<p class="sq-status warn">' + e2(x) + '</p>').join('') + blockers.map(x => '<p class="sq-status warn">' + e2(x) + '</p>').join('') + (gentle && !blockers.length ? '<p class="sq-status">Учтём ограничения: план будет щадящим, с предупреждениями. Это не лечение и не реабилитация.</p>' : '');
+      return '<div id="sport-q"><p class="mu">💡 Умная анкета показывает только то, что относится к тебе. Выбрал направление — видишь уточнения только по нему.</p>' +
+        '<section class="sq-block"><h3>🟢 Основной блок</h3><p class="subtle">Без него ИИ не соберёт тренировку. ~1–2 минуты.</p>' + blockHtml('main', a) + status + notes + '</section>' +
+        '<details class="sq-block" id="sq-extra"' + (extraOpen ? ' open' : '') + '><summary>🔵 Дополнительный блок — для супер-персонализации (можно пропустить)</summary>' + blockHtml('extra', a) + '</details>' +
+        '<div class="sq-actions"><button type="button" class="btn s" data-sq-done>Готово</button><button type="button" class="btn s" data-sq-more>Хочу супер-персонализацию →</button></div></div>';
+    }
+    function collect(host) {
+      const raw = {};
+      host.querySelectorAll('[data-sq-key]').forEach(n => {
+        const k = n.dataset.sqKey, f = P.FIELD[k]; if (!f) return;
+        if (f.type === 'check') { raw[k] = raw[k] || []; if (n.checked) raw[k].push(n.value); }
+        else if (f.type === 'radio') { if (n.checked) raw[k] = n.value; else if (!(k in raw)) raw[k] = ''; }
+        else raw[k] = n.value;
+      });
+      memo = {...(memo || {}), ...raw};
+      return P.normalize(memo);
+    }
+    function current() { const host = document.getElementById('sport-q'); return host ? collect(host) : P.normalize(memo || P.stored()); }
+    function syncLegacy(a) {
+      if (!a || !(a.directions || []).length) return;
+      const L = P.toLegacy(a), set = (id, v) => { const n = document.getElementById(id); if (n && v !== undefined && v !== '') n.value = v; };
+      set('sp-level', L.level); set('sp-goal', L.goal); set('sp-place', L.place); set('sp-equipment', L.equipment); set('sp-minutes', L.minutes); set('sp-restrictions', L.restrictions);
+      if (L.days) document.querySelectorAll('.sp-day').forEach(n => { n.checked = L.days.includes(Number(n.value)); });
+      const en = document.getElementById('sp-enabled'); if (en) en.checked = true;
+    }
+
+    const previousForm = formView;
+    formView = function () {
+      const template = document.createElement('template'); template.innerHTML = previousForm();
+      const root = template.content, block = root.querySelector('#goals-questionnaire-sport'); if (!block) return template.innerHTML;
+      memo = {...P.stored()};
+      const old = document.createElement('div'); old.hidden = true; old.id = 'sports-legacy-fields';
+      while (block.firstChild) old.appendChild(block.firstChild);
+      old.querySelector('#goals-questionnaire-sport-title')?.remove();
+      block.appendChild(old);
+      block.insertAdjacentHTML('beforeend', '<div class="eyebrow">Блок 3 из 4</div><h2 id="goals-questionnaire-sport-title">Спорт и тренировки</h2>' + rootHtml(P.normalize(memo)));
+      return template.innerHTML;
+    };
+
+    document.addEventListener('change', event => {
+      const t = event.target, host = t.closest && t.closest('#sport-q');
+      if (!host || !t.dataset || !t.dataset.sqKey) return;
+      const f = P.FIELD[t.dataset.sqKey];
+      if (f && f.type === 'check' && t.checked) {
+        const nodes = [...host.querySelectorAll('[data-sq-key="' + f.key + '"]')], ex = f.exclusive || [];
+        if (ex.includes(t.value)) nodes.forEach(n => { if (n !== t) n.checked = false; });
+        else nodes.forEach(n => { if (ex.includes(n.value)) n.checked = false; });
+        if (f.max && nodes.filter(n => n.checked).length > f.max) { t.checked = false; say('Можно выбрать не больше ' + f.max); }
+      }
+      const a = collect(host);
+      syncLegacy(a);
+      if (t.type === 'text' || t.type === 'date') return;
+      extraOpen = !!host.querySelector('#sq-extra')?.open;
+      const y = window.scrollY; host.outerHTML = rootHtml(a); window.scrollTo(0, y);
+    });
+    document.addEventListener('click', event => {
+      const done = event.target.closest && event.target.closest('[data-sq-done]');
+      if (done) { if (typeof window.foodSaveQuestionnaireBlock === 'function') window.foodSaveQuestionnaireBlock('sport'); return; }
+      const more = event.target.closest && event.target.closest('[data-sq-more]');
+      if (more) { const d = document.getElementById('sq-extra'); if (d) { d.open = true; extraOpen = true; d.scrollIntoView({behavior:'smooth', block:'start'}); } }
+    });
+    document.addEventListener('toggle', event => { if (event.target && event.target.id === 'sq-extra') extraOpen = event.target.open; }, true);
+
+    window.foodCollectSport = function (profile, sportsProfile) {
+      const a = current(), v = P.validate(a);
+      if (v.errors.length) throw Error(v.errors[0]);
+      Object.assign(sportsProfile, P.toLegacy(a));
+      sportsProfile.questionnaireAnswers = a;
+      return {version: 2, answers: a, complete: v.complete};
+    };
+    const previousGenerate = window.sportsGenerate;
+    if (typeof previousGenerate === 'function') window.sportsGenerate = function (...args) {
+      const g = P.get(P.stored());
+      if (!g.complete) { say('Заполните основной блок спортивной анкеты в «Моих целях»: ' + g.missing.slice(0, 3).join(', ')); return; }
+      if (g.blockers.length) { say(g.blockers[0]); return; }
+      return previousGenerate.apply(this, args);
+    };
+    const previousRender = render;
+    render = function () { previousRender.apply(this, arguments); try { syncLegacy(current()); } catch (e) {} };
+
+    const style = document.createElement('style');
+    style.id = 'goals-sport-v2-style';
+    style.textContent = '#goals-questionnaire-sport [hidden]{display:none!important}#sport-q .sq-block{margin:16px 0;padding:16px;border:1px solid #2E7D46;border-radius:18px;background:#EAF7EE;color:#1F2937;color-scheme:light;--tx:#1F2937;--mu:#4B5563;--ac:#2E7D46;--ac2:#EAF7EE;--ln:rgba(31,41,55,.16)}#sport-q .sq-block :is(label,legend,.chk,summary,h3,h4){color:#1F2937}#sport-q .sq-block :is(.subtle,small){color:#4B5563}#sport-q .sq-block :is(input[type=text],input[type=date],select){background:rgba(255,255,255,.72);color:#1F2937}#sport-q .sq-block input[type=radio],#sport-q .sq-block input[type=checkbox]{width:auto;flex:none;margin-top:5px;accent-color:#2E7D46}#sport-q summary{cursor:pointer;font-weight:600;font-size:16px}#sport-q .sq-block h3{margin:0 0 4px}#sport-q .sq-sub{margin:18px 0 6px;font-size:16px}#sport-q .sq-group{margin:16px 0 4px;padding-top:10px;border-top:1px solid rgba(31,41,55,.16);font-size:17px}#sport-q .sport-question{border:0;margin:14px 0;padding:0}#sport-q .sport-question legend{font-weight:600;margin-bottom:4px}#sport-q .sport-question .chk{display:flex;align-items:flex-start;gap:8px;padding:7px 0}#sport-q .sq-status{margin:14px 0 4px;font-size:14px}#sport-q .sq-status.ok{color:#1d6b38;font-weight:600}#sport-q .sq-status.warn{color:#9a3412;font-weight:600}#sport-q .sq-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}@media(max-width:600px){#sport-q .sq-actions{grid-template-columns:1fr}}';
+    document.head.appendChild(style);
+    render();
   }
-  const previousForm=formView;
-  formView=function(){
-    const template=document.createElement('template');template.innerHTML=previousForm();
-    const root=template.content,block=root.querySelector('#goals-questionnaire-sport');if(!block)return template.innerHTML;
-    const stored=S.profile?.sportQuestionnaire?.answers || {};
-    const answers={...stored};
-    if(!answers.experience)answers.experience=({beginner:'novice',regular:'intermediate',experienced:'advanced'})[S.sports?.profile?.level];
-    const old=document.createElement('div');old.hidden=true;old.id='sports-legacy-fields';
-    while(block.firstChild)old.appendChild(block.firstChild);
-    old.querySelector('#goals-questionnaire-sport-title')?.remove();block.appendChild(old);
-    block.insertAdjacentHTML('beforeend','<div class="eyebrow">Блок 3 из 4</div><h2 id="goals-questionnaire-sport-title">Спорт</h2><p class="mu">Откройте нужную карточку. Общие данные не нужно заполнять повторно.</p><div class="sport-categories">'+cards.map(([key,image,title])=>'<details class="sport-category"><summary><span aria-hidden="true">'+image+'</span><span>'+title+'</span><span aria-hidden="true">⌄</span></summary><div data-sq-card="'+key+'">'+fields.filter(f=>f[0]===key).map(f=>question(f,answers)).join('')+'</div></details>').join('')+'</div><p class="subtle">Новые пожелания пока сохраняются, но не все передаются генератору. Реабилитация, HIIT, бассейн и связь с тренером не добавляются автоматически. Напоминания и каналы связи — пока предпочтения, не подключённые услуги.</p>');
-    const target=key=>block.querySelector('[data-sq-card="'+key+'"]');
-    target('goal').insertAdjacentHTML('afterbegin','<p class="subtle">Вес и общий ориентир задаются в «О вас». Здесь выберите направление тренировок.</p>');
-    move(root,'sp-goal',target('goal'));
-    move(root,'sp-restrictions',target('health'));
-    target('health').insertAdjacentHTML('afterbegin','<p class="subtle">Общие сведения о здоровье находятся в «О вас». Этот блок уточняет ограничения нагрузки, а не ставит диагноз.</p>'+link('about','Изменить общие ограничения'));
-    for(const id of ['sp-minutes','sp-place','gqp-sportTime'])move(root,id,target('rhythm'));
-    old.querySelectorAll('.sp-day').forEach(input=>{const label=input.closest('label');if(label)target('rhythm').appendChild(label);});
-    target('energy').insertAdjacentHTML('beforeend','<p class="subtle">Выберите один вариант. Ответ учитывается в ИИ-анализе при рекомендациях по интенсивности. Автоматический подбор интенсивности программы по этому ответу пока не подключён.</p>');
-    for(const id of ['gqp-activities','gqp-company']){
-      const node=old.querySelector('[data-gqp="'+id.slice(4)+'"]');if(node)target('format').appendChild(node);
-    }
-    const enable=old.querySelector('#sp-enabled');if(enable)block.querySelector('.sport-categories').before(enable.closest('label')||enable);
-    conditional(root);return template.innerHTML;
-  };
-  document.addEventListener('change',event=>{if(event.target.closest('[data-sq]'))conditional(document);});
-  document.addEventListener('click',event=>{const button=event.target.closest('[data-sq-jump]');if(!button)return;const target=document.getElementById('goals-questionnaire-'+button.dataset.sqJump);target?.scrollIntoView({behavior:'smooth',block:'start'});});
-  window.foodCollectSport=function(profile,sportsProfile){
-    const answers={...(profile?.sportQuestionnaire?.answers || {})};
-    for(const [,key,,type,text] of fields){
-      const options=choices(text);
-      const value=type==='check'?[...document.querySelectorAll('[data-sq-key="'+key+'"]:checked')].map(n=>n.value):type==='radio'?document.querySelector('[data-sq-key="'+key+'"]:checked')?.value||'':document.getElementById('sq-'+key)?.value||'';
-      if(type==='check' && value.some(v=>!options.some(o=>o[0]===v)))throw Error('Проверьте варианты спортивной анкеты');
-      if(['radio','select'].includes(type)&&value&&!options.some(o=>o[0]===value))throw Error('Проверьте варианты спортивной анкеты');
-      if(typeof value==='string'&&value.length>300)throw Error('Сократите пояснения до 300 символов');
-      answers[key]=typeof value==='string'?value.trim():value;
-    }
-    if(answers.event!=='yes'){answers.eventDate='';answers.eventName='';}
-    if(answers.previous!=='yes')answers.previousDetails='';
-    if(answers.injury!=='yes')answers.injuryDetails='';
-    if(!answers.limitations.includes('other'))answers.limitationsOther='';
-    if(!answers.avoid.includes('other'))answers.avoidOther='';
-    if(answers.event==='yes'&&(!/^\d{4}-\d{2}-\d{2}$/.test(answers.eventDate)||dk(dt(answers.eventDate))!==answers.eventDate||answers.eventDate<today()))throw Error('Укажите корректную дату будущего события');
-    if(answers.daysCount && sportsProfile.enabled && Number(answers.daysCount)!==sportsProfile.days.length)throw Error('Количество занятий должно совпадать с выбранными днями');
-    if(answers.experience)sportsProfile.level=({novice:'beginner',starter:'beginner',intermediate:'regular',advanced:'experienced'})[answers.experience];
-    if(answers.limitations.length||answers.injury==='yes'||answers.cardio==='yes')sportsProfile.restrictions='yes';
-    else if(answers.injury==='unknown'||answers.cardio==='unknown')sportsProfile.restrictions=sportsProfile.restrictions==='yes'?'yes':'unsure';
-    sportsProfile.questionnaireAnswers=answers;
-    return {version:1,answers};
-  };
-  const previousGenerate=window.sportsGenerate;
-  if(typeof previousGenerate==='function')window.sportsGenerate=function(...args){
-    const answers=S.profile?.sportQuestionnaire?.answers;
-    if(!answers || !answers.injury || !answers.cardio){toast('Перед генерацией заполните вопросы о травмах и противопоказаниях в «Моих целях»');return;}
-    return previousGenerate.apply(this,args);
-  };
-  const style=document.createElement('style');
-  style.textContent='#goals-questionnaire-sport [hidden]{display:none!important}.sport-categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.sport-category{margin:0!important;padding:0!important;border:1px solid var(--ln)!important;border-radius:18px;align-self:start}.sport-category>summary{display:flex;align-items:center;gap:12px;padding:16px;list-style:none}.sport-category>summary>span:first-child{font-size:30px;display:grid;place-items:center;min-width:52px;height:52px;border-radius:16px;background:var(--ac2)}.sport-category>summary>span:nth-child(2){flex:1}.sport-category>summary::-webkit-details-marker{display:none}.sport-category>[data-sq-card]{padding:0 16px 16px}.sport-question{border:0;margin:14px 0;padding:0}.sport-question .chk{display:flex;align-items:flex-start;padding:8px 0}.sport-question input[type=radio],.sport-question input[type=checkbox]{width:auto;flex:none;margin-top:5px}@media(max-width:700px){.sport-categories{grid-template-columns:1fr}}';document.head.appendChild(style);
-  render();
+  if (window.SetUpSportProfile) boot();
+  else {
+    const s = document.createElement('script');
+    s.src = new URL('sport-profile.js' + query, document.baseURI).href;
+    s.onload = boot;
+    s.onerror = () => { try { toast('Не удалось загрузить спортивную анкету. Обновите страницу'); } catch (e) { } };
+    document.head.appendChild(s);
+  }
 })();
