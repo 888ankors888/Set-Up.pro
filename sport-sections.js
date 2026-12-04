@@ -1,10 +1,9 @@
 /* Set-Up.pro: разделы и фильтры «Спорт» по спортивной анкете v2. Не меняет sport-hub.js: сужает SportCatalog.categories,
-   подмешивает фильтры в SportCatalog.query и дорисовывает панель фильтров и кнопку «＋».
-   Окно «Добавить тренировку» закреплено вверху и имеет фиксированную высоту, чтобы кнопки не прыгали; при прокрутке закреплены текстовый поиск,
-   ряд «Программы / Упражнения» и шапка с направлениями и мышцами. Аватар (#av-head) скрыт, пока окно открыто.
-   Панель фильтров свёрнута по умолчанию, открывается кнопкой настроек (data-act="catfo") и сама закрывается,
-   когда список упражнений прокручивают или нажимают на упражнение. Оформление: шапка #0c2015, приглушённые синие тона.
-   Вкладка «Программы» получает ту же шапку, что и «Упражнения»: ряд направлений с «＋» и такую же однострочную прокручиваемую строку мышц. */
+   подмешивает фильтры в SportCatalog.query и дорисовывает панель фильтров, кнопку «＋» и кнопку «Все».
+   Окно «Добавить тренировку» закреплено вверху и имеет фиксированную высоту; при прокрутке закреплены поиск, ряд «Программы / Упражнения»
+   и шапка с направлениями и мышцами; их фон — один непрерывный мягкий тёмно-зелёный градиент с тонкими разделителями.
+   Аватар (#av-head) скрыт, пока окно открыто. Панель фильтров свёрнута по умолчанию, открывается кнопкой настроек
+   (data-act="catfo") и сама закрывается при прокрутке или нажатии на упражнение. Вкладка «Программы» получает ту же шапку. */
 (() => {
 'use strict';
 if (window.__sportSections) return;
@@ -21,6 +20,7 @@ function start() {
   let fs = emptyFs();
   let sections = [];
   let panelOpen = false, eqOpen = false, panelScroll = 0, resetTimer = 0, baseTop = 0, ignoreUntil = 0;
+  const GREEN_TOP = [22, 57, 43], GREEN_BOTTOM = [12, 35, 24];
 
   const old0 = document.getElementById('ss-style'); if (old0) old0.remove();
   const st = document.createElement('style');
@@ -31,9 +31,9 @@ function start() {
     '#sport-hub .sh-adds{height:min(760px,calc(100dvh - 24px))!important;max-height:none!important}' +
     '#sport-hub .sh-abody{padding-top:0!important}' +
     '#sport-hub .sh-adds .sh-ahead{padding-bottom:0!important}' +
-    '#sport-hub .ss-pin-search{position:sticky!important;top:0;z-index:8;background:#0c2015;margin:0 -20px;padding:10px 20px 6px}' +
-    '#sport-hub .ss-pin-row{position:sticky!important;z-index:7;background:#0c2015;margin:0 -20px!important;padding:2px 20px 6px!important}' +
-    '#sport-hub [data-arest] div[style*="sticky"]:not(.ss-pin-row){background:#0c2015!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding-top:2px!important;margin-top:0!important}' +
+    '#sport-hub .ss-pin-search{position:sticky!important;top:0;z-index:8;background:#163a2b;margin:0 -20px;padding:10px 20px 8px;border-bottom:1px solid rgba(120,200,150,.16)}' +
+    '#sport-hub .ss-pin-row{position:sticky!important;z-index:7;background:#133425;margin:0 -20px!important;padding:8px 20px 8px!important;border-bottom:1px solid rgba(120,200,150,.16)}' +
+    '#sport-hub [data-arest] div[style*="sticky"]:not(.ss-pin-row){background:#0f2b1e!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding-top:8px!important;padding-bottom:8px!important;margin-top:0!important;border-bottom:1px solid rgba(120,200,150,.3);box-shadow:0 8px 10px -9px rgba(0,0,0,.7)}' +
     '#sport-hub button[data-act="catfo"]{background:linear-gradient(145deg,#24425a,#172f42)!important;border-color:rgba(125,170,205,.38)!important;color:#b9d3e6!important;box-shadow:none!important;transition:background .2s,border-color .2s}' +
     '#sport-hub button[data-act="catfo"][data-ss-active="1"]{background:linear-gradient(145deg,#33607f,#244a66)!important;border-color:rgba(165,205,232,.6)!important;color:#e6f1f8!important}' +
     '#sport-hub button[data-act="catfo"][data-ss-open="1"]{border-color:rgba(190,220,240,.75)!important}' +
@@ -91,7 +91,7 @@ function start() {
   function chipGroup(k, label, opts) {
     return '<div class="sh-lbl" style="margin:10px 0 4px">' + esc(label) + '</div><div class="sh-chips" style="flex-wrap:wrap">' + opts.map(o => chip(o.label, fs[k].includes(o.id), 'data-ss-f="' + k + '" data-ss-v="' + esc(o.id) + '"')).join('') + '</div>';
   }
-  const PANEL_STYLE = 'margin:6px 0 8px;padding:12px;color:#dbe8f1;background:linear-gradient(145deg,#1f3a4d 0%,#172d3f 55%,#12222f 100%);border:1px solid rgba(125,170,205,.35);border-radius:16px;box-shadow:0 6px 16px -10px rgba(0,0,0,.6)';
+  const PANEL_STYLE = 'margin:6px 0 0;padding:12px;color:#dbe8f1;background:linear-gradient(145deg,#1f3a4d 0%,#172d3f 55%,#12222f 100%);border:1px solid rgba(125,170,205,.35);border-radius:16px;box-shadow:0 6px 16px -10px rgba(0,0,0,.6)';
   const SCROLL_STYLE = ';max-height:min(46vh,380px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch';
   function filterBar(cat) {
     if (cat === 'strength') {
@@ -131,11 +131,19 @@ function start() {
     }
     const ab = document.querySelector('.sh-abody'); baseTop = ab ? ab.scrollTop : 0;
     syncButton();
+    pinLayout();
   }
   function closePanel() {
     if (!panelOpen) return;
     panelOpen = false; eqOpen = false; panelScroll = 0;
     renderPanel();
+  }
+  function ensureAll() {
+    const gear = document.querySelector('button[data-act="catfo"]');
+    const rowEl = gear && gear.nextElementSibling;
+    if (!rowEl || rowEl.querySelector('[data-ss-all]')) return;
+    const picked = [...rowEl.querySelectorAll('button[data-act="catg"]')].some(b => /color:\s*#000/.test(b.getAttribute('style') || ''));
+    rowEl.insertAdjacentHTML('afterbegin', '<button type="button" class="sh-chip' + (picked ? '' : ' on') + '" data-act="catg" data-v="all" data-ss-all style="flex:none">Все</button>');
   }
   function decorateProgs() {
     const pg = document.querySelector('button[data-act="pgm"]');
@@ -146,6 +154,7 @@ function start() {
     row.insertAdjacentHTML('beforebegin', '<div class="sh-chips" data-ss-ptabs style="margin-bottom:6px;flex-wrap:nowrap;overflow-x:auto">' + C.categories.map(c => chip(c.label, c.id === 'strength', 'data-ss-ptab="' + esc(c.id) + '"')).join('') + chip('＋', false, 'data-ss-add aria-label="Добавить направление" title="Добавить направление"') + '</div>');
     return true;
   }
+  const mix = t => 'rgb(' + GREEN_TOP.map((v, i) => Math.round(v + (GREEN_BOTTOM[i] - v) * t)).join(',') + ')';
   function pinLayout() {
     const body = document.querySelector('.sh-adds .sh-abody');
     if (!body) return;
@@ -155,17 +164,28 @@ function start() {
     const rest = body.querySelector('[data-arest]');
     const row = rest && rest.firstElementChild;
     let h2 = 0;
+    const pinned = [];
+    if (sw) pinned.push(sw);
     if (row && row.classList.contains('sh-row')) {
       row.classList.add('ss-pin-row');
       row.style.setProperty('top', h1 + 'px', 'important');
       h2 = row.offsetHeight;
+      pinned.push(row);
     }
     const so = rest && rest.querySelector('div[style*="sticky"]:not(.ss-pin-row)');
-    if (so) so.style.setProperty('top', (h1 + h2) + 'px', 'important');
+    if (so) { so.style.setProperty('top', (h1 + h2) + 'px', 'important'); pinned.push(so); }
+    const total = pinned.reduce((a, el) => a + el.offsetHeight, 0) || 1;
+    let y = 0;
+    pinned.forEach(el => {
+      const h = el.offsetHeight;
+      el.style.setProperty('background', 'linear-gradient(180deg,' + mix(y / total) + ',' + mix((y + h) / total) + ')', 'important');
+      y += h;
+    });
   }
   function decorate() {
     document.documentElement.classList.toggle('ss-addm-open', !!document.querySelector('.sh-modal.sh-addm'));
     decorateProgs();
+    ensureAll();
     pinLayout();
     const chips = [...document.querySelectorAll('button[data-act="catset"]')];
     if (!chips.length) {
@@ -179,7 +199,7 @@ function start() {
     if (bar && !bar.querySelector('[data-ss-add]')) bar.insertAdjacentHTML('beforeend', chip('＋', false, 'data-ss-add aria-label="Добавить направление" title="Добавить направление"'));
     const old = document.getElementById('ss-filters'), cat = activeCat();
     if (old && old.dataset.cat !== cat) old.remove();
-    if (!document.getElementById('ss-filters')) renderPanel(); else syncButton();
+    if (!document.getElementById('ss-filters')) renderPanel(); else { syncButton(); }
   }
   let timer = 0;
   const mo = new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(() => { mo.disconnect(); try { decorate(); } finally { mo.observe(document.body, {childList:true, subtree:true}); } }, 60); });
@@ -223,6 +243,7 @@ function start() {
     repaint();
     renderPanel();
   }, true);
+  document.addEventListener('click', () => { try { decorate(); } catch (e) {} });
   document.addEventListener('scroll', ev => {
     if (!panelOpen || Date.now() < ignoreUntil) return;
     const el = ev.target;
