@@ -69,7 +69,7 @@ function start() {
   function filterBar(cat) {
     if (cat === 'strength') {
       if (!panelOpen) return '';
-      return '<div id="ss-filters" data-cat="strength" style="margin:6px 0 8px">' + chipGroup('level', 'Уровень', C.filters.level) + equipmentBlock() + chipGroup('place', 'Место', C.filters.place) +
+      return '<div id="ss-filters" data-cat="strength" style="margin:6px 0 8px">' + equipmentBlock() + chipGroup('level', 'Уровень', C.filters.level) + chipGroup('place', 'Место', C.filters.place) +
         '<div style="margin-top:8px">' + chip('Сбросить фильтры', false, 'data-ss-reset') + '</div></div>';
     }
     const sec = sections.find(s => s.dir === cat);
@@ -140,10 +140,11 @@ function start() {
     if (t.hasAttribute('data-ss-add')) return openAdd();
     if (t.dataset.act === 'catfo') { panelOpen = !panelOpen; if (!panelOpen) eqOpen = false; return renderPanel(); }
     if (t.hasAttribute('data-ss-acc')) { eqOpen = !eqOpen; return renderPanel(); }
-    if (t.hasAttribute('data-ss-reset')) { fs = emptyFs(); return repaint(); }
+    if (t.hasAttribute('data-ss-reset')) { fs = emptyFs(); repaint(); return renderPanel(); }
     const k = t.dataset.ssF, v = t.dataset.ssV, i = fs[k].indexOf(v);
     if (i < 0) fs[k].push(v); else fs[k].splice(i, 1);
     repaint();
+    renderPanel();
   }, true);
   window.addEventListener('sportprofile:changed', () => { recompute(); });
 
