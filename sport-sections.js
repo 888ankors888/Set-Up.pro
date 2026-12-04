@@ -156,8 +156,11 @@ function start() {
   function decorateProgs() {
     const pg = document.querySelector('button[data-act="pgm"]');
     if (!pg) return false;
-    const row = pg.parentElement, head = row && row.parentElement;
-    if (!row || !head || head.querySelector('[data-ss-ptabs]')) return true;
+    const row = pg.parentElement;
+    if (!row) return false;
+    if (row.parentElement && row.parentElement.hasAttribute('data-ss-pwrap')) return true;
+    const head = row.parentElement;
+    if (!head || head.querySelector('[data-ss-ptabs]') || head.querySelector('[data-ss-gear]')) return true;
     row.style.flexWrap = 'nowrap'; row.style.overflowX = 'auto'; row.style.margin = '0'; row.style.flex = '1'; row.style.minWidth = '0';
     row.insertAdjacentHTML('beforebegin', '<div class="sh-chips" data-ss-ptabs style="margin-bottom:6px;flex-wrap:nowrap;overflow-x:auto">' + C.categories.map(c => chip(c.label, c.id === 'strength', 'data-ss-ptab="' + esc(c.id) + '"')).join('') + chip('＋', false, 'data-ss-add aria-label="Добавить направление" title="Добавить направление"') + '</div>');
     const wrap = document.createElement('div');
