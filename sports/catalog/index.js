@@ -16,7 +16,7 @@ const categories = [
 const strengthGroups = [
   {id:'chest', label:'Грудь'}, {id:'back', label:'Спина'}, {id:'traps', label:'Трапеции'},
   {id:'lower_back', label:'Поясница'}, {id:'shoulders', label:'Плечи'}, {id:'biceps', label:'Бицепс'},
-  {id:'triceps', label:'Трицепс'}, {id:'forearms', label:'Предлечья'}, {id:'abs', label:'Пресс и корпус'},
+  {id:'triceps', label:'Трицепс'}, {id:'forearms', label:'Предплечья'}, {id:'abs', label:'Пресс и корпус'},
   {id:'quads', label:'Квадрицепсы'}, {id:'hamstrings', label:'Бицепс бедра'}, {id:'glutes', label:'Ягодицы'},
   {id:'calves', label:'Икры'}
 ];
