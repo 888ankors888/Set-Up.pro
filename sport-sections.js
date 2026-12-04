@@ -3,7 +3,8 @@
    Окно «Добавить тренировку» закреплено вверху и имеет фиксированную высоту; при прокрутке закреплены поиск, ряд «Программы / Упражнения»
    и шапка с направлениями и мышцами; их фон — один непрерывный мягкий тёмно-зелёный градиент с тонкими разделителями.
    Аватар (#av-head) скрыт, пока окно открыто. Панель фильтров свёрнута по умолчанию, открывается кнопкой настроек
-   (data-act="catfo") и сама закрывается при прокрутке или нажатии на упражнение. Вкладка «Программы» получает ту же шапку. */
+   (data-act="catfo" в «Упражнениях», data-ss-gear в «Программах»; состояние фильтров и панель общие) и сама закрывается
+   при прокрутке или нажатии на упражнение. */
 (() => {
 'use strict';
 if (window.__sportSections) return;
@@ -21,6 +22,8 @@ function start() {
   let sections = [];
   let panelOpen = false, eqOpen = false, panelScroll = 0, resetTimer = 0, baseTop = 0, ignoreUntil = 0;
   const GREEN_TOP = [22, 57, 43], GREEN_BOTTOM = [12, 35, 24];
+  const GEAR = 'button[data-act="catfo"],button[data-ss-gear]';
+  const GEAR_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
 
   const old0 = document.getElementById('ss-style'); if (old0) old0.remove();
   const st = document.createElement('style');
@@ -34,9 +37,9 @@ function start() {
     '#sport-hub .ss-pin-search{position:sticky!important;top:0;z-index:8;background:#163a2b;margin:0 -20px;padding:10px 20px 8px;border-bottom:1px solid rgba(120,200,150,.16)}' +
     '#sport-hub .ss-pin-row{position:sticky!important;z-index:7;background:#133425;margin:0 -20px!important;padding:8px 20px 8px!important;border-bottom:1px solid rgba(120,200,150,.16)}' +
     '#sport-hub [data-arest] div[style*="sticky"]:not(.ss-pin-row){background:#0f2b1e!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding-top:8px!important;padding-bottom:8px!important;margin-top:0!important;border-bottom:1px solid rgba(120,200,150,.3);box-shadow:0 8px 10px -9px rgba(0,0,0,.7)}' +
-    '#sport-hub button[data-act="catfo"]{background:linear-gradient(145deg,#24425a,#172f42)!important;border-color:rgba(125,170,205,.38)!important;color:#b9d3e6!important;box-shadow:none!important;transition:background .2s,border-color .2s}' +
-    '#sport-hub button[data-act="catfo"][data-ss-active="1"]{background:linear-gradient(145deg,#33607f,#244a66)!important;border-color:rgba(165,205,232,.6)!important;color:#e6f1f8!important}' +
-    '#sport-hub button[data-act="catfo"][data-ss-open="1"]{border-color:rgba(190,220,240,.75)!important}' +
+    '#sport-hub button[data-act="catfo"],#sport-hub button[data-ss-gear]{background:linear-gradient(145deg,#24425a,#172f42)!important;border-color:rgba(125,170,205,.38)!important;color:#b9d3e6!important;box-shadow:none!important;transition:background .2s,border-color .2s}' +
+    '#sport-hub button[data-act="catfo"][data-ss-active="1"],#sport-hub button[data-ss-gear][data-ss-active="1"]{background:linear-gradient(145deg,#33607f,#244a66)!important;border-color:rgba(165,205,232,.6)!important;color:#e6f1f8!important}' +
+    '#sport-hub button[data-act="catfo"][data-ss-open="1"],#sport-hub button[data-ss-gear][data-ss-open="1"]{border-color:rgba(190,220,240,.75)!important}' +
     '#sport-hub #ss-filters .sh-lbl{color:#9fbdd2}' +
     '#sport-hub #ss-filters .sh-mu{color:#c4d8e6}' +
     '#sport-hub #ss-filters .sh-chip{background:rgba(255,255,255,.06);border-color:rgba(150,190,220,.25);color:#d5e5f0;box-shadow:none}' +
@@ -72,7 +75,11 @@ function start() {
   };
 
   const repaint = () => { const on = document.querySelector('button[data-act="catset"].on') || document.querySelector('button[data-act="catset"]'); if (on) on.click(); };
-  const activeCat = () => { const on = document.querySelector('button[data-act="catset"].on'); return on ? on.dataset.v : null; };
+  const activeCat = () => {
+    const on = document.querySelector('button[data-act="catset"].on');
+    if (on) return on.dataset.v;
+    return document.querySelector('button[data-ss-gear]') ? 'strength' : null;
+  };
   const hasFilters = () => ['level', 'equipment', 'place'].some(k => fs[k].length > 0);
 
   function chip(label, on, attrs) { return '<button type="button" class="sh-chip' + (on ? ' on' : '') + '" ' + attrs + ' style="flex:none">' + esc(label) + '</button>'; }
@@ -106,17 +113,17 @@ function start() {
     return '<div id="ss-filters" data-cat="' + esc(cat) + '" style="' + PANEL_STYLE + '"><p class="sh-mu" style="margin:0">Ваши ответы в анкете' + (picked.length ? ': ' + esc(picked.join(' · ')) : '') + '. Каталог упражнений этого направления пополняется — пока можно добавить своё упражнение через поиск.</p></div>';
   }
   function anchor() {
-    const btn = document.querySelector('button[data-act="catfo"]');
+    const btn = document.querySelector(GEAR);
     if (btn && btn.parentElement) return btn.parentElement;
     const first = document.querySelector('button[data-act="catset"]');
     return first ? first.parentElement : null;
   }
   function syncButton() {
-    const btn = document.querySelector('button[data-act="catfo"]');
-    if (!btn) return;
-    btn.dataset.ssActive = hasFilters() ? '1' : '0';
-    btn.dataset.ssOpen = panelOpen ? '1' : '0';
-    btn.setAttribute('aria-expanded', String(panelOpen));
+    document.querySelectorAll(GEAR).forEach(btn => {
+      btn.dataset.ssActive = hasFilters() ? '1' : '0';
+      btn.dataset.ssOpen = panelOpen ? '1' : '0';
+      btn.setAttribute('aria-expanded', String(panelOpen));
+    });
   }
   function renderPanel() {
     const cat = activeCat(), old = document.getElementById('ss-filters'), at = anchor();
@@ -150,8 +157,15 @@ function start() {
     if (!pg) return false;
     const row = pg.parentElement, head = row && row.parentElement;
     if (!row || !head || head.querySelector('[data-ss-ptabs]')) return true;
-    row.style.flexWrap = 'nowrap'; row.style.overflowX = 'auto'; row.style.margin = '0';
+    row.style.flexWrap = 'nowrap'; row.style.overflowX = 'auto'; row.style.margin = '0'; row.style.flex = '1'; row.style.minWidth = '0';
     row.insertAdjacentHTML('beforebegin', '<div class="sh-chips" data-ss-ptabs style="margin-bottom:6px;flex-wrap:nowrap;overflow-x:auto">' + C.categories.map(c => chip(c.label, c.id === 'strength', 'data-ss-ptab="' + esc(c.id) + '"')).join('') + chip('＋', false, 'data-ss-add aria-label="Добавить направление" title="Добавить направление"') + '</div>');
+    const wrap = document.createElement('div');
+    wrap.setAttribute('data-ss-pwrap', '');
+    wrap.style.cssText = 'display:flex;align-items:stretch;gap:6px';
+    row.parentNode.insertBefore(wrap, row);
+    wrap.insertAdjacentHTML('beforeend', '<button type="button" class="sh-chip" data-ss-gear title="Фильтры" aria-label="Фильтры" style="flex:none;align-self:stretch;display:inline-flex;align-items:center;justify-content:center;padding:0 9px;line-height:0">' + GEAR_ICON + '</button>');
+    wrap.appendChild(row);
+    syncButton();
     return true;
   }
   const mix = t => 'rgb(' + GREEN_TOP.map((v, i) => Math.round(v + (GREEN_BOTTOM[i] - v) * t)).join(',') + ')';
@@ -184,13 +198,18 @@ function start() {
   }
   function decorate() {
     document.documentElement.classList.toggle('ss-addm-open', !!document.querySelector('.sh-modal.sh-addm'));
-    decorateProgs();
+    const progs = decorateProgs();
     ensureAll();
     pinLayout();
+    if (progs) {
+      clearTimeout(resetTimer);
+      if (!document.getElementById('ss-filters')) renderPanel(); else syncButton();
+      return;
+    }
     const chips = [...document.querySelectorAll('button[data-act="catset"]')];
     if (!chips.length) {
       clearTimeout(resetTimer);
-      resetTimer = setTimeout(() => { if (!document.querySelector('button[data-act="catset"]')) { panelOpen = false; eqOpen = false; panelScroll = 0; } }, 800);
+      resetTimer = setTimeout(() => { if (!document.querySelector('button[data-act="catset"]') && !document.querySelector('button[data-ss-gear]')) { panelOpen = false; eqOpen = false; panelScroll = 0; } }, 800);
       return;
     }
     clearTimeout(resetTimer);
@@ -229,12 +248,12 @@ function start() {
   document.addEventListener('click', ev => {
     const tg = ev.target;
     if (panelOpen && tg && tg.closest && tg.closest('.sh-abody') && !tg.closest('#ss-filters') && !tg.closest('div[style*="sticky"]') && !tg.closest('.ss-pin-search') && !tg.closest('.ss-pin-row')) closePanel();
-    const t = tg.closest && tg.closest('[data-ss-f],[data-ss-add],[data-ss-reset],[data-ss-acc],[data-ss-ptab],[data-act="catfo"]');
+    const t = tg.closest && tg.closest('[data-ss-f],[data-ss-add],[data-ss-reset],[data-ss-acc],[data-ss-ptab],[data-ss-gear],[data-act="catfo"]');
     if (!t) return;
     ev.preventDefault(); ev.stopPropagation();
     if (t.hasAttribute('data-ss-add')) return openAdd();
     if (t.hasAttribute('data-ss-ptab')) { if (t.dataset.ssPtab !== 'strength') { try { toast('Программы для этого направления появятся позже'); } catch (e) {} } return; }
-    if (t.dataset.act === 'catfo') { panelOpen = !panelOpen; if (!panelOpen) { eqOpen = false; panelScroll = 0; } return renderPanel(); }
+    if (t.dataset.act === 'catfo' || t.hasAttribute('data-ss-gear')) { panelOpen = !panelOpen; if (!panelOpen) { eqOpen = false; panelScroll = 0; } return renderPanel(); }
     if (t.hasAttribute('data-ss-acc')) { eqOpen = !eqOpen; return renderPanel(); }
     if (t.hasAttribute('data-ss-reset')) { fs = emptyFs(); repaint(); return renderPanel(); }
     const k = t.dataset.ssF, v = t.dataset.ssV, i = fs[k].indexOf(v);
