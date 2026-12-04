@@ -1,7 +1,7 @@
 /* Set-Up.pro: разделы и фильтры «Спорт» по спортивной анкете v2. Не меняет sport-hub.js: сужает SportCatalog.categories,
    подмешивает фильтры в SportCatalog.query и дорисовывает панель фильтров и кнопку «＋».
    Панель фильтров свёрнута по умолчанию и открывается кнопкой настроек (data-act="catfo"); «Оборудование» — выпадающий список с кружками.
-   Оформление: шапка меню #0c2015 без зазора под датой, панель и кнопка настроек — синие. */
+   Оформление: шапка меню #0c2015 без зазора под датой, панель и кнопка настроек — мягкие приглушённые синие (стальной оттенок), без свечения. */
 (() => {
 'use strict';
 if (window.__sportSections) return;
@@ -19,22 +19,21 @@ function start() {
   let sections = [];
   let panelOpen = false, eqOpen = false, panelScroll = 0, resetTimer = 0;
 
-  if (!document.getElementById('ss-style')) {
-    const st = document.createElement('style');
-    st.id = 'ss-style';
-    st.textContent =
-      '#sport-hub .sh-abody{padding-top:0!important}' +
-      '#sport-hub .sh-adds .sh-ahead{padding-bottom:0!important}' +
-      '#sport-hub .sh-abody>div[style*="sticky"]{background:#0c2015!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding-top:10px!important;margin-top:0!important}' +
-      '#sport-hub button[data-act="catfo"]{background:linear-gradient(145deg,#1e4fc4,#0f2a6b)!important;border-color:rgba(147,197,253,.6)!important;color:#dbeafe!important;transition:box-shadow .2s,background .2s}' +
-      '#sport-hub button[data-act="catfo"][data-ss-active="1"]{background:linear-gradient(145deg,#3b82f6,#1d4ed8)!important;border-color:#bfdbfe!important;color:#fff!important;box-shadow:0 0 14px -2px rgba(59,130,246,.85)}' +
-      '#sport-hub button[data-act="catfo"][data-ss-open="1"]{box-shadow:0 0 0 2px rgba(147,197,253,.55)}' +
-      '#sport-hub #ss-filters .sh-lbl{color:#bfdbfe}' +
-      '#sport-hub #ss-filters .sh-mu{color:#dbeafe}' +
-      '#sport-hub #ss-filters .sh-chip{background:rgba(255,255,255,.1);border-color:rgba(191,219,254,.38);color:#eff6ff;box-shadow:none}' +
-      '#sport-hub #ss-filters .sh-chip.on{background:#fff;border-color:#fff;color:#1e3a8a;box-shadow:0 0 12px -2px rgba(255,255,255,.55)}';
-    document.head.appendChild(st);
-  }
+  const old0 = document.getElementById('ss-style'); if (old0) old0.remove();
+  const st = document.createElement('style');
+  st.id = 'ss-style';
+  st.textContent =
+    '#sport-hub .sh-abody{padding-top:0!important}' +
+    '#sport-hub .sh-adds .sh-ahead{padding-bottom:0!important}' +
+    '#sport-hub .sh-abody>div[style*="sticky"]{background:#0c2015!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding-top:10px!important;margin-top:0!important}' +
+    '#sport-hub button[data-act="catfo"]{background:linear-gradient(145deg,#24425a,#172f42)!important;border-color:rgba(125,170,205,.38)!important;color:#b9d3e6!important;box-shadow:none!important;transition:background .2s,border-color .2s}' +
+    '#sport-hub button[data-act="catfo"][data-ss-active="1"]{background:linear-gradient(145deg,#33607f,#244a66)!important;border-color:rgba(165,205,232,.6)!important;color:#e6f1f8!important}' +
+    '#sport-hub button[data-act="catfo"][data-ss-open="1"]{border-color:rgba(190,220,240,.75)!important}' +
+    '#sport-hub #ss-filters .sh-lbl{color:#9fbdd2}' +
+    '#sport-hub #ss-filters .sh-mu{color:#c4d8e6}' +
+    '#sport-hub #ss-filters .sh-chip{background:rgba(255,255,255,.06);border-color:rgba(150,190,220,.25);color:#d5e5f0;box-shadow:none}' +
+    '#sport-hub #ss-filters .sh-chip.on{background:#c9deed;border-color:#c9deed;color:#17324a;box-shadow:none}';
+  document.head.appendChild(st);
 
   function labelFor(dir, base) {
     const own = sections.filter(s => s.dir === dir);
@@ -70,21 +69,21 @@ function start() {
 
   function chip(label, on, attrs) { return '<button type="button" class="sh-chip' + (on ? ' on' : '') + '" ' + attrs + ' style="flex:none">' + esc(label) + '</button>'; }
   function circle(on) {
-    return '<span aria-hidden="true" style="flex:none;width:18px;height:18px;border-radius:50%;box-sizing:border-box;border:2px solid ' + (on ? '#fff' : 'rgba(255,255,255,.6)') + ';background:' + (on ? '#fff' : 'transparent') + ';box-shadow:' + (on ? 'inset 0 0 0 3px #1e3a8a' : 'none') + '"></span>';
+    return '<span aria-hidden="true" style="flex:none;width:18px;height:18px;border-radius:50%;box-sizing:border-box;border:2px solid ' + (on ? '#c9deed' : 'rgba(200,220,235,.5)') + ';background:' + (on ? '#c9deed' : 'transparent') + ';box-shadow:' + (on ? 'inset 0 0 0 3px #17324a' : 'none') + '"></span>';
   }
   function equipmentBlock() {
-    const n = fs.equipment.length, line = 'rgba(191,219,254,.4)';
-    const head = '<button type="button" data-ss-acc aria-expanded="' + eqOpen + '" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid ' + line + ';border-radius:12px;background:rgba(255,255,255,.08);color:inherit;font:inherit;text-align:left"><span>' + (n ? 'Выбрано: ' + n : 'Любое') + '</span><span aria-hidden="true">' + (eqOpen ? '▴' : '▾') + '</span></button>';
-    const list = eqOpen ? '<div role="group" aria-label="Оборудование" style="margin-top:6px;border:1px solid ' + line + ';border-radius:12px;overflow:hidden;background:rgba(8,20,60,.35)">' + C.filters.equipment.map(o => {
+    const n = fs.equipment.length, line = 'rgba(150,190,220,.28)';
+    const head = '<button type="button" data-ss-acc aria-expanded="' + eqOpen + '" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid ' + line + ';border-radius:12px;background:rgba(255,255,255,.05);color:inherit;font:inherit;text-align:left"><span>' + (n ? 'Выбрано: ' + n : 'Любое') + '</span><span aria-hidden="true">' + (eqOpen ? '▴' : '▾') + '</span></button>';
+    const list = eqOpen ? '<div role="group" aria-label="Оборудование" style="margin-top:6px;border:1px solid ' + line + ';border-radius:12px;overflow:hidden;background:rgba(8,24,36,.3)">' + C.filters.equipment.map(o => {
       const on = fs.equipment.includes(o.id);
-      return '<button type="button" data-ss-f="equipment" data-ss-v="' + esc(o.id) + '" aria-pressed="' + on + '" style="width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border:0;border-bottom:1px solid rgba(191,219,254,.15);background:transparent;color:inherit;font:inherit;text-align:left">' + circle(on) + '<span>' + esc(o.label) + '</span></button>';
+      return '<button type="button" data-ss-f="equipment" data-ss-v="' + esc(o.id) + '" aria-pressed="' + on + '" style="width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border:0;border-bottom:1px solid rgba(150,190,220,.14);background:transparent;color:inherit;font:inherit;text-align:left">' + circle(on) + '<span>' + esc(o.label) + '</span></button>';
     }).join('') + '</div>' : '';
     return '<div class="sh-lbl" style="margin:0 0 4px">Оборудование</div>' + head + list;
   }
   function chipGroup(k, label, opts) {
     return '<div class="sh-lbl" style="margin:10px 0 4px">' + esc(label) + '</div><div class="sh-chips" style="flex-wrap:wrap">' + opts.map(o => chip(o.label, fs[k].includes(o.id), 'data-ss-f="' + k + '" data-ss-v="' + esc(o.id) + '"')).join('') + '</div>';
   }
-  const PANEL_STYLE = 'margin:6px 0 8px;padding:12px;color:#eff6ff;background:linear-gradient(145deg,#1d4ed8 0%,#1e3a8a 55%,#172554 100%);border:1px solid rgba(147,197,253,.6);border-radius:16px;box-shadow:0 10px 24px -12px rgba(37,99,235,.8),inset 0 1px 0 rgba(255,255,255,.2)';
+  const PANEL_STYLE = 'margin:6px 0 8px;padding:12px;color:#dbe8f1;background:linear-gradient(145deg,#1f3a4d 0%,#172d3f 55%,#12222f 100%);border:1px solid rgba(125,170,205,.35);border-radius:16px;box-shadow:0 6px 16px -10px rgba(0,0,0,.6)';
   const SCROLL_STYLE = ';max-height:min(46vh,380px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch';
   function filterBar(cat) {
     if (cat === 'strength') {
