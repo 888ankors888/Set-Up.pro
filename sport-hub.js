@@ -919,7 +919,35 @@ function progList() {
     .concat(h.workouts.filter(x => !x.forDate && !x.id.startsWith('preset-')).map(x => ({id:x.id, title:x.title, names:x.exercises.map(e => e.name), tags:x.tags || [], mine:true})));
 }
 const progRow = x => `<button class="sh-item" data-act="apv" data-id="${esc(x.id)}" style="border-left:4px solid ${gc(x.tags[0])};background:rgba(255,255,255,.05);align-items:center;gap:10px;padding:12px"><span style="flex:none;width:38px;height:38px;border-radius:11px;background:rgba(255,255,255,.08);color:${gc(x.tags[0])};display:inline-flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg></span><span style="flex:1;min-width:0;text-align:left"><span style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--lime);font-weight:700">Программа · ${x.names.length} упр.</span><br><b>${esc(x.title)}</b><br><span class="sh-mu">${x.tags.map(gtxt).join(', ')}</span></span><b style="color:var(--mu);font-size:18px">›</b></button>`;
-const exRow = (x) => { const on = (ui.xsel || []).some(e => e.name === x.n); return `<div class="sh-item" style="border:1px dashed rgba(255,255,255,.18);border-left:1px dashed rgba(255,255,255,.18);border-radius:14px;background:transparent;align-items:center;gap:10px;padding:6px 10px"><button data-act="axpick" data-n="${esc(x.n)}" style="flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;padding:2px 0"><span style="flex:none;width:10px;height:10px;border-radius:50%;background:${gc(x.m)}"></span><span style="flex:1;min-width:0">${esc(x.n)}<br><span class="sh-mu" style="font-size:12px">${gtxt(x.m)} · ${x.w ? x.w + ' кг × ' : 'свой вес × '}${x.r}</span></span></button><button data-act="xsel" data-n="${esc(x.n)}" aria-label="${on ? 'Убрать из тренировки' : 'Выбрать для тренировки'}" style="flex:none;width:28px;height:28px;border-radius:50%;border:2px solid ${on ? 'var(--lime)' : 'rgba(255,255,255,.35)'};background:${on ? 'var(--lime)' : 'transparent'};color:#06130f;display:inline-flex;align-items:center;justify-content:center;padding:0">${on ? XI_CHK : ''}</button></div>`; };
+
+const CAT_LM = {traps:'back', lower_back:'back', biceps:'arms', triceps:'arms', forearms:'arms', quads:'legs', hamstrings:'legs', calves:'legs'};
+const catCol = g => gc(CAT_LM[g] || g);
+const catF = () => ui.cf || (ui.cf = {equipment:[], level:[], place:[], format:[]});
+function catalogLib() {
+  const C = window.SportCatalog;
+  if (!C || !C.items('strength').length) return null;
+  const cat = ui.cat || 'strength', g = ui.cg || 'all', f = catF();
+  const nf = f.equipment.length + f.level.length + f.place.length + f.format.length;
+  const chip = (act, v, on, txt, st, extra) => `<button class="sh-chip${on ? ' on' : ''}" data-act="${act}" data-v="${v}"${extra || ''} style="${st || ''}">${esc(txt)}</button>`;
+  const tabs = `<div class="sh-chips" style="margin-bottom:6px;flex-wrap:nowrap;overflow-x:auto">${C.categories.map(c => chip('catset', c.id, c.id === cat, c.label)).join('')}</div>`;
+  let head = tabs, rest = '';
+  if (cat === 'strength') {
+    head += `<div class="sh-chips" style="margin-bottom:2px;flex-wrap:nowrap;overflow-x:auto">${chip('catg', 'all', g === 'all', 'Все')}${C.strengthGroups.map(x => chip('catg', x.id, g === x.id, x.label, g === x.id ? 'background:' + catCol(x.id) + ';color:#000;border-color:' + catCol(x.id) : 'border-color:' + catCol(x.id) + '77;background:' + catCol(x.id) + '22;color:' + catCol(x.id))).join('')}</div>`;
+    head += `<div class="sh-chips" style="margin:6px 0 0">${chip('catfo', '1', !!ui.cfo || nf > 0, 'Фильтры' + (nf ? ' · ' + nf : ''))}${nf ? chip('catreset', '1', false, 'Сбросить') : ''}</div>`;
+    if (ui.cfo) {
+      const names = {equipment:'Инвентарь', level:'Сложность', place:'Место', format:'Формат'};
+      rest += ['equipment', 'level', 'place', 'format'].map(k => `<div class="sh-lbl" style="margin:10px 0 4px">${names[k]}</div><div class="sh-chips" style="margin:0">${C.filters[k].map(o => chip('catf', o.id, f[k].includes(o.id), o.label, '', ' data-k="' + k + '"')).join('')}</div>`).join('');
+    }
+    const list = C.query('strength', {group: g === 'all' ? null : g, equipment: f.equipment, level: f.level, place: f.place, format: f.format});
+    const gl = Object.fromEntries(C.strengthGroups.map(x => [x.id, x.label]));
+    rest += `<p class="sh-mu" style="margin:10px 0 4px">Найдено: ${list.length}</p>` + (list.length ? list.map(x => exRow({n: x.name, m: x.legacy.m, w: x.w, r: x.r, gl: gl[x.group]})).join('') : '<p class="sh-mu">Ничего не найдено. Измените фильтры.</p>');
+  } else {
+    const c = C.categories.find(x => x.id === cat);
+    rest = `<p class="sh-mu" style="margin-top:14px">Раздел «${esc(c ? c.label : '')}» готовится: занятия появятся здесь позже.</p>`;
+  }
+  return {head, rest};
+}
+const exRow = (x) => { const on = (ui.xsel || []).some(e => e.name === x.n); return `<div class="sh-item" style="border:1px dashed rgba(255,255,255,.18);border-left:1px dashed rgba(255,255,255,.18);border-radius:14px;background:transparent;align-items:center;gap:10px;padding:6px 10px"><button data-act="axpick" data-n="${esc(x.n)}" style="flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;padding:2px 0"><span style="flex:none;width:10px;height:10px;border-radius:50%;background:${gc(x.m)}"></span><span style="flex:1;min-width:0">${esc(x.n)}<br><span class="sh-mu" style="font-size:12px">${x.gl ? `<span style="color:${gc(x.m)};font-weight:700">${esc(x.gl)}</span>` : gtxt(x.m)} · ${x.w ? x.w + ' кг × ' : 'свой вес × '}${x.r}</span></span></button><button data-act="xsel" data-n="${esc(x.n)}" aria-label="${on ? 'Убрать из тренировки' : 'Выбрать для тренировки'}" style="flex:none;width:28px;height:28px;border-radius:50%;border:2px solid ${on ? 'var(--lime)' : 'rgba(255,255,255,.35)'};background:${on ? 'var(--lime)' : 'transparent'};color:#06130f;display:inline-flex;align-items:center;justify-content:center;padding:0">${on ? XI_CHK : ''}</button></div>`; };
 function acHtml() {
   const q = ui.aq.trim().toLowerCase(); if (!q) return '';
   const ex = LIB.filter(x => x.n.toLowerCase().includes(q) || GROUPS[x.m].toLowerCase().includes(q)).slice(0, 7);
@@ -942,8 +970,12 @@ function addHtml() {
     const f = favGet(), exs = f.ex.map(find).filter(Boolean), prs = progList().filter(x => f.pr.includes(x.id));
     body = back0 + `<b>Избранное · ${exs.length + prs.length}</b></div>` + (exs.length + prs.length ? (prs.length ? '<div class="sh-lbl">Программы</div>' + prs.map(progRow).join('') : '') + (exs.length ? '<div class="sh-lbl" style="margin-top:12px">Упражнения</div>' + exs.map(x => exRow(x)).join('') : '') : '<p class="sh-mu">Пока пусто. Отмечайте упражнения и программы сердечком, и они появятся здесь.</p>');
   } else if (ap === 'lib') {
-    const m = ui.libm, l = LIB.filter(x => m === 'all' || x.m === m);
-    body = SO + addBtn + grpBar('libm') + '</div>' + l.map(x => exRow(x)).join('');
+    const cl = catalogLib();
+    if (cl) body = SO + addBtn + cl.head + '</div>' + cl.rest;
+    else {
+      const m = ui.libm, l = LIB.filter(x => m === 'all' || x.m === m);
+      body = SO + addBtn + grpBar('libm') + '</div>' + l.map(x => exRow(x)).join('');
+    }
   } else if (ap === 'prog') {
     const np = ui.np, pg = ui.pg || 'all';
     const chips = `<div class="sh-chips" style="margin:2px 0 8px"><button class="sh-chip${pg === 'all' ? ' on' : ''}" data-act="pgm" data-v="all">Все</button>${Object.keys(GROUPS).map(g => `<button class="sh-chip" style="${pg === g ? 'background:' + gc(g) + ';color:#000;border-color:' + gc(g) : gtint(g)}" data-act="pgm" data-v="${g}">${GROUPS[g]}</button>`).join('')}</div>`;
@@ -1345,6 +1377,11 @@ function onClick(ev) {
     case 'apanel': if (v === 'auto') { try { const p = S.sports && S.sports.profile; if (p) { ui.ai.goal = p.goal === 'strength' ? 'strength' : 'hyper'; ui.ai.eq = /без/i.test(p.equipment || '') ? 'none' : 'gym'; const mm = Number(p.minutes); if (mm) ui.ai.min = mm <= 30 ? 30 : mm <= 45 ? 45 : mm <= 60 ? 60 : 75; } } catch (x) {} } ui.ap = ui.ap === v ? null : v; ui.back = null; (ui.scr = ui.scr || {})[ui.ap || 'prog'] = 0; paint(true); break;
     case 'aback': ui.ap = ui.back || null; ui.back = null; paint(true); break;
     case 'libm': ui.libm = v; paint(true); break;
+    case 'catset': ui.cat = v; ui.cg = 'all'; paint(true); break;
+    case 'catg': ui.cg = v; paint(true); break;
+    case 'catfo': ui.cfo = !ui.cfo; paint(true); break;
+    case 'catreset': ui.cf = {equipment:[], level:[], place:[], format:[]}; paint(true); break;
+    case 'catf': { const k = t.dataset.k, f = catF(), a2 = f[k] || (f[k] = []), i2 = a2.indexOf(v); if (i2 >= 0) a2.splice(i2, 1); else a2.push(v); paint(true); break; }
     case 'ptab': ui.ptab = v; paint(true); break;
     case 'axpick': { const l = find(t.dataset.n); if (!l) break; ui.cfg = Object.assign({n:l.n}, autoDose(l)); ui.back = ui.aq.trim() ? null : ui.ap; ui.aq = ''; ui.ap = 'cfg'; (ui.scr = ui.scr || {}).cfg = 0; paint(true); break; }
     case 'cfgs': { const k = t.dataset.k, dl = +t.dataset.d, c = ui.cfg; if (k === 'sets') c.sets = Math.min(99, Math.max(1, num(c.sets) + dl)); else if (k === 'reps') c.reps = Math.min(999, Math.max(1, num(c.reps) + dl)); else c.w = Math.min(999, Math.max(0, Math.round(num(c.w)) + dl)); paint(true); break; }
