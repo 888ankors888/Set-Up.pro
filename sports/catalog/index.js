@@ -16,7 +16,7 @@ const categories = [
 const strengthGroups = [
   {id:'chest', label:'Грудь'}, {id:'back', label:'Спина'}, {id:'traps', label:'Трапеции'},
   {id:'lower_back', label:'Поясница'}, {id:'shoulders', label:'Плечи'}, {id:'biceps', label:'Бицепс'},
-  {id:'triceps', label:'Трицепс'}, {id:'forearms', label:'Предплечья'}, {id:'abs', label:'Пресс и корпус'},
+  {id:'triceps', label:'Трицепс'}, {id:'forearms', label:'Предлечья'}, {id:'abs', label:'Пресс и корпус'},
   {id:'quads', label:'Квадрицепсы'}, {id:'hamstrings', label:'Бицепс бедра'}, {id:'glutes', label:'Ягодицы'},
   {id:'calves', label:'Икры'}
 ];
@@ -67,7 +67,7 @@ api.ready = new Promise(r => { resolveReady = r; });
 window.SportCatalog = api;
 let i = 0;
 function next() {
-  if (i >= categories.length) { resolveReady(api); try { window.dispatchEvent(new CustomEvent('sportcatalog:ready')); } catch (e) {} return; }
+  if (i >= categories.length) { resolveReady(api); try { window.dispatchEvent(new CustomEvent('sportcatalog:ready')); } catch (e) {} try { const s = document.createElement('script'); s.src = new URL('sport-sections.js?v=1', document.baseURI).href; document.head.appendChild(s); } catch (e) {} return; }
   const s = document.createElement('script');
   s.src = base + categories[i++].file + '?v=1';
   s.onload = s.onerror = next;
