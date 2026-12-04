@@ -1,7 +1,8 @@
 /* Set-Up.pro: разделы и фильтры «Спорт» по спортивной анкете v2. Не меняет sport-hub.js: сужает SportCatalog.categories,
    подмешивает фильтры в SportCatalog.query и дорисовывает панель фильтров и кнопку «＋».
-   Панель фильтров свёрнута по умолчанию и открывается кнопкой настроек (data-act="catfo"); «Оборудование» — выпадающий список с кружками.
-   Оформление: шапка меню #0c2015 без зазора под датой, панель и кнопка настроек — мягкие приглушённые синие (стальной оттенок), без свечения. */
+   Окно «Добавить тренировку» закреплено вверху и имеет фиксированную высоту, чтобы кнопки не прыгали.
+   Панель фильтров свёрнута по умолчанию, открывается кнопкой настроек (data-act="catfo") и сама закрывается,
+   когда список упражнений прокручивают или нажимают на упражнение. Оформление: шапка #0c2015, приглушённые синие тона. */
 (() => {
 'use strict';
 if (window.__sportSections) return;
@@ -17,12 +18,14 @@ function start() {
   const emptyFs = () => ({level:[], equipment:[], place:[], format:[]});
   let fs = emptyFs();
   let sections = [];
-  let panelOpen = false, eqOpen = false, panelScroll = 0, resetTimer = 0;
+  let panelOpen = false, eqOpen = false, panelScroll = 0, resetTimer = 0, baseTop = 0, ignoreUntil = 0;
 
   const old0 = document.getElementById('ss-style'); if (old0) old0.remove();
   const st = document.createElement('style');
   st.id = 'ss-style';
   st.textContent =
+    '#sport-hub .sh-modal.sh-addm{align-items:flex-start!important;padding-top:max(10px,env(safe-area-inset-top))!important}' +
+    '#sport-hub .sh-adds{height:min(760px,calc(100dvh - 24px))!important;max-height:none!important}' +
     '#sport-hub .sh-abody{padding-top:0!important}' +
     '#sport-hub .sh-adds .sh-ahead{padding-bottom:0!important}' +
     '#sport-hub .sh-abody>div[style*="sticky"]{background:#0c2015!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding-top:10px!important;margin-top:0!important}' +
@@ -113,6 +116,7 @@ function start() {
   function renderPanel() {
     const cat = activeCat(), old = document.getElementById('ss-filters'), at = anchor();
     if (old) { panelScroll = old.scrollTop; old.remove(); }
+    ignoreUntil = Date.now() + 500;
     if (!at || !cat) return;
     const html = filterBar(cat);
     if (html) {
@@ -120,7 +124,13 @@ function start() {
       const fresh = document.getElementById('ss-filters');
       if (fresh && panelScroll) fresh.scrollTop = panelScroll;
     }
+    const ab = document.querySelector('.sh-abody'); baseTop = ab ? ab.scrollTop : 0;
     syncButton();
+  }
+  function closePanel() {
+    if (!panelOpen) return;
+    panelOpen = false; eqOpen = false; panelScroll = 0;
+    renderPanel();
   }
   function decorate() {
     const chips = [...document.querySelectorAll('button[data-act="catset"]')];
@@ -163,7 +173,9 @@ function start() {
   }
 
   document.addEventListener('click', ev => {
-    const t = ev.target.closest && ev.target.closest('[data-ss-f],[data-ss-add],[data-ss-reset],[data-ss-acc],[data-act="catfo"]');
+    const tg = ev.target;
+    if (panelOpen && tg && tg.closest && tg.closest('.sh-abody') && !tg.closest('#ss-filters') && !tg.closest('div[style*="sticky"]')) closePanel();
+    const t = tg.closest && tg.closest('[data-ss-f],[data-ss-add],[data-ss-reset],[data-ss-acc],[data-act="catfo"]');
     if (!t) return;
     ev.preventDefault(); ev.stopPropagation();
     if (t.hasAttribute('data-ss-add')) return openAdd();
@@ -175,6 +187,12 @@ function start() {
     const box = document.getElementById('ss-filters'); if (box) panelScroll = box.scrollTop;
     repaint();
     renderPanel();
+  }, true);
+  document.addEventListener('scroll', ev => {
+    if (!panelOpen || Date.now() < ignoreUntil) return;
+    const el = ev.target;
+    if (!el || !el.classList || !el.classList.contains('sh-abody')) return;
+    if (Math.abs(el.scrollTop - baseTop) > 12) closePanel();
   }, true);
   window.addEventListener('sportprofile:changed', () => { recompute(); });
 
