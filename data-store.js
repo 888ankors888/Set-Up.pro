@@ -104,3 +104,10 @@
   }
   return Object.freeze({KEY, StoreError, createStore});
 });
+
+(function() {
+  if (typeof document === 'undefined' || !document.head) return;
+  var s = document.createElement('script');
+  s.src = 'shared-date.js?v=1';
+  document.head.appendChild(s);
+})();
