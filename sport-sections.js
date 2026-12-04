@@ -1,6 +1,7 @@
 /* Set-Up.pro: разделы и фильтры «Спорт» по спортивной анкете v2. Не меняет sport-hub.js: сужает SportCatalog.categories,
    подмешивает фильтры в SportCatalog.query и дорисовывает панель фильтров и кнопку «＋».
-   Окно «Добавить тренировку» закреплено вверху и имеет фиксированную высоту, чтобы кнопки не прыгали.
+   Окно «Добавить тренировку» закреплено вверху и имеет фиксированную высоту, чтобы кнопки не прыгали; при прокрутке закреплены текстовый поиск,
+   ряд «Программы / Упражнения» и шапка с направлениями и мышцами. Аватар (#av-head) скрыт, пока окно открыто.
    Панель фильтров свёрнута по умолчанию, открывается кнопкой настроек (data-act="catfo") и сама закрывается,
    когда список упражнений прокручивают или нажимают на упражнение. Оформление: шапка #0c2015, приглушённые синие тона.
    Вкладка «Программы» получает ту же шапку, что и «Упражнения»: ряд направлений с «＋» и такую же однострочную прокручиваемую строку мышц. */
@@ -25,11 +26,14 @@ function start() {
   const st = document.createElement('style');
   st.id = 'ss-style';
   st.textContent =
+    'html.ss-addm-open #av-head{display:none!important}' +
     '#sport-hub .sh-modal.sh-addm{align-items:flex-start!important;padding-top:max(10px,env(safe-area-inset-top))!important}' +
     '#sport-hub .sh-adds{height:min(760px,calc(100dvh - 24px))!important;max-height:none!important}' +
     '#sport-hub .sh-abody{padding-top:0!important}' +
     '#sport-hub .sh-adds .sh-ahead{padding-bottom:0!important}' +
-    '#sport-hub .sh-abody>div[style*="sticky"]{background:#0c2015!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding-top:10px!important;margin-top:0!important}' +
+    '#sport-hub .ss-pin-search{position:sticky!important;top:0;z-index:8;background:#0c2015;margin:0 -20px;padding:10px 20px 6px}' +
+    '#sport-hub .ss-pin-row{position:sticky!important;z-index:7;background:#0c2015;margin:0 -20px!important;padding:2px 20px 6px!important}' +
+    '#sport-hub [data-arest] div[style*="sticky"]:not(.ss-pin-row){background:#0c2015!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding-top:2px!important;margin-top:0!important}' +
     '#sport-hub button[data-act="catfo"]{background:linear-gradient(145deg,#24425a,#172f42)!important;border-color:rgba(125,170,205,.38)!important;color:#b9d3e6!important;box-shadow:none!important;transition:background .2s,border-color .2s}' +
     '#sport-hub button[data-act="catfo"][data-ss-active="1"]{background:linear-gradient(145deg,#33607f,#244a66)!important;border-color:rgba(165,205,232,.6)!important;color:#e6f1f8!important}' +
     '#sport-hub button[data-act="catfo"][data-ss-open="1"]{border-color:rgba(190,220,240,.75)!important}' +
@@ -142,8 +146,27 @@ function start() {
     row.insertAdjacentHTML('beforebegin', '<div class="sh-chips" data-ss-ptabs style="margin-bottom:6px;flex-wrap:nowrap;overflow-x:auto">' + C.categories.map(c => chip(c.label, c.id === 'strength', 'data-ss-ptab="' + esc(c.id) + '"')).join('') + chip('＋', false, 'data-ss-add aria-label="Добавить направление" title="Добавить направление"') + '</div>');
     return true;
   }
+  function pinLayout() {
+    const body = document.querySelector('.sh-adds .sh-abody');
+    if (!body) return;
+    const inp = body.querySelector('input[data-aq]'), sw = inp && inp.parentElement;
+    if (sw && !sw.classList.contains('ss-pin-search')) sw.classList.add('ss-pin-search');
+    const h1 = sw ? sw.offsetHeight : 0;
+    const rest = body.querySelector('[data-arest]');
+    const row = rest && rest.firstElementChild;
+    let h2 = 0;
+    if (row && row.classList.contains('sh-row')) {
+      row.classList.add('ss-pin-row');
+      row.style.setProperty('top', h1 + 'px', 'important');
+      h2 = row.offsetHeight;
+    }
+    const so = rest && rest.querySelector('div[style*="sticky"]:not(.ss-pin-row)');
+    if (so) so.style.setProperty('top', (h1 + h2) + 'px', 'important');
+  }
   function decorate() {
+    document.documentElement.classList.toggle('ss-addm-open', !!document.querySelector('.sh-modal.sh-addm'));
     decorateProgs();
+    pinLayout();
     const chips = [...document.querySelectorAll('button[data-act="catset"]')];
     if (!chips.length) {
       clearTimeout(resetTimer);
@@ -185,7 +208,7 @@ function start() {
 
   document.addEventListener('click', ev => {
     const tg = ev.target;
-    if (panelOpen && tg && tg.closest && tg.closest('.sh-abody') && !tg.closest('#ss-filters') && !tg.closest('div[style*="sticky"]')) closePanel();
+    if (panelOpen && tg && tg.closest && tg.closest('.sh-abody') && !tg.closest('#ss-filters') && !tg.closest('div[style*="sticky"]') && !tg.closest('.ss-pin-search') && !tg.closest('.ss-pin-row')) closePanel();
     const t = tg.closest && tg.closest('[data-ss-f],[data-ss-add],[data-ss-reset],[data-ss-acc],[data-ss-ptab],[data-act="catfo"]');
     if (!t) return;
     ev.preventDefault(); ev.stopPropagation();
@@ -207,6 +230,7 @@ function start() {
     if (Math.abs(el.scrollTop - baseTop) > 12) closePanel();
   }, true);
   window.addEventListener('sportprofile:changed', () => { recompute(); });
+  window.addEventListener('resize', () => { try { pinLayout(); } catch (e) {} });
 
   recompute();
   mo.observe(document.body, {childList:true, subtree:true});
