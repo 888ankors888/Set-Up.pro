@@ -923,6 +923,7 @@ const progRow = x => `<button class="sh-item" data-act="apv" data-id="${esc(x.id
 const CAT_LM = {traps:'back', lower_back:'back', biceps:'arms', triceps:'arms', forearms:'arms', quads:'legs', hamstrings:'legs', calves:'legs'};
 const catCol = g => gc(CAT_LM[g] || g);
 const catF = () => ui.cf || (ui.cf = {equipment:[], level:[], place:[], format:[]});
+const CAT_ICO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
 function catalogLib() {
   const C = window.SportCatalog;
   if (!C || !C.items('strength').length) return null;
@@ -932,10 +933,12 @@ function catalogLib() {
   const tabs = `<div class="sh-chips" style="margin-bottom:6px;flex-wrap:nowrap;overflow-x:auto">${C.categories.map(c => chip('catset', c.id, c.id === cat, c.label)).join('')}</div>`;
   let head = tabs, rest = '';
   if (cat === 'strength') {
-    head += `<div class="sh-chips" style="margin-bottom:2px;flex-wrap:nowrap;overflow-x:auto">${chip('catg', 'all', g === 'all', 'Все')}${C.strengthGroups.map(x => chip('catg', x.id, g === x.id, x.label, g === x.id ? 'background:' + catCol(x.id) + ';color:#000;border-color:' + catCol(x.id) : 'border-color:' + catCol(x.id) + '77;background:' + catCol(x.id) + '22;color:' + catCol(x.id))).join('')}</div>`;
-    head += `<div class="sh-chips" style="margin:6px 0 0">${chip('catfo', '1', !!ui.cfo || nf > 0, 'Фильтры' + (nf ? ' · ' + nf : ''))}${nf ? chip('catreset', '1', false, 'Сбросить') : ''}</div>`;
+    const ico = `<button class="sh-chip${ui.cfo || nf ? ' on' : ''}" data-act="catfo" data-v="1" title="Фильтры" aria-label="Фильтры" aria-expanded="${ui.cfo ? 'true' : 'false'}" style="flex:none;line-height:0;padding:7px 9px;display:inline-flex;align-items:center;gap:5px">${CAT_ICO}${nf ? '<b style="font-size:12px;line-height:1">' + nf + '</b>' : ''}</button>`;
+    const groups = C.strengthGroups.map(x => chip('catg', x.id, g === x.id, x.label, g === x.id ? 'background:' + catCol(x.id) + ';color:#000;border-color:' + catCol(x.id) : 'border-color:' + catCol(x.id) + '77;background:' + catCol(x.id) + '22;color:' + catCol(x.id))).join('');
+    head += `<div style="display:flex;align-items:center;gap:6px">${ico}<div class="sh-chips" style="flex:1;min-width:0;margin:0;flex-wrap:nowrap;overflow-x:auto">${groups}</div></div>`;
     if (ui.cfo) {
       const names = {equipment:'Инвентарь', level:'Сложность', place:'Место', format:'Формат'};
+      rest += `<div class="sh-row sh-sb" style="margin:10px 0 0"><span class="sh-lbl">Фильтры</span>${nf ? chip('catreset', '1', false, 'Сбросить') : ''}</div>`;
       rest += ['equipment', 'level', 'place', 'format'].map(k => `<div class="sh-lbl" style="margin:10px 0 4px">${names[k]}</div><div class="sh-chips" style="margin:0">${C.filters[k].map(o => chip('catf', o.id, f[k].includes(o.id), o.label, '', ' data-k="' + k + '"')).join('')}</div>`).join('');
     }
     const list = C.query('strength', {group: g === 'all' ? null : g, equipment: f.equipment, level: f.level, place: f.place, format: f.format});
@@ -960,7 +963,7 @@ function addHtml() {
   const back = `<div class="sh-row sh-sb" style="margin-bottom:10px"><button class="sh-chip" data-act="aback">← Назад</button>`;
   const back0 = `<div class="sh-row sh-sb" style="margin-bottom:10px">`, nS = (ui.xsel || (ui.xsel = [])).length;
   const SO = '<div style="position:sticky;top:0;z-index:6;margin:0 -20px 6px;padding:6px 20px 4px;background:rgba(5,33,21,.97);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)">';
-  const addBtn = `<div style="display:flex;justify-content:flex-end;margin:0 0 6px"><button class="sh-chip${nS ? ' on' : ''}" data-act="xtpl" style="display:inline-flex;align-items:center;gap:6px;padding:3px 9px 3px 4px;font-size:11px;line-height:1.2;min-height:0"><span style="min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:${nS ? 'var(--lime)' : 'rgba(255,255,255,.14)'};color:${nS ? '#06130f' : 'inherit'};display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:11px">${nS}</span>Добавить выбранную тренировку</button></div>`;
+  const addBtn = !nS ? '' : `<div style="display:flex;justify-content:flex-end;margin:6px 0"><button class="sh-chip${nS ? ' on' : ''}" data-act="xtpl" style="display:inline-flex;align-items:center;gap:6px;padding:3px 9px 3px 4px;font-size:11px;line-height:1.2;min-height:0"><span style="min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:${nS ? 'var(--lime)' : 'rgba(255,255,255,.14)'};color:${nS ? '#06130f' : 'inherit'};display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:11px">${nS}</span>Добавить выбранную тренировку</button></div>`;
   const grpBar = act => { const m = ui.libm; return `<div class="sh-chips" style="margin-bottom:2px"><button class="sh-chip${m === 'all' ? ' on' : ''}" data-act="${act}" data-v="all">Все</button>${Object.keys(GROUPS).map(g => `<button class="sh-chip" style="${m === g ? 'background:' + gc(g) + ';color:#000;border-color:' + gc(g) : gtint(g)}" data-act="${act}" data-v="${g}">${GROUPS[g]}</button>`).join('')}</div>`; };
   let body = '';
   if (ap === 'auto') {
@@ -971,7 +974,7 @@ function addHtml() {
     body = back0 + `<b>Избранное · ${exs.length + prs.length}</b></div>` + (exs.length + prs.length ? (prs.length ? '<div class="sh-lbl">Программы</div>' + prs.map(progRow).join('') : '') + (exs.length ? '<div class="sh-lbl" style="margin-top:12px">Упражнения</div>' + exs.map(x => exRow(x)).join('') : '') : '<p class="sh-mu">Пока пусто. Отмечайте упражнения и программы сердечком, и они появятся здесь.</p>');
   } else if (ap === 'lib') {
     const cl = catalogLib();
-    if (cl) body = SO + addBtn + cl.head + '</div>' + cl.rest;
+    if (cl) body = SO + cl.head + addBtn + '</div>' + cl.rest;
     else {
       const m = ui.libm, l = LIB.filter(x => m === 'all' || x.m === m);
       body = SO + addBtn + grpBar('libm') + '</div>' + l.map(x => exRow(x)).join('');
@@ -1378,7 +1381,7 @@ function onClick(ev) {
     case 'aback': ui.ap = ui.back || null; ui.back = null; paint(true); break;
     case 'libm': ui.libm = v; paint(true); break;
     case 'catset': ui.cat = v; ui.cg = 'all'; paint(true); break;
-    case 'catg': ui.cg = v; paint(true); break;
+    case 'catg': ui.cg = ui.cg === v ? 'all' : v; paint(true); break;
     case 'catfo': ui.cfo = !ui.cfo; paint(true); break;
     case 'catreset': ui.cf = {equipment:[], level:[], place:[], format:[]}; paint(true); break;
     case 'catf': { const k = t.dataset.k, f = catF(), a2 = f[k] || (f[k] = []), i2 = a2.indexOf(v); if (i2 >= 0) a2.splice(i2, 1); else a2.push(v); paint(true); break; }
