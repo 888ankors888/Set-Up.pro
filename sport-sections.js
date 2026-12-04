@@ -16,7 +16,7 @@ function start() {
   const emptyFs = () => ({level:[], equipment:[], place:[], format:[]});
   let fs = emptyFs();
   let sections = [];
-  let panelOpen = false, eqOpen = false;
+  let panelOpen = false, eqOpen = false, panelScroll = 0, resetTimer = 0;
 
   function labelFor(dir, base) {
     const own = sections.filter(s => s.dir === dir);
@@ -66,10 +66,11 @@ function start() {
   function chipGroup(k, label, opts) {
     return '<div class="sh-lbl" style="margin:8px 0 4px">' + esc(label) + '</div><div class="sh-chips" style="flex-wrap:wrap">' + opts.map(o => chip(o.label, fs[k].includes(o.id), 'data-ss-f="' + k + '" data-ss-v="' + esc(o.id) + '"')).join('') + '</div>';
   }
+  const PANEL_STYLE = 'margin:6px 0 8px;max-height:min(46vh,380px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch';
   function filterBar(cat) {
     if (cat === 'strength') {
       if (!panelOpen) return '';
-      return '<div id="ss-filters" data-cat="strength" style="margin:6px 0 8px">' + equipmentBlock() + chipGroup('level', 'Уровень', C.filters.level) + chipGroup('place', 'Место', C.filters.place) +
+      return '<div id="ss-filters" data-cat="strength" style="' + PANEL_STYLE + '">' + equipmentBlock() + chipGroup('level', 'Уровень', C.filters.level) + chipGroup('place', 'Место', C.filters.place) +
         '<div style="margin-top:8px">' + chip('Сбросить фильтры', false, 'data-ss-reset') + '</div></div>';
     }
     const sec = sections.find(s => s.dir === cat);
@@ -92,15 +93,24 @@ function start() {
   }
   function renderPanel() {
     const cat = activeCat(), old = document.getElementById('ss-filters'), at = anchor();
-    if (old) old.remove();
+    if (old) { panelScroll = old.scrollTop; old.remove(); }
     if (!at || !cat) return;
     const html = filterBar(cat);
-    if (html) at.insertAdjacentHTML('afterend', html);
+    if (html) {
+      at.insertAdjacentHTML('afterend', html);
+      const fresh = document.getElementById('ss-filters');
+      if (fresh && panelScroll) fresh.scrollTop = panelScroll;
+    }
     syncButton();
   }
   function decorate() {
     const chips = [...document.querySelectorAll('button[data-act="catset"]')];
-    if (!chips.length) { panelOpen = false; eqOpen = false; return; }
+    if (!chips.length) {
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => { if (!document.querySelector('button[data-act="catset"]')) { panelOpen = false; eqOpen = false; panelScroll = 0; } }, 800);
+      return;
+    }
+    clearTimeout(resetTimer);
     if (!chips.some(c => c.classList.contains('on'))) { chips[0].click(); return; }
     const bar = chips[0].parentElement;
     if (bar && !bar.querySelector('[data-ss-add]')) bar.insertAdjacentHTML('beforeend', chip('＋', false, 'data-ss-add aria-label="Добавить направление" title="Добавить направление"'));
@@ -138,11 +148,12 @@ function start() {
     if (!t) return;
     ev.preventDefault(); ev.stopPropagation();
     if (t.hasAttribute('data-ss-add')) return openAdd();
-    if (t.dataset.act === 'catfo') { panelOpen = !panelOpen; if (!panelOpen) eqOpen = false; return renderPanel(); }
+    if (t.dataset.act === 'catfo') { panelOpen = !panelOpen; if (!panelOpen) { eqOpen = false; panelScroll = 0; } return renderPanel(); }
     if (t.hasAttribute('data-ss-acc')) { eqOpen = !eqOpen; return renderPanel(); }
     if (t.hasAttribute('data-ss-reset')) { fs = emptyFs(); repaint(); return renderPanel(); }
     const k = t.dataset.ssF, v = t.dataset.ssV, i = fs[k].indexOf(v);
     if (i < 0) fs[k].push(v); else fs[k].splice(i, 1);
+    const box = document.getElementById('ss-filters'); if (box) panelScroll = box.scrollTop;
     repaint();
     renderPanel();
   }, true);
