@@ -2,7 +2,8 @@
    подмешивает фильтры в SportCatalog.query и дорисовывает панель фильтров и кнопку «＋».
    Окно «Добавить тренировку» закреплено вверху и имеет фиксированную высоту, чтобы кнопки не прыгали.
    Панель фильтров свёрнута по умолчанию, открывается кнопкой настроек (data-act="catfo") и сама закрывается,
-   когда список упражнений прокручивают или нажимают на упражнение. Оформление: шапка #0c2015, приглушённые синие тона. */
+   когда список упражнений прокручивают или нажимают на упражнение. Оформление: шапка #0c2015, приглушённые синие тона.
+   Вкладка «Программы» получает ту же шапку, что и «Упражнения»: ряд направлений с «＋» и такую же однострочную прокручиваемую строку мышц. */
 (() => {
 'use strict';
 if (window.__sportSections) return;
@@ -132,7 +133,17 @@ function start() {
     panelOpen = false; eqOpen = false; panelScroll = 0;
     renderPanel();
   }
+  function decorateProgs() {
+    const pg = document.querySelector('button[data-act="pgm"]');
+    if (!pg) return false;
+    const row = pg.parentElement, head = row && row.parentElement;
+    if (!row || !head || head.querySelector('[data-ss-ptabs]')) return true;
+    row.style.flexWrap = 'nowrap'; row.style.overflowX = 'auto'; row.style.margin = '0';
+    row.insertAdjacentHTML('beforebegin', '<div class="sh-chips" data-ss-ptabs style="margin-bottom:6px;flex-wrap:nowrap;overflow-x:auto">' + C.categories.map(c => chip(c.label, c.id === 'strength', 'data-ss-ptab="' + esc(c.id) + '"')).join('') + chip('＋', false, 'data-ss-add aria-label="Добавить направление" title="Добавить направление"') + '</div>');
+    return true;
+  }
   function decorate() {
+    decorateProgs();
     const chips = [...document.querySelectorAll('button[data-act="catset"]')];
     if (!chips.length) {
       clearTimeout(resetTimer);
@@ -175,10 +186,11 @@ function start() {
   document.addEventListener('click', ev => {
     const tg = ev.target;
     if (panelOpen && tg && tg.closest && tg.closest('.sh-abody') && !tg.closest('#ss-filters') && !tg.closest('div[style*="sticky"]')) closePanel();
-    const t = tg.closest && tg.closest('[data-ss-f],[data-ss-add],[data-ss-reset],[data-ss-acc],[data-act="catfo"]');
+    const t = tg.closest && tg.closest('[data-ss-f],[data-ss-add],[data-ss-reset],[data-ss-acc],[data-ss-ptab],[data-act="catfo"]');
     if (!t) return;
     ev.preventDefault(); ev.stopPropagation();
     if (t.hasAttribute('data-ss-add')) return openAdd();
+    if (t.hasAttribute('data-ss-ptab')) { if (t.dataset.ssPtab !== 'strength') { try { toast('Программы для этого направления появятся позже'); } catch (e) {} } return; }
     if (t.dataset.act === 'catfo') { panelOpen = !panelOpen; if (!panelOpen) { eqOpen = false; panelScroll = 0; } return renderPanel(); }
     if (t.hasAttribute('data-ss-acc')) { eqOpen = !eqOpen; return renderPanel(); }
     if (t.hasAttribute('data-ss-reset')) { fs = emptyFs(); repaint(); return renderPanel(); }
