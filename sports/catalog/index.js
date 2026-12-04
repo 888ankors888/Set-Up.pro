@@ -40,6 +40,16 @@ const filters = {
 };
 const registry = {};
 const inSet = (sel, v) => !sel || !sel.length || sel.includes(v);
+/* Упражнения, где нужен ОДИН из перечисленных снарядов (гантель ИЛИ гиря), а не все сразу. */
+const ANY_OF = new Set(['Гоблет-присед', 'Приседания сумо с гантелью']);
+/* Оборудование: упражнение подходит, если всё нужное для него оборудование выбрано.
+   Упражнения без инвентаря показываются только при выбранном «Без инвентаря». */
+const equipmentOk = (x, sel) => {
+  if (!sel || !sel.length) return true;
+  const need = (x.equipment || []).filter(e => e !== 'bodyweight');
+  if (!need.length) return sel.includes('bodyweight');
+  return (x.eqAny || ANY_OF.has(x.name)) ? need.some(e => sel.includes(e)) : need.every(e => sel.includes(e));
+};
 const api = {
   version: 1, base, categories, strengthGroups, filters,
   register(id, items, meta) { registry[id] = {items: Array.isArray(items) ? items : [], meta: meta || {}}; },
@@ -52,7 +62,7 @@ const api = {
     const text = String(f.text || '').trim().toLowerCase();
     return api.items(id).filter(x =>
       (!f.group || x.group === f.group) &&
-      (!f.equipment || !f.equipment.length || x.equipment.every(e => e === 'bodyweight' || f.equipment.includes(e))) &&
+      equipmentOk(x, f.equipment) &&
       inSet(f.level, x.level) &&
       (!f.place || !f.place.length || x.place.some(p => f.place.includes(p))) &&
       inSet(f.format, x.format) &&
