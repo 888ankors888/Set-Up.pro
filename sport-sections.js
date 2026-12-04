@@ -1,5 +1,6 @@
 /* Set-Up.pro: разделы и фильтры «Спорт» по спортивной анкете v2. Не меняет sport-hub.js: сужает SportCatalog.categories,
-   подмешивает фильтры в SportCatalog.query и дорисовывает панель фильтров и кнопку «＋». */
+   подмешивает фильтры в SportCatalog.query и дорисовывает панель фильтров и кнопку «＋».
+   Панель фильтров свёрнута по умолчанию и открывается кнопкой настроек (data-act="catfo"); «Оборудование» — выпадающий список с кружками. */
 (() => {
 'use strict';
 if (window.__sportSections) return;
@@ -12,8 +13,10 @@ function start() {
   const ALL = C.categories.slice();
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const arr = v => Array.isArray(v) ? v : [];
-  let fs = {level:[], equipment:[], place:[], format:[]};
+  const emptyFs = () => ({level:[], equipment:[], place:[], format:[]});
+  let fs = emptyFs();
   let sections = [];
+  let panelOpen = false, eqOpen = false;
 
   function labelFor(dir, base) {
     const own = sections.filter(s => s.dir === dir);
@@ -27,20 +30,19 @@ function start() {
     const keep = has ? ALL.filter(c => sections.some(s => s.dir === c.id)) : ALL;
     C.categories.splice(0, C.categories.length, ...keep.map(c => ({...c, label:labelFor(c.id, c.label)})));
     const f = P.getFilters('strength', a);
-    fs = {level:[], equipment:[], place:[], format:[]};
+    fs = emptyFs();
     if (f) {
       const lv = P.levelOf(a, 'strength');
       fs.level = lv === 'novice' ? ['beginner'] : lv === 'middle' ? ['beginner', 'intermediate'] : [];
       fs.equipment = arr(a.strength_equipment).length ? f.catalog.equipment : [];
       fs.place = f.catalog.place || [];
-      fs.format = arr(a.strength_style).some(s => ['powerlifting', 'crossfit'].includes(s)) ? f.catalog.format : [];
     }
   }
 
   const origQuery = C.query;
   C.query = function (id, f) {
     f = Object.assign({}, f || {});
-    if (id === 'strength') for (const k of ['equipment', 'level', 'place', 'format']) if ((!f[k] || !f[k].length) && fs[k] && fs[k].length) f[k] = fs[k];
+    if (id === 'strength') for (const k of ['equipment', 'level', 'place']) if ((!f[k] || !f[k].length) && fs[k] && fs[k].length) f[k] = fs[k];
     return origQuery.call(C, id, f);
   };
 
@@ -48,28 +50,63 @@ function start() {
   const activeCat = () => { const on = document.querySelector('button[data-act="catset"].on'); return on ? on.dataset.v : null; };
 
   function chip(label, on, attrs) { return '<button type="button" class="sh-chip' + (on ? ' on' : '') + '" ' + attrs + ' style="flex:none">' + esc(label) + '</button>'; }
+  function circle(on) {
+    const c = 'var(--lime,#b8ff2c)';
+    return '<span aria-hidden="true" style="flex:none;width:18px;height:18px;border-radius:50%;box-sizing:border-box;border:2px solid ' + (on ? c : 'rgba(255,255,255,.45)') + ';background:' + (on ? c : 'transparent') + ';box-shadow:' + (on ? 'inset 0 0 0 3px #0b211e' : 'none') + '"></span>';
+  }
+  function equipmentBlock() {
+    const n = fs.equipment.length, line = 'rgba(255,255,255,.18)';
+    const head = '<button type="button" data-ss-acc aria-expanded="' + eqOpen + '" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid ' + line + ';border-radius:12px;background:transparent;color:inherit;font:inherit;text-align:left"><span>' + (n ? 'Выбрано: ' + n : 'Любое') + '</span><span aria-hidden="true">' + (eqOpen ? '▴' : '▾') + '</span></button>';
+    const list = eqOpen ? '<div role="group" aria-label="Оборудование" style="margin-top:6px;border:1px solid ' + line + ';border-radius:12px;overflow:hidden">' + C.filters.equipment.map(o => {
+      const on = fs.equipment.includes(o.id);
+      return '<button type="button" data-ss-f="equipment" data-ss-v="' + esc(o.id) + '" aria-pressed="' + on + '" style="width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border:0;border-bottom:1px solid rgba(255,255,255,.08);background:transparent;color:inherit;font:inherit;text-align:left">' + circle(on) + '<span>' + esc(o.label) + '</span></button>';
+    }).join('') + '</div>' : '';
+    return '<div class="sh-lbl" style="margin:8px 0 4px">Оборудование</div>' + head + list;
+  }
+  function chipGroup(k, label, opts) {
+    return '<div class="sh-lbl" style="margin:8px 0 4px">' + esc(label) + '</div><div class="sh-chips" style="flex-wrap:wrap">' + opts.map(o => chip(o.label, fs[k].includes(o.id), 'data-ss-f="' + k + '" data-ss-v="' + esc(o.id) + '"')).join('') + '</div>';
+  }
   function filterBar(cat) {
     if (cat === 'strength') {
-      const defs = [['level', 'Уровень', C.filters.level], ['equipment', 'Оборудование', C.filters.equipment], ['place', 'Место', C.filters.place], ['format', 'Формат', C.filters.format]];
-      return '<div id="ss-filters" style="margin:6px 0 8px">' + defs.map(([k, label, opts]) =>
-        '<div class="sh-lbl" style="margin:8px 0 4px">' + esc(label) + '</div><div class="sh-chips" style="flex-wrap:wrap">' + opts.map(o => chip(o.label, fs[k].includes(o.id), 'data-ss-f="' + k + '" data-ss-v="' + esc(o.id) + '"')).join('') + '</div>').join('') +
+      if (!panelOpen) return '';
+      return '<div id="ss-filters" data-cat="strength" style="margin:6px 0 8px">' + chipGroup('level', 'Уровень', C.filters.level) + equipmentBlock() + chipGroup('place', 'Место', C.filters.place) +
         '<div style="margin-top:8px">' + chip('Сбросить фильтры', false, 'data-ss-reset') + '</div></div>';
     }
     const sec = sections.find(s => s.dir === cat);
     const flt = sec && P.getFilters(sec.id);
     if (!flt) return '';
     const picked = flt.groups.map(g => g.options.filter(o => g.selected.includes(o.id)).map(o => o.label)).flat();
-    return '<div id="ss-filters" style="margin:6px 0 8px"><p class="sh-mu" style="margin:6px 0">Ваши ответы в анкете' + (picked.length ? ': ' + esc(picked.join(' · ')) : '') + '. Каталог упражнений этого направления пополняется — пока можно добавить своё упражнение через поиск.</p></div>';
+    return '<div id="ss-filters" data-cat="' + esc(cat) + '" style="margin:6px 0 8px"><p class="sh-mu" style="margin:6px 0">Ваши ответы в анкете' + (picked.length ? ': ' + esc(picked.join(' · ')) : '') + '. Каталог упражнений этого направления пополняется — пока можно добавить своё упражнение через поиск.</p></div>';
+  }
+  function anchor() {
+    const btn = document.querySelector('button[data-act="catfo"]');
+    if (btn && btn.parentElement) return btn.parentElement;
+    const first = document.querySelector('button[data-act="catset"]');
+    return first ? first.parentElement : null;
+  }
+  function syncButton() {
+    const btn = document.querySelector('button[data-act="catfo"]');
+    if (!btn) return;
+    btn.classList.toggle('on', panelOpen);
+    btn.setAttribute('aria-expanded', String(panelOpen));
+  }
+  function renderPanel() {
+    const cat = activeCat(), old = document.getElementById('ss-filters'), at = anchor();
+    if (old) old.remove();
+    if (!at || !cat) return;
+    const html = filterBar(cat);
+    if (html) at.insertAdjacentHTML('afterend', html);
+    syncButton();
   }
   function decorate() {
     const chips = [...document.querySelectorAll('button[data-act="catset"]')];
-    if (!chips.length) return;
+    if (!chips.length) { panelOpen = false; eqOpen = false; return; }
     if (!chips.some(c => c.classList.contains('on'))) { chips[0].click(); return; }
     const bar = chips[0].parentElement;
     if (bar && !bar.querySelector('[data-ss-add]')) bar.insertAdjacentHTML('beforeend', chip('＋', false, 'data-ss-add aria-label="Добавить направление" title="Добавить направление"'));
-    const old = document.getElementById('ss-filters');
-    const cat = activeCat();
-    if (!old && bar) bar.insertAdjacentHTML('afterend', filterBar(cat));
+    const old = document.getElementById('ss-filters'), cat = activeCat();
+    if (old && old.dataset.cat !== cat) old.remove();
+    if (!document.getElementById('ss-filters')) renderPanel(); else syncButton();
   }
   let timer = 0;
   const mo = new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(() => { mo.disconnect(); try { decorate(); } finally { mo.observe(document.body, {childList:true, subtree:true}); } }, 60); });
@@ -97,11 +134,13 @@ function start() {
   }
 
   document.addEventListener('click', ev => {
-    const t = ev.target.closest && ev.target.closest('[data-ss-f],[data-ss-add],[data-ss-reset]');
+    const t = ev.target.closest && ev.target.closest('[data-ss-f],[data-ss-add],[data-ss-reset],[data-ss-acc],[data-act="catfo"]');
     if (!t) return;
     ev.preventDefault(); ev.stopPropagation();
     if (t.hasAttribute('data-ss-add')) return openAdd();
-    if (t.hasAttribute('data-ss-reset')) { fs = {level:[], equipment:[], place:[], format:[]}; return repaint(); }
+    if (t.dataset.act === 'catfo') { panelOpen = !panelOpen; if (!panelOpen) eqOpen = false; return renderPanel(); }
+    if (t.hasAttribute('data-ss-acc')) { eqOpen = !eqOpen; return renderPanel(); }
+    if (t.hasAttribute('data-ss-reset')) { fs = emptyFs(); return repaint(); }
     const k = t.dataset.ssF, v = t.dataset.ssV, i = fs[k].indexOf(v);
     if (i < 0) fs[k].push(v); else fs[k].splice(i, 1);
     repaint();
