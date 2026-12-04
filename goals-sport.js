@@ -39,7 +39,7 @@
     function cardHtml(id, icon, title, fields, a) {
       if (!fields.length) return '';
       if (!seen.has(id)) { seen.add(id); if (id.indexOf('dir:') === 0) openCards.add(id); }
-      return '<details class="sport-category" data-card="' + id + '"' + (openCards.has(id) ? ' open' : '') + '><summary><span aria-hidden="true">' + icon + '</span><span>' + e2(title) + '</span><span class="sq-tick" aria-hidden="true">' + (done(fields, a) ? '✓' : '') + '</span><span aria-hidden="true">⌄</span></summary><div data-sq-card="' + id + '">' + fields.map(f => fieldHtml(f, a)).join('') + '</div></details>';
+      return '<details class="sq-card" data-card="' + id + '"' + (openCards.has(id) ? ' open' : '') + '><summary><span aria-hidden="true">' + icon + '</span><span>' + e2(title) + '</span><span class="sq-tick" aria-hidden="true">' + (done(fields, a) ? '✓' : '') + '</span><span aria-hidden="true">⌄</span></summary><div data-sq-card="' + id + '">' + fields.map(f => fieldHtml(f, a)).join('') + '</div></details>';
     }
     function fieldsOf(keys, a) { return keys.map(k => P.FIELD[k]).filter(f => f && P.isShown(f, a)); }
     function mainCards(a) {
@@ -57,8 +57,8 @@
       const notes = v.errors.map(x => '<p class="sq-status warn">' + e2(x) + '</p>').join('') + blockers.map(x => '<p class="sq-status warn">' + e2(x) + '</p>').join('') + (gentle && !blockers.length ? '<p class="sq-status">Учтём ограничения: план будет щадящим, с предупреждениями. Это не лечение и не реабилитация.</p>' : '');
       const extra = extraCards(a);
       return '<div id="sport-q"><p class="mu">Умная анкета показывает только то, что относится к тебе. Выбрал направление — видишь уточнения только по нему.</p>' +
-        '<h3 class="sq-head">🟢 Основной блок</h3><p class="subtle">Без него ИИ не соберёт тренировку. ~1–2 минуты.</p><div class="sport-categories">' + mainCards(a) + '</div>' + status + notes +
-        (extra ? '<h3 class="sq-head" id="sq-extra-head">🔵 Дополнительный блок</h3><p class="subtle">Для супер-персонализации. Можно пропустить.</p><div class="sport-categories">' + extra + '</div>' : '') +
+        '<h3 class="sq-head">🟢 Основной блок</h3><p class="subtle">Без него ИИ не соберёт тренировку. ~1–2 минуты.</p><div class="sq-cards">' + mainCards(a) + '</div>' + status + notes +
+        (extra ? '<h3 class="sq-head" id="sq-extra-head">🔵 Дополнительный блок</h3><p class="subtle">Для супер-персонализации. Можно пропустить.</p><div class="sq-cards">' + extra + '</div>' : '') +
         '<div class="sq-actions"><button type="button" class="btn s" data-sq-done>Готово</button><button type="button" class="btn s" data-sq-more>Хочу супер-персонализацию →</button></div></div>';
     }
     function collect(host) {
@@ -146,25 +146,25 @@
     style.id = 'goals-sport-v2-style';
     const S1 = '#goals-questionnaire-sport #sport-q ';
     style.textContent = '#goals-questionnaire-sport [hidden]{display:none!important}' +
-      S1 + '.sport-categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0}' +
-      S1 + '.sport-category{--section-bg:#F2F7E5;--section-accent:#637D25;--tx:#1F2937;--mu:#4B5563;--ac:var(--section-accent);--ac2:var(--section-bg);--site-field:rgba(255,255,255,.72);--ln:rgba(31,41,55,.16);margin:0!important;padding:0!important;border:1px solid var(--section-accent)!important;border-radius:18px;align-self:start;background:var(--section-bg)!important;color:#1F2937;color-scheme:light}' +
-      S1 + '.sport-category>summary{display:flex;align-items:center;gap:12px;padding:16px;list-style:none;color:#1F2937;cursor:pointer}' +
-      S1 + '.sport-category>summary::-webkit-details-marker{display:none}' +
-      S1 + '.sport-category>summary>span:first-child{font-size:30px;display:grid;place-items:center;min-width:52px;height:52px;border-radius:16px;background:rgba(255,255,255,.55);border:1px solid var(--section-accent)}' +
-      S1 + '.sport-category>summary>span:nth-child(2){flex:1}' +
-      S1 + '.sport-category>summary>.sq-tick{color:var(--section-accent);font-weight:700}' +
-      S1 + '.sport-category>[data-sq-card]{padding:0 16px 16px}' +
-      S1 + '.sport-category :is(input[type=text],input[type=date],select){background:rgba(255,255,255,.72);color:#1F2937}' +
-      S1 + '.sport-category :is(label,small,.subtle){color:#4B5563}' +
-      S1 + '.sport-category :is(legend,.chk){color:#1F2937}' +
-      S1 + '.sport-category :is(input[type=checkbox],input[type=radio]){accent-color:var(--section-accent);width:auto;flex:none;margin-top:5px}' +
+      S1 + '.sq-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0}' +
+      S1 + '.sq-card{--section-bg:#F2F7E5;--section-accent:#637D25;--tx:#1F2937;--mu:#4B5563;--ac:var(--section-accent);--ac2:var(--section-bg);--site-field:rgba(255,255,255,.72);--ln:rgba(31,41,55,.16);margin:0!important;padding:0!important;border:1px solid var(--section-accent)!important;border-radius:18px;align-self:start;background:var(--section-bg)!important;color:#1F2937;color-scheme:light}' +
+      S1 + '.sq-card>summary{display:flex;align-items:center;gap:12px;padding:16px;list-style:none;color:#1F2937;cursor:pointer}' +
+      S1 + '.sq-card>summary::-webkit-details-marker{display:none}' +
+      S1 + '.sq-card>summary>span:first-child{font-size:30px;display:grid;place-items:center;min-width:52px;height:52px;border-radius:16px;background:rgba(255,255,255,.55);border:1px solid var(--section-accent)}' +
+      S1 + '.sq-card>summary>span:nth-child(2){flex:1}' +
+      S1 + '.sq-card>summary>.sq-tick{color:var(--section-accent);font-weight:700}' +
+      S1 + '.sq-card>[data-sq-card]{padding:0 16px 16px}' +
+      S1 + '.sq-card :is(input[type=text],input[type=date],select){background:rgba(255,255,255,.72);color:#1F2937}' +
+      S1 + '.sq-card :is(label,small,.subtle){color:#4B5563}' +
+      S1 + '.sq-card :is(legend,.chk){color:#1F2937}' +
+      S1 + '.sq-card :is(input[type=checkbox],input[type=radio]){accent-color:var(--section-accent);width:auto;flex:none;margin-top:5px}' +
       S1 + '.sport-question{border:0;margin:14px 0;padding:0}' +
       S1 + '.sport-question legend{font-weight:600;margin-bottom:4px}' +
       S1 + '.sport-question .chk{display:flex;align-items:flex-start;gap:8px;padding:8px 0}' +
       S1 + '.sq-head{margin:20px 0 4px}' +
       S1 + '.sq-status{margin:12px 0 4px;font-size:14px}' + S1 + '.sq-status.ok{color:#1d6b38;font-weight:600}' + S1 + '.sq-status.warn{color:#9a3412;font-weight:600}' +
       S1 + '.sq-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}' +
-      '@media(max-width:700px){' + S1 + '.sport-categories,' + S1 + '.sq-actions{grid-template-columns:1fr}}';
+      '@media(max-width:700px){' + S1 + '.sq-cards,' + S1 + '.sq-actions{grid-template-columns:1fr}}';
     document.head.appendChild(style);
     render();
   }
