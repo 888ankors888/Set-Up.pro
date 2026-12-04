@@ -1,11 +1,9 @@
-/* Set-Up.pro: разделы и фильтры «Спорт» по спортивной анкете v2. Не меняет sport-hub.js: сужает SportCatalog.categories,
-   подмешивает фильтры в SportCatalog.query и дорисовывает панель фильтров, кнопку «＋» и кнопку «Все».
-   Окно «Добавить тренировку» закреплено вверху и имеет фиксированную высоту; шапка с заголовком и датой перенесена внутрь прокручиваемой области и уходит вверх,
-   а при прокрутке закреплены поиск, ряд «Программы / Упражнения» и шапка с направлениями и мышцами; весь этот блок —
-   один непрерывный мягкий тёмно-зелёный градиент с тонкими разделителями.
-   Аватар (#av-head) скрыт, пока окно открыто. Панель фильтров свёрнута по умолчанию, открывается кнопкой настроек
-   (data-act="catfo" в «Упражнениях», data-ss-gear в «Программах»; состояние фильтров и панель общие). Панель закрывается при прокрутке;
-   если при открытой панели нажать на упражнение или программу, панель только сворачивается, само нажатие не выполняется. */
+/* Set-Up.pro: разделы и фильтры «Спорт» по спортивной анкете v2. Не меняет sport-hub.js.
+   Источник правды для фильтров — ответы анкеты (SetUpSportProfile.stored/persist): панель настроек в «Добавить тренировку»
+   рисует те же вопросы для текущего направления и пишет изменения обратно в анкету; изменения в анкете
+   (событие sportprofile:changed) пересчитывают вкладки, фильтры и панель. Вкладки — только выбранные направления.
+   Окно закреплено вверху; шапка уходит вверх при прокрутке, поиск/вкладки/мышцы закреплены. Панель настроек
+   свёрнута по умолчанию; нажатие на фон или прокрутка только сворачивают её. */
 (() => {
 'use strict';
 if (window.__sportSections) return;
@@ -21,10 +19,15 @@ function start() {
   const emptyFs = () => ({level:[], equipment:[], place:[], format:[]});
   let fs = emptyFs();
   let sections = [];
-  let panelOpen = false, eqOpen = false, panelScroll = 0, resetTimer = 0, baseTop = 0, ignoreUntil = 0;
+  let panelOpen = false, panelScroll = 0, resetTimer = 0, baseTop = 0, ignoreUntil = 0;
   const GREEN_TOP = [22, 57, 43], GREEN_BOTTOM = [12, 35, 24];
   const GEAR = 'button[data-act="catfo"],button[data-ss-gear]';
-  const GEAR_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
+  const GEAR_ICON = "<svg viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' aria-hidden='true'><path d='M4 7h10M18 7h2M4 17h2M10 17h10'/><circle cx='16' cy='7' r='2'/><circle cx='8' cy='17' r='2'/></svg>";
+  const LV_CUM = {novice:['beginner'], middle:['beginner', 'intermediate'], advanced:[]};
+  const CAT_EQUIP = {body:['bodyweight'], dumbbell:['dumbbell', 'band', 'kettlebell'], machines:['machine'], barbell:['barbell', 'bench', 'pullup_bar'], cable:['cable']};
+  const CAT_FORMAT = {fullbody:['basic'], split:['basic', 'isolation'], powerlifting:['basic'], bodybuilding:['basic', 'isolation'], crossfit:['basic', 'explosive']};
+  const placeMap = a => [...new Set(arr(a.places).map(p => p.startsWith('home') ? 'home' : p === 'outdoor' ? 'outdoor' : 'gym'))];
+  const noGear = a => arr(a.places).length > 0 && !arr(a.places).some(p => ['gym', 'home_gear', 'section', 'other'].includes(p));
 
   const old0 = document.getElementById('ss-style'); if (old0) old0.remove();
   const st = document.createElement('style');
@@ -52,26 +55,26 @@ function start() {
     if ((dir === 'games' || dir === 'winter') && own.length === 1) return own[0].label;
     return base;
   }
+  /* вкладки и фильтры каталога силовых — из ответов анкеты */
   function recompute() {
     const a = P.normalize(P.stored());
     sections = P.getSections(a);
-    const has = sections.length > 0;
-    const keep = has ? ALL.filter(c => sections.some(s => s.dir === c.id)) : ALL;
+    const keep = sections.length ? ALL.filter(c => sections.some(s => s.dir === c.id)) : ALL;
     C.categories.splice(0, C.categories.length, ...keep.map(c => ({...c, label:labelFor(c.id, c.label)})));
-    const f = P.getFilters('strength', a);
     fs = emptyFs();
-    if (f) {
-      const lv = P.levelOf(a, 'strength');
-      fs.level = lv === 'novice' ? ['beginner'] : lv === 'middle' ? ['beginner', 'intermediate'] : [];
-      fs.equipment = arr(a.strength_equipment).length ? f.catalog.equipment : [];
-      fs.place = f.catalog.place || [];
+    if (P.sel(a).includes('strength')) {
+      fs.level = LV_CUM[P.levelOf(a, 'strength')] || [];
+      const eq = arr(a.strength_equipment);
+      fs.equipment = eq.length ? [...new Set(eq.flatMap(e => CAT_EQUIP[e] || []))] : (noGear(a) ? ['bodyweight'] : []);
+      fs.place = placeMap(a);
+      fs.format = [...new Set(arr(a.strength_style).flatMap(s => CAT_FORMAT[s] || []))];
     }
   }
 
   const origQuery = C.query;
   C.query = function (id, f) {
     f = Object.assign({}, f || {});
-    if (id === 'strength') for (const k of ['equipment', 'level', 'place']) if ((!f[k] || !f[k].length) && fs[k] && fs[k].length) f[k] = fs[k];
+    if (id === 'strength') for (const k of ['equipment', 'level', 'place', 'format']) if ((!f[k] || !f[k].length) && fs[k] && fs[k].length) f[k] = fs[k];
     return origQuery.call(C, id, f);
   };
 
@@ -81,47 +84,51 @@ function start() {
     if (on) return on.dataset.v;
     return document.querySelector('button[data-ss-gear]') ? 'strength' : null;
   };
-  const hasFilters = () => ['level', 'equipment', 'place'].some(k => fs[k].length > 0);
 
-  function chip(label, on, attrs) { return '<button type="button" class="sh-chip' + (on ? ' on' : '') + '" ' + attrs + ' style="flex:none">' + esc(label) + '</button>'; }
-  function circle(on) {
-    return '<span aria-hidden="true" style="flex:none;width:18px;height:18px;border-radius:50%;box-sizing:border-box;border:2px solid ' + (on ? '#c9deed' : 'rgba(200,220,235,.5)') + ';background:' + (on ? '#c9deed' : 'transparent') + ';box-shadow:' + (on ? 'inset 0 0 0 3px #17324a' : 'none') + '"></span>';
-  }
-  function equipmentBlock() {
-    const n = fs.equipment.length, line = 'rgba(150,190,220,.28)';
-    const head = '<button type="button" data-ss-acc aria-expanded="' + eqOpen + '" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid ' + line + ';border-radius:12px;background:rgba(255,255,255,.05);color:inherit;font:inherit;text-align:left"><span>' + (n ? 'Выбрано: ' + n : 'Любое') + '</span><span aria-hidden="true">' + (eqOpen ? '▴' : '▾') + '</span></button>';
-    const list = eqOpen ? '<div role="group" aria-label="Оборудование" style="margin-top:6px;border:1px solid ' + line + ';border-radius:12px;overflow:hidden;background:rgba(8,24,36,.3)">' + C.filters.equipment.map(o => {
-      const on = fs.equipment.includes(o.id);
-      return '<button type="button" data-ss-f="equipment" data-ss-v="' + esc(o.id) + '" aria-pressed="' + on + '" style="width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border:0;border-bottom:1px solid rgba(150,190,220,.14);background:transparent;color:inherit;font:inherit;text-align:left">' + circle(on) + '<span>' + esc(o.label) + '</span></button>';
-    }).join('') + '</div>' : '';
-    return '<div class="sh-lbl" style="margin:0 0 4px">Оборудование</div>' + head + list;
-  }
-  function chipGroup(k, label, opts) {
-    return '<div class="sh-lbl" style="margin:10px 0 4px">' + esc(label) + '</div><div class="sh-chips" style="flex-wrap:wrap">' + opts.map(o => chip(o.label, fs[k].includes(o.id), 'data-ss-f="' + k + '" data-ss-v="' + esc(o.id) + '"')).join('') + '</div>';
-  }
+  function chip(label, on, attrs) { return "<button type='button' class='sh-chip" + (on ? ' on' : '') + "' " + attrs + " style='flex:none'>" + esc(label) + '</button>'; }
+  const shortLbl = s => String(s).split(' — ')[0].replace(/\s*\(.*\)\s*$/, '');
+  const REQ = d => { const p = P.SPEC[d].fields.find(f => f.primary); return ['places', d + '_level'].concat(p ? [d + '_' + p.k] : []); };
   const PANEL_STYLE = 'margin:6px 0 0;padding:12px;color:#dbe8f1;background:linear-gradient(145deg,#1f3a4d 0%,#172d3f 55%,#12222f 100%);border:1px solid rgba(125,170,205,.35);border-radius:16px;box-shadow:0 6px 16px -10px rgba(0,0,0,.6)';
   const SCROLL_STYLE = ';max-height:min(46vh,380px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch';
+  /* панель = те же вопросы анкеты для этого направления */
   function filterBar(cat) {
-    if (cat === 'strength') {
-      if (!panelOpen) return '';
-      return '<div id="ss-filters" data-cat="strength" style="' + PANEL_STYLE + SCROLL_STYLE + '">' + equipmentBlock() + chipGroup('level', 'Уровень', C.filters.level) + chipGroup('place', 'Место', C.filters.place) +
-        '<div style="margin-top:10px">' + chip('Сбросить фильтры', false, 'data-ss-reset') + '</div></div>';
+    if (!panelOpen || !P.SPEC[cat]) return '';
+    const a = P.normalize(P.stored());
+    if (!P.sel(a).includes(cat)) return '';
+    const G = [{key:cat + '_level', label:'Уровень', opts:P.visibleOpts(P.FIELD[cat + '_level'], a), sel:[P.levelOf(a, cat)]}];
+    for (const f of P.SPEC[cat].fields) {
+      if (f.type !== 'check') continue;
+      const F = P.FIELD[cat + '_' + f.k];
+      if (!F || !P.isShown(F, a)) continue;
+      G.push({key:F.key, label:f.title, opts:P.visibleOpts(F, a), sel:arr(a[F.key])});
     }
-    const sec = sections.find(s => s.dir === cat);
-    const flt = sec && P.getFilters(sec.id);
-    if (!flt) return '';
-    const picked = flt.groups.map(g => g.options.filter(o => g.selected.includes(o.id)).map(o => o.label)).flat();
-    return '<div id="ss-filters" data-cat="' + esc(cat) + '" style="' + PANEL_STYLE + '"><p class="sh-mu" style="margin:0">Ваши ответы в анкете' + (picked.length ? ': ' + esc(picked.join(' · ')) : '') + '. Каталог упражнений этого направления пополняется — пока можно добавить своё упражнение через поиск.</p></div>';
+    G.push({key:'places', label:'Где тренируюсь', opts:P.visibleOpts(P.FIELD.places, a), sel:arr(a.places)});
+    return "<div id='ss-filters' data-cat='" + esc(cat) + "' style='" + PANEL_STYLE + SCROLL_STYLE + "'>" +
+      G.map((g, i) => "<div class='sh-lbl' style='margin:" + (i ? 10 : 0) + "px 0 4px'>" + esc(g.label) + "</div><div class='sh-chips' style='flex-wrap:wrap'>" + g.opts.map(o => chip(shortLbl(o[1]), g.sel.includes(o[0]), "data-ss-q='" + esc(g.key) + "' data-ss-v='" + esc(o[0]) + "'")).join('') + '</div>').join('') +
+      "<p class='sh-mu' style='margin:12px 0 0;font-size:12px'>Изменения сохраняются в анкете «Мои цели → Спорт».</p></div>";
+  }
+  function setAnswer(key, val) {
+    const F = P.FIELD[key];
+    if (!F) return;
+    const a = {...P.stored()};
+    if (F.type === 'radio') { if (a[key] === val) return; a[key] = val; }
+    else {
+      let l = arr(a[key]).slice();
+      const ex = arr(F.exclusive), i = l.indexOf(val);
+      if (i >= 0) l.splice(i, 1); else if (ex.includes(val)) l = [val]; else l = l.filter(x => !ex.includes(x)).concat(val);
+      const d = activeCat(), req = d && P.SPEC[d] ? REQ(d) : ['places'];
+      if (!l.length && req.includes(key)) { try { toast('Оставьте хотя бы один вариант'); } catch (e) {} return; }
+      a[key] = l;
+    }
+    try { P.persist(a); } catch (e) { try { toast(e.message || 'Не удалось сохранить'); } catch (x) {} }
   }
   function anchor() {
     const btn = document.querySelector(GEAR);
-    if (btn && btn.parentElement) return btn.parentElement;
-    const first = document.querySelector('button[data-act="catset"]');
-    return first ? first.parentElement : null;
+    return btn && btn.parentElement ? btn.parentElement : null;
   }
   function syncButton() {
     document.querySelectorAll(GEAR).forEach(btn => {
-      btn.dataset.ssActive = hasFilters() ? '1' : '0';
+      btn.dataset.ssActive = P.sel(P.normalize(P.stored())).length ? '1' : '0';
       btn.dataset.ssOpen = panelOpen ? '1' : '0';
       btn.setAttribute('aria-expanded', String(panelOpen));
     });
@@ -141,9 +148,10 @@ function start() {
     syncButton();
     pinLayout();
   }
+  window.__sportSectionsRender = renderPanel;
   function closePanel() {
     if (!panelOpen) return;
-    panelOpen = false; eqOpen = false; panelScroll = 0;
+    panelOpen = false; panelScroll = 0;
     renderPanel();
   }
   function ensureAll() {
@@ -151,7 +159,7 @@ function start() {
     const rowEl = gear && gear.nextElementSibling;
     if (!rowEl || rowEl.querySelector('[data-ss-all]')) return;
     const picked = [...rowEl.querySelectorAll('button[data-act="catg"]')].some(b => /color:\s*#000/.test(b.getAttribute('style') || ''));
-    rowEl.insertAdjacentHTML('afterbegin', '<button type="button" class="sh-chip' + (picked ? '' : ' on') + '" data-act="catg" data-v="all" data-ss-all style="flex:none">Все</button>');
+    rowEl.insertAdjacentHTML('afterbegin', "<button type='button' class='sh-chip" + (picked ? '' : ' on') + "' data-act='catg' data-v='all' data-ss-all style='flex:none'>Все</button>");
   }
   function decorateProgs() {
     const pg = document.querySelector('button[data-act="pgm"]');
@@ -162,12 +170,12 @@ function start() {
     const head = row.parentElement;
     if (!head || head.querySelector('[data-ss-ptabs]') || head.querySelector('[data-ss-gear]')) return true;
     row.style.flexWrap = 'nowrap'; row.style.overflowX = 'auto'; row.style.margin = '0'; row.style.flex = '1'; row.style.minWidth = '0';
-    row.insertAdjacentHTML('beforebegin', '<div class="sh-chips" data-ss-ptabs style="margin-bottom:6px;flex-wrap:nowrap;overflow-x:auto">' + C.categories.map(c => chip(c.label, c.id === 'strength', 'data-ss-ptab="' + esc(c.id) + '"')).join('') + chip('＋', false, 'data-ss-add aria-label="Добавить направление" title="Добавить направление"') + '</div>');
+    row.insertAdjacentHTML('beforebegin', "<div class='sh-chips' data-ss-ptabs style='margin-bottom:6px;flex-wrap:nowrap;overflow-x:auto'>" + C.categories.map(c => chip(c.label, c.id === 'strength', "data-ss-ptab='" + esc(c.id) + "'")).join('') + chip('＋', false, "data-ss-add aria-label='Добавить направление' title='Добавить направление'") + '</div>');
     const wrap = document.createElement('div');
     wrap.setAttribute('data-ss-pwrap', '');
     wrap.style.cssText = 'display:flex;align-items:stretch;gap:6px';
     row.parentNode.insertBefore(wrap, row);
-    wrap.insertAdjacentHTML('beforeend', '<button type="button" class="sh-chip" data-ss-gear title="Фильтры" aria-label="Фильтры" style="flex:none;align-self:stretch;display:inline-flex;align-items:center;justify-content:center;padding:0 9px;line-height:0">' + GEAR_ICON + '</button>');
+    wrap.insertAdjacentHTML('beforeend', "<button type='button' class='sh-chip' data-ss-gear title='Фильтры' aria-label='Фильтры' style='flex:none;align-self:stretch;display:inline-flex;align-items:center;justify-content:center;padding:0 9px;line-height:0'>" + GEAR_ICON + '</button>');
     wrap.appendChild(row);
     syncButton();
     return true;
@@ -218,13 +226,13 @@ function start() {
     const chips = [...document.querySelectorAll('button[data-act="catset"]')];
     if (!chips.length) {
       clearTimeout(resetTimer);
-      resetTimer = setTimeout(() => { if (!document.querySelector('button[data-act="catset"]') && !document.querySelector('button[data-ss-gear]')) { panelOpen = false; eqOpen = false; panelScroll = 0; } }, 800);
+      resetTimer = setTimeout(() => { if (!document.querySelector('button[data-act="catset"]') && !document.querySelector('button[data-ss-gear]')) { panelOpen = false; panelScroll = 0; } }, 800);
       return;
     }
     clearTimeout(resetTimer);
     if (!chips.some(c => c.classList.contains('on'))) { chips[0].click(); return; }
     const bar = chips[0].parentElement;
-    if (bar && !bar.querySelector('[data-ss-add]')) bar.insertAdjacentHTML('beforeend', chip('＋', false, 'data-ss-add aria-label="Добавить направление" title="Добавить направление"'));
+    if (bar && !bar.querySelector('[data-ss-add]')) bar.insertAdjacentHTML('beforeend', chip('＋', false, "data-ss-add aria-label='Добавить направление' title='Добавить направление'"));
     const old = document.getElementById('ss-filters'), cat = activeCat();
     if (old && old.dataset.cat !== cat) old.remove();
     if (!document.getElementById('ss-filters')) renderPanel(); else { syncButton(); }
@@ -239,7 +247,7 @@ function start() {
     if (d) d.remove();
     d = document.createElement('dialog'); d.id = 'ss-add-dialog';
     d.style.cssText = 'max-width:420px;width:92vw;border-radius:18px;padding:18px';
-    d.innerHTML = '<form method="dialog"><h3 style="margin:0 0 10px">Добавить направление</h3><label>Направление<select id="ss-dir" style="width:100%">' + left.map(x => '<option value="' + x.id + '">' + esc(x.icon + ' ' + x.label) + '</option>').join('') + '</select></label><label style="display:block;margin-top:10px">Ваш уровень<select id="ss-lvl" style="width:100%"><option value="novice">Новичок</option><option value="middle">Средний</option><option value="advanced">Продвинутый</option></select></label><p class="sh-mu" style="margin:10px 0">Остальные уточнения ИИ подберёт сам. Их можно задать в «Мои цели → Спорт».</p><div style="display:flex;gap:8px"><button type="button" class="sh-btn ghost" data-ss-cancel style="flex:1">Отмена</button><button type="button" class="sh-btn" data-ss-ok style="flex:1">Добавить</button></div></form>';
+    d.innerHTML = "<form method='dialog'><h3 style='margin:0 0 10px'>Добавить направление</h3><label>Направление<select id='ss-dir' style='width:100%'>" + left.map(x => "<option value='" + x.id + "'>" + esc(x.icon + ' ' + x.label) + '</option>').join('') + "</select></label><label style='display:block;margin-top:10px'>Ваш уровень<select id='ss-lvl' style='width:100%'><option value='novice'>Новичок</option><option value='middle'>Средний</option><option value='advanced'>Продвинутый</option></select></label><p class='sh-mu' style='margin:10px 0'>Остальные уточнения ИИ подберёт сам. Их можно задать в «Мои цели → Спорт» или в настройках вкладки.</p><div style='display:flex;gap:8px'><button type='button' class='sh-btn ghost' data-ss-cancel style='flex:1'>Отмена</button><button type='button' class='sh-btn' data-ss-ok style='flex:1'>Добавить</button></div></form>";
     document.body.appendChild(d);
     d.querySelector('[data-ss-cancel]').onclick = () => d.close();
     d.querySelector('[data-ss-ok]').onclick = () => {
@@ -248,13 +256,13 @@ function start() {
         P.addDirection(id, lv);
         const pk = P.SPEC[id].fields.find(f => f.primary);
         if (pk) { const a = {...P.stored()}; if (!arr(a[id + '_' + pk.k]).length) { a[id + '_' + pk.k] = ['unknown']; P.persist(a); } }
-        d.close(); recompute(); repaint();
+        d.close();
       } catch (e) { try { toast(e.message || 'Не удалось добавить'); } catch (x) {} }
     };
     d.showModal();
   }
 
-  const inPinned = el => !!(el.closest('#ss-filters') || el.closest('div[style*="sticky"]') || el.closest('.ss-pin-search') || el.closest('.ss-pin-row') || el.closest('.ss-ahead'));
+  const inPinned = el => !!(el.closest('#ss-filters') || el.closest('[data-ss-gear]') || el.closest('button[data-act="catfo"]') || el.closest('div[style*="sticky"]') || el.closest('.ss-pin-search') || el.closest('.ss-pin-row') || el.closest('.ss-ahead'));
   document.addEventListener('click', ev => {
     const tg = ev.target;
     if (panelOpen && tg && tg.closest && tg.closest('.sh-abody') && !inPinned(tg)) {
@@ -262,19 +270,14 @@ function start() {
       closePanel();
       return;
     }
-    const t = tg.closest && tg.closest('[data-ss-f],[data-ss-add],[data-ss-reset],[data-ss-acc],[data-ss-ptab],[data-ss-gear],[data-act="catfo"]');
+    const t = tg.closest && tg.closest('[data-ss-q],[data-ss-add],[data-ss-ptab],[data-ss-gear],[data-act="catfo"]');
     if (!t) return;
     ev.preventDefault(); ev.stopPropagation();
     if (t.hasAttribute('data-ss-add')) return openAdd();
     if (t.hasAttribute('data-ss-ptab')) { if (t.dataset.ssPtab !== 'strength') { try { toast('Программы для этого направления появятся позже'); } catch (e) {} } return; }
-    if (t.dataset.act === 'catfo' || t.hasAttribute('data-ss-gear')) { panelOpen = !panelOpen; if (!panelOpen) { eqOpen = false; panelScroll = 0; } return renderPanel(); }
-    if (t.hasAttribute('data-ss-acc')) { eqOpen = !eqOpen; return renderPanel(); }
-    if (t.hasAttribute('data-ss-reset')) { fs = emptyFs(); repaint(); return renderPanel(); }
-    const k = t.dataset.ssF, v = t.dataset.ssV, i = fs[k].indexOf(v);
-    if (i < 0) fs[k].push(v); else fs[k].splice(i, 1);
+    if (t.dataset.act === 'catfo' || t.hasAttribute('data-ss-gear')) { panelOpen = !panelOpen; if (!panelOpen) panelScroll = 0; return renderPanel(); }
     const box = document.getElementById('ss-filters'); if (box) panelScroll = box.scrollTop;
-    repaint();
-    renderPanel();
+    setAnswer(t.dataset.ssQ, t.dataset.ssV);
   }, true);
   document.addEventListener('click', () => { try { decorate(); } catch (e) {} });
   document.addEventListener('scroll', ev => {
@@ -283,7 +286,15 @@ function start() {
     if (!el || !el.classList || !el.classList.contains('sh-abody')) return;
     if (Math.abs(el.scrollTop - baseTop) > 12) closePanel();
   }, true);
-  window.addEventListener('sportprofile:changed', () => { recompute(); });
+  /* анкета изменилась (из настроек вкладки или на странице «Мои цели») — пересчитать всё */
+  window.addEventListener('sportprofile:changed', () => {
+    try {
+      recompute();
+      const box = document.getElementById('ss-filters'); if (box) panelScroll = box.scrollTop;
+      if (activeCat() === 'strength') repaint();
+      renderPanel();
+    } catch (e) {}
+  });
   window.addEventListener('resize', () => { try { pinLayout(); } catch (e) {} });
 
   recompute();

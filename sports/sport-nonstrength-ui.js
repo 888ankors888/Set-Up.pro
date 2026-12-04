@@ -1,6 +1,7 @@
 /* Set-Up.pro: экран каталога «Кардио» и «Мобильность и йога» внутри окна «Добавить тренировку».
-   Не меняет sport-hub.js: после отрисовки хабом заменяет абзац-заглушку на кнопки видов и карточки,
-   а по «＋» записывает занятие в журнал тренировок (nt1.workouts.entries) с минутами, дистанцией и заметкой. */
+   Не меняет sport-hub.js: после отрисовки хабом заменяет абзац-заглушку на кнопку настроек, виды и карточки.
+   Список фильтруется по ответам спортивной анкеты (уровень, место, вид/стиль, интенсивность). По «＋» занятие
+   записывается в журнал тренировок (nt1.workouts.entries). */
 (() => {
 'use strict';
 if (window.__sportNsUi) return;
@@ -12,7 +13,12 @@ const INT = {low: 'лёгкая', mid: 'средняя', high: 'высокая'}
 const LVL = {beginner: 'начинающий', intermediate: 'средний', advanced: 'продвинутый'};
 const PLC = {home: 'дом', gym: 'зал', outdoor: 'улица'};
 const COL = {cardio: '#ff9f43', mobility: '#4fd1c5'};
+const LV_CUM = {novice: ['beginner'], middle: ['beginner', 'intermediate'], advanced: []};
+const STYLE_G = {stretch: 'stretch', yoga: 'yoga', pilates: 'pilates', joint: 'joints', recovery: 'recovery'};
+const INT_FMT = {calm: 'basic', interval: 'explosive'};
+const GEAR_ICON = "<svg viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' aria-hidden='true'><path d='M4 7h10M18 7h2M4 17h2M10 17h10'/><circle cx='16' cy='7' r='2'/><circle cx='8' cy='17' r='2'/></svg>";
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const arr = v => Array.isArray(v) ? v : [];
 const pad = n => String(n).padStart(2, '0');
 const grp = {cardio: 'all', mobility: 'all'};
 const toast2 = t => { try { toast(t); } catch (e) {} };
@@ -24,13 +30,34 @@ function curDate() {
   return d;
 }
 
-function inner(cat) {
+/* ответы анкеты → какие тренировки показывать */
+function visible(cat) {
+  const C = window.SportCatalog, p = window.SetUpSportProfile, items = C.items(cat);
+  if (!p) return items;
+  const a = p.normalize(p.stored());
+  const lv = LV_CUM[p.levelOf(a, cat)] || [];
+  const pl = [...new Set(arr(a.places).map(x => x.startsWith('home') ? 'home' : x === 'outdoor' ? 'outdoor' : 'gym'))];
+  const kinds = cat === 'cardio' ? arr(a.cardio_kind).filter(k => k !== 'unknown') : [];
+  const styles = cat === 'mobility' ? arr(a.mobility_style).filter(k => k !== 'unknown').map(s => STYLE_G[s] || s) : [];
+  const inten = cat === 'cardio' ? arr(a.cardio_intensity) : [];
+  const fm = inten.length && !inten.includes('mixed') ? inten.map(i => INT_FMT[i]).filter(Boolean) : [];
+  return items.filter(x => x.free || (
+    (!lv.length || lv.includes(x.level)) &&
+    (!pl.length || (x.place || []).some(q => pl.includes(q))) &&
+    (!kinds.length || kinds.includes(x.group)) &&
+    (!styles.length || styles.includes(x.group)) &&
+    (!fm.length || fm.includes(x.format))));
+}
+
+function parts(cat) {
   const C = window.SportCatalog;
-  if (!C) return '';
-  const m = C.meta(cat) || {}, groups = m.groupLabels || [], g = grp[cat] || 'all', col = COL[cat];
-  const gl = Object.fromEntries(groups.map(x => [x.id, x]));
-  const items = C.items(cat).filter(x => g === 'all' || x.group === g);
-  const chips = [{id: 'all', label: 'Все', icon: ''}].concat(groups).map(x => `<button type='button' class='sh-chip${x.id === g ? ' on' : ''}' data-ns-g='${esc(x.id)}' style='flex:none'>${esc((x.icon ? x.icon + ' ' : '') + x.label)}</button>`).join('');
+  const m = C.meta(cat) || {}, groups = m.groupLabels || [], col = COL[cat];
+  const vis = visible(cat), present = new Set(vis.map(x => x.group));
+  const gs = groups.filter(x => present.has(x.id));
+  if (grp[cat] !== 'all' && !present.has(grp[cat])) grp[cat] = 'all';
+  const g = grp[cat], gl = Object.fromEntries(groups.map(x => [x.id, x]));
+  const items = vis.filter(x => g === 'all' || x.group === g);
+  const chips = [{id: 'all', label: 'Все', icon: ''}].concat(gs).map(x => `<button type='button' class='sh-chip${x.id === g ? ' on' : ''}' data-ns-g='${esc(x.id)}' style='flex:none'>${esc((x.icon ? x.icon + ' ' : '') + x.label)}</button>`).join('');
   const cards = items.map(x => {
     const gr = gl[x.group];
     const meta = [x.free ? 'любое время' : x.min + ' мин', INT[x.intensity], LVL[x.level], (x.place || []).map(p => PLC[p]).join(' / ')].filter(Boolean).join(' · ');
@@ -42,7 +69,14 @@ function inner(cat) {
       `<button type='button' class='sh-sq sm' data-ns-add='${esc(x.id)}' aria-label='Добавить' title='Добавить' style='flex:none;width:40px;height:40px;color:var(--lime,#b8ff2c);line-height:0'>` +
       `<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.4' stroke-linecap='round'><path d='M12 5v14M5 12h14'/></svg></button></div>`;
   }).join('');
-  return `<div class='sh-chips' style='margin:10px 0 8px;flex-wrap:nowrap;overflow-x:auto'>${chips}</div>` + (cards || `<p class='sh-mu'>В этом виде пока нет тренировок.</p>`);
+  return {chips, list: cards || `<p class='sh-mu' style='margin-top:10px'>По вашим ответам в анкете подходящих тренировок нет. Измените фильтры в настройках.</p>`};
+}
+
+function fill(box) {
+  const p = parts(box.dataset.cat);
+  const ch = box.querySelector('#ns-chips'), li = box.querySelector('#ns-list');
+  if (ch) ch.innerHTML = p.chips;
+  if (li) li.innerHTML = p.list;
 }
 
 function mount() {
@@ -60,8 +94,10 @@ function mount() {
   const box = document.createElement('div');
   box.id = 'ns-box';
   box.dataset.cat = cat;
-  box.innerHTML = inner(cat);
+  box.innerHTML = `<div id='ns-top' style='display:flex;align-items:stretch;gap:6px;margin:10px 0 8px'><button type='button' class='sh-chip' data-ss-gear title='Фильтры' aria-label='Фильтры' style='flex:none;align-self:stretch;display:inline-flex;align-items:center;justify-content:center;padding:0 9px;line-height:0'>${GEAR_ICON}</button><div id='ns-chips' class='sh-chips' style='flex:1;min-width:0;margin:0;flex-wrap:nowrap;overflow-x:auto'></div></div><div id='ns-list'></div>`;
   last.replaceWith(box);
+  fill(box);
+  try { if (window.__sportSectionsRender) window.__sportSectionsRender(); } catch (e) {}
 }
 
 function save(e) {
@@ -130,9 +166,14 @@ document.addEventListener('click', ev => {
   const box = t.closest('#ns-box');
   if (!box) return;
   const cat = box.dataset.cat;
-  if (t.hasAttribute('data-ns-g')) { grp[cat] = t.dataset.nsG; box.innerHTML = inner(cat); return; }
+  if (t.hasAttribute('data-ns-g')) { grp[cat] = t.dataset.nsG; fill(box); return; }
   openDlg(cat, t.dataset.nsAdd);
 }, true);
+
+window.addEventListener('sportprofile:changed', () => {
+  const box = document.getElementById('ns-box');
+  if (box) { try { fill(box); } catch (e) {} }
+});
 
 let timer = 0;
 const mo = new MutationObserver(() => {
