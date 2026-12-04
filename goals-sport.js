@@ -1,4 +1,4 @@
-/* Set-Up.pro: анкета «Спорт и тренировки» v2 (блок 3 в «Моих целях»). Данные и правила ветвления — sport-profile.js. Оформление — как у блока «Питание». */
+/* Set-Up.pro: анкета «Спорт и тренировки» v2 (блок 3 в «Моих целях»). Данные и правила ветвления — sport-profile.js. Оформление — общие классы design/sport-wellness.css, как у блока «Питание». */
 (() => {
   const scriptSrc = (() => { try { return document.currentScript && document.currentScript.src || ''; } catch (e) { return ''; } })();
   const query = (() => { try { return new URL(scriptSrc).search || '?v=1'; } catch (e) { return '?v=1'; } })();
@@ -9,17 +9,17 @@
     const e2 = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const say = t => { try { toast(t); } catch (e) {} };
     let memo = null;
-    const openCards = new Set(['goal']), seen = new Set();
+    const openCards = new Set(['main-goal']), seen = new Set();
     const MAIN_CARDS = [
-      ['goal', '🎯', 'Направления и цель', ['directions', 'directions_other', 'goal']],
-      ['place', '📍', 'Где и сколько', ['places', 'places_other', 'minutes']],
-      ['health', '🛡️', 'Здоровье', ['limits', 'limits_other']]
+      ['main-goal', '🎯', 'Направления и цель', ['directions', 'directions_other', 'goal']],
+      ['main-place', '📍', 'Где и сколько', ['places', 'places_other', 'minutes']],
+      ['main-health', '🛡️', 'Здоровье', ['limits', 'limits_other']]
     ];
     const EXTRA_CARDS = [
-      ['rhythm', '📅', 'Мой ритм', ['freq', 'time']],
-      ['event', '🏁', 'Цели и события', ['tryNew', 'event', 'event_date', 'event_detail']],
-      ['recover', '💤', 'Восстановление и мотивация', ['recovery', 'motivation']],
-      ['talk', '💬', 'Общение и барьеры', ['tone', 'barriers']]
+      ['x-rhythm', '📅', 'Мой ритм', ['freq', 'time']],
+      ['x-event', '🏁', 'Цели и события', ['tryNew', 'event', 'event_date', 'event_detail']],
+      ['x-recover', '💤', 'Восстановление и мотивация', ['recovery', 'motivation']],
+      ['x-talk', '💬', 'Общение и барьеры', ['tone', 'barriers']]
     ];
 
     function fieldHtml(f, a) {
@@ -32,14 +32,10 @@
       const isDate = f.type === 'date';
       return '<div class="sport-question" data-sq="' + f.key + '"><label for="' + id + '">' + e2(f.title) + '</label><input id="' + id + '" type="' + (isDate ? 'date' : 'text') + '" data-sq-key="' + f.key + '" ' + (isDate ? 'min="' + e2(today()) + '"' : 'maxlength="300"') + ' value="' + e2(v || '') + '"></div>';
     }
-    function done(fields, a) {
-      const need = fields.filter(f => f.type !== 'text' && f.type !== 'date');
-      return need.length > 0 && need.every(f => f.type === 'radio' ? !!a[f.key] : (a[f.key] || []).length > 0);
-    }
     function cardHtml(id, icon, title, fields, a) {
       if (!fields.length) return '';
       if (!seen.has(id)) { seen.add(id); if (id.indexOf('dir:') === 0) openCards.add(id); }
-      return '<details class="sq-card" data-card="' + id + '"' + (openCards.has(id) ? ' open' : '') + '><summary><span aria-hidden="true">' + icon + '</span><span>' + e2(title) + '</span><span class="sq-tick" aria-hidden="true">' + (done(fields, a) ? '✓' : '') + '</span><span aria-hidden="true">⌄</span></summary><div data-sq-card="' + id + '">' + fields.map(f => fieldHtml(f, a)).join('') + '</div></details>';
+      return '<details class="sport-category" data-card="' + id + '"' + (openCards.has(id) ? ' open' : '') + '><summary><span aria-hidden="true">' + icon + '</span><span>' + e2(title) + '</span><span aria-hidden="true">⌄</span></summary><div data-sq-card="' + id + '">' + fields.map(f => fieldHtml(f, a)).join('') + '</div></details>';
     }
     function fieldsOf(keys, a) { return keys.map(k => P.FIELD[k]).filter(f => f && P.isShown(f, a)); }
     function mainCards(a) {
@@ -57,8 +53,8 @@
       const notes = v.errors.map(x => '<p class="sq-status warn">' + e2(x) + '</p>').join('') + blockers.map(x => '<p class="sq-status warn">' + e2(x) + '</p>').join('') + (gentle && !blockers.length ? '<p class="sq-status">Учтём ограничения: план будет щадящим, с предупреждениями. Это не лечение и не реабилитация.</p>' : '');
       const extra = extraCards(a);
       return '<div id="sport-q"><p class="mu">Умная анкета показывает только то, что относится к тебе. Выбрал направление — видишь уточнения только по нему.</p>' +
-        '<h3 class="sq-head">🟢 Основной блок</h3><p class="subtle">Без него ИИ не соберёт тренировку. ~1–2 минуты.</p><div class="sq-cards">' + mainCards(a) + '</div>' + status + notes +
-        (extra ? '<h3 class="sq-head" id="sq-extra-head">🔵 Дополнительный блок</h3><p class="subtle">Для супер-персонализации. Можно пропустить.</p><div class="sq-cards">' + extra + '</div>' : '') +
+        '<h3 class="sq-head">🟢 Основной блок</h3><p class="subtle">Без него ИИ не соберёт тренировку. ~1–2 минуты.</p><div class="sport-categories">' + mainCards(a) + '</div>' + status + notes +
+        (extra ? '<h3 class="sq-head" id="sq-extra-head">🔵 Дополнительный блок</h3><p class="subtle">Для супер-персонализации. Можно пропустить.</p><div class="sport-categories">' + extra + '</div>' : '') +
         '<div class="sq-actions"><button type="button" class="btn s" data-sq-done>Готово</button><button type="button" class="btn s" data-sq-more>Хочу супер-персонализацию →</button></div></div>';
     }
     function collect(host) {
@@ -90,7 +86,7 @@
       while (block.firstChild) old.appendChild(block.firstChild);
       old.querySelector('#goals-questionnaire-sport-title')?.remove();
       block.appendChild(old);
-      block.insertAdjacentHTML('beforeend', '<div class="eyebrow">Блок 3 из 4</div><h2 id="goals-questionnaire-sport-title">Спорт и тренировки</h2>' + rootHtml(P.normalize(memo)));
+      block.insertAdjacentHTML('beforeend', '<div class="eyebrow">Блок 3 из 4</div><h2 id="goals-questionnaire-sport-title">Спорт и тренировки</h2><p class="sw-overview" role="status" aria-live="polite"></p>' + rootHtml(P.normalize(memo)));
       return template.innerHTML;
     };
 
@@ -115,8 +111,8 @@
       const more = event.target.closest && event.target.closest('[data-sq-more]');
       if (more) {
         const head = document.getElementById('sq-extra-head');
-        const first = document.querySelector('#sport-q details[data-card="rhythm"]');
-        if (first) { first.open = true; openCards.add('rhythm'); }
+        const first = document.querySelector('#sport-q details[data-card="x-rhythm"]');
+        if (first) { first.open = true; openCards.add('x-rhythm'); }
         (head || first)?.scrollIntoView({behavior:'smooth', block:'start'});
       }
     });
@@ -144,27 +140,15 @@
 
     const style = document.createElement('style');
     style.id = 'goals-sport-v2-style';
-    const S1 = '#goals-questionnaire-sport #sport-q ';
+    const H = 'html:root:root body #goals-questionnaire-sport.sport-wellness ';
     style.textContent = '#goals-questionnaire-sport [hidden]{display:none!important}' +
-      S1 + '.sq-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0}' +
-      S1 + '.sq-card{--section-bg:#F2F7E5;--section-accent:#637D25;--tx:#1F2937;--mu:#4B5563;--ac:var(--section-accent);--ac2:var(--section-bg);--site-field:rgba(255,255,255,.72);--ln:rgba(31,41,55,.16);margin:0!important;padding:0!important;border:1px solid var(--section-accent)!important;border-radius:18px;align-self:start;background:var(--section-bg)!important;color:#1F2937;color-scheme:light}' +
-      S1 + '.sq-card>summary{display:flex;align-items:center;gap:12px;padding:16px;list-style:none;color:#1F2937;cursor:pointer}' +
-      S1 + '.sq-card>summary::-webkit-details-marker{display:none}' +
-      S1 + '.sq-card>summary>span:first-child{font-size:30px;display:grid;place-items:center;min-width:52px;height:52px;border-radius:16px;background:rgba(255,255,255,.55);border:1px solid var(--section-accent)}' +
-      S1 + '.sq-card>summary>span:nth-child(2){flex:1}' +
-      S1 + '.sq-card>summary>.sq-tick{color:var(--section-accent);font-weight:700}' +
-      S1 + '.sq-card>[data-sq-card]{padding:0 16px 16px}' +
-      S1 + '.sq-card :is(input[type=text],input[type=date],select){background:rgba(255,255,255,.72);color:#1F2937}' +
-      S1 + '.sq-card :is(label,small,.subtle){color:#4B5563}' +
-      S1 + '.sq-card :is(legend,.chk){color:#1F2937}' +
-      S1 + '.sq-card :is(input[type=checkbox],input[type=radio]){accent-color:var(--section-accent);width:auto;flex:none;margin-top:5px}' +
-      S1 + '.sport-question{border:0;margin:14px 0;padding:0}' +
-      S1 + '.sport-question legend{font-weight:600;margin-bottom:4px}' +
-      S1 + '.sport-question .chk{display:flex;align-items:flex-start;gap:8px;padding:8px 0}' +
-      S1 + '.sq-head{margin:20px 0 4px}' +
-      S1 + '.sq-status{margin:12px 0 4px;font-size:14px}' + S1 + '.sq-status.ok{color:#1d6b38;font-weight:600}' + S1 + '.sq-status.warn{color:#9a3412;font-weight:600}' +
-      S1 + '.sq-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}' +
-      '@media(max-width:700px){' + S1 + '.sq-cards,' + S1 + '.sq-actions{grid-template-columns:1fr}}';
+      H + '.sport-categories{margin:10px 0}' +
+      H + '.sq-head{margin:22px 0 4px;font-size:18px}' +
+      H + '.sq-status{margin:12px 0 4px;font-size:13px;color:#75D9B1!important}' +
+      H + '.sq-status.ok{color:#D9F45B!important;font-weight:600}' +
+      H + '.sq-status.warn{color:#FFB4A2!important;font-weight:600}' +
+      H + '.sq-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}' +
+      '@media(max-width:700px){' + H + '.sq-actions{grid-template-columns:1fr}}';
     document.head.appendChild(style);
     render();
   }
