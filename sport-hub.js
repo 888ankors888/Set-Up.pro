@@ -922,28 +922,21 @@ const progRow = x => `<button class="sh-item" data-act="apv" data-id="${esc(x.id
 
 const CAT_LM = {traps:'back', lower_back:'back', biceps:'arms', triceps:'arms', forearms:'arms', quads:'legs', hamstrings:'legs', calves:'legs'};
 const catCol = g => gc(CAT_LM[g] || g);
-const catF = () => ui.cf || (ui.cf = {equipment:[], level:[], place:[], format:[]});
-const CAT_ICO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
+const CAT_ICO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
 function catalogLib() {
   const C = window.SportCatalog;
   if (!C || !C.items('strength').length) return null;
-  const cat = ui.cat || 'strength', g = ui.cg || 'all', f = catF();
-  const nf = f.equipment.length + f.level.length + f.place.length + f.format.length;
-  const chip = (act, v, on, txt, st, extra) => `<button class="sh-chip${on ? ' on' : ''}" data-act="${act}" data-v="${v}"${extra || ''} style="${st || ''}">${esc(txt)}</button>`;
+  const cat = ui.cat || 'strength', g = ui.cg || 'all';
+  const chip = (act, v, on, txt, st) => `<button class="sh-chip${on ? ' on' : ''}" data-act="${act}" data-v="${v}" style="${st || ''}">${esc(txt)}</button>`;
   const tabs = `<div class="sh-chips" style="margin-bottom:6px;flex-wrap:nowrap;overflow-x:auto">${C.categories.map(c => chip('catset', c.id, c.id === cat, c.label)).join('')}</div>`;
   let head = tabs, rest = '';
   if (cat === 'strength') {
-    const ico = `<button class="sh-chip${ui.cfo || nf ? ' on' : ''}" data-act="catfo" data-v="1" title="Фильтры" aria-label="Фильтры" aria-expanded="${ui.cfo ? 'true' : 'false'}" style="flex:none;line-height:0;padding:7px 9px;display:inline-flex;align-items:center;gap:5px">${CAT_ICO}${nf ? '<b style="font-size:12px;line-height:1">' + nf + '</b>' : ''}</button>`;
+    const ico = `<button class="sh-chip" data-act="catfo" data-v="1" title="Фильтры" aria-label="Фильтры" style="flex:none;align-self:stretch;display:inline-flex;align-items:center;justify-content:center;padding:0 9px;line-height:0">${CAT_ICO}</button>`;
     const groups = C.strengthGroups.map(x => chip('catg', x.id, g === x.id, x.label, g === x.id ? 'background:' + catCol(x.id) + ';color:#000;border-color:' + catCol(x.id) : 'border-color:' + catCol(x.id) + '77;background:' + catCol(x.id) + '22;color:' + catCol(x.id))).join('');
-    head += `<div style="display:flex;align-items:center;gap:6px">${ico}<div class="sh-chips" style="flex:1;min-width:0;margin:0;flex-wrap:nowrap;overflow-x:auto">${groups}</div></div>`;
-    if (ui.cfo) {
-      const names = {equipment:'Инвентарь', level:'Сложность', place:'Место', format:'Формат'};
-      rest += `<div class="sh-row sh-sb" style="margin:10px 0 0"><span class="sh-lbl">Фильтры</span>${nf ? chip('catreset', '1', false, 'Сбросить') : ''}</div>`;
-      rest += ['equipment', 'level', 'place', 'format'].map(k => `<div class="sh-lbl" style="margin:10px 0 4px">${names[k]}</div><div class="sh-chips" style="margin:0">${C.filters[k].map(o => chip('catf', o.id, f[k].includes(o.id), o.label, '', ' data-k="' + k + '"')).join('')}</div>`).join('');
-    }
-    const list = C.query('strength', {group: g === 'all' ? null : g, equipment: f.equipment, level: f.level, place: f.place, format: f.format});
+    head += `<div style="display:flex;align-items:stretch;gap:6px">${ico}<div class="sh-chips" style="flex:1;min-width:0;margin:0;flex-wrap:nowrap;overflow-x:auto">${groups}</div></div>`;
+    const list = C.query('strength', {group: g === 'all' ? null : g});
     const gl = Object.fromEntries(C.strengthGroups.map(x => [x.id, x.label]));
-    rest += `<p class="sh-mu" style="margin:10px 0 4px">Найдено: ${list.length}</p>` + (list.length ? list.map(x => exRow({n: x.name, m: x.legacy.m, w: x.w, r: x.r, gl: gl[x.group]})).join('') : '<p class="sh-mu">Ничего не найдено. Измените фильтры.</p>');
+    rest += `<p class="sh-mu" style="margin:10px 0 4px">Найдено: ${list.length}</p>` + (list.length ? list.map(x => exRow({n: x.name, m: x.legacy.m, w: x.w, r: x.r, gl: gl[x.group]})).join('') : '<p class="sh-mu">Ничего не найдено.</p>');
   } else {
     const c = C.categories.find(x => x.id === cat);
     rest = `<p class="sh-mu" style="margin-top:14px">Раздел «${esc(c ? c.label : '')}» готовится: занятия появятся здесь позже.</p>`;
@@ -1382,9 +1375,7 @@ function onClick(ev) {
     case 'libm': ui.libm = v; paint(true); break;
     case 'catset': ui.cat = v; ui.cg = 'all'; paint(true); break;
     case 'catg': ui.cg = ui.cg === v ? 'all' : v; paint(true); break;
-    case 'catfo': ui.cfo = !ui.cfo; paint(true); break;
-    case 'catreset': ui.cf = {equipment:[], level:[], place:[], format:[]}; paint(true); break;
-    case 'catf': { const k = t.dataset.k, f = catF(), a2 = f[k] || (f[k] = []), i2 = a2.indexOf(v); if (i2 >= 0) a2.splice(i2, 1); else a2.push(v); paint(true); break; }
+    case 'catfo': toast2('Фильтры скоро появятся'); break;
     case 'ptab': ui.ptab = v; paint(true); break;
     case 'axpick': { const l = find(t.dataset.n); if (!l) break; ui.cfg = Object.assign({n:l.n}, autoDose(l)); ui.back = ui.aq.trim() ? null : ui.ap; ui.aq = ''; ui.ap = 'cfg'; (ui.scr = ui.scr || {}).cfg = 0; paint(true); break; }
     case 'cfgs': { const k = t.dataset.k, dl = +t.dataset.d, c = ui.cfg; if (k === 'sets') c.sets = Math.min(99, Math.max(1, num(c.sets) + dl)); else if (k === 'reps') c.reps = Math.min(999, Math.max(1, num(c.reps) + dl)); else c.w = Math.min(999, Math.max(0, Math.round(num(c.w)) + dl)); paint(true); break; }
