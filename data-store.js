@@ -107,7 +107,9 @@
 
 (function() {
   if (typeof document === 'undefined' || !document.head) return;
-  var s = document.createElement('script');
-  s.src = 'shared-date.js?v=1';
-  document.head.appendChild(s);
+  ['shared-date.js?v=1', 'sports/catalog/index.js?v=1'].forEach(function(src) {
+    var s = document.createElement('script');
+    s.src = src;
+    document.head.appendChild(s);
+  });
 })();
