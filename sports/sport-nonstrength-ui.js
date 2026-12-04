@@ -1,6 +1,7 @@
 /* Set-Up.pro: экран каталога «Кардио» и «Мобильность и йога» внутри окна «Добавить тренировку».
-   Не меняет sport-hub.js: после отрисовки хабом заменяет абзац-заглушку на кнопку настроек, виды и карточки.
-   Список фильтруется по ответам спортивной анкеты (уровень, место, вид/стиль, интенсивность). По «＋» занятие
+   Не меняет sport-hub.js: после отрисовки хабом заменяет абзац-заглушку на кнопку настроек, виды и карточки
+   (оформление карточек как у силовых упражнений). Также ставит «Программы» перед «Упражнениями»
+   в меню добавления. Список фильтруется по ответам спортивной анкеты. По «＋» занятие
    записывается в журнал тренировок (nt1.workouts.entries). */
 (() => {
 'use strict';
@@ -10,13 +11,12 @@ const CATS = {cardio: true, mobility: true};
 const KIND_OF = {run: 'run', walk: 'walk', bike: 'bike'};
 const KIND_LBL = {run: 'Бег', walk: 'Ходьба', bike: 'Велосипед', other: 'Другое', mobility: 'Мобильность'};
 const INT = {low: 'лёгкая', mid: 'средняя', high: 'высокая'};
-const LVL = {beginner: 'начинающий', intermediate: 'средний', advanced: 'продвинутый'};
-const PLC = {home: 'дом', gym: 'зал', outdoor: 'улица'};
 const COL = {cardio: '#ff9f43', mobility: '#4fd1c5'};
 const LV_CUM = {novice: ['beginner'], middle: ['beginner', 'intermediate'], advanced: []};
 const STYLE_G = {stretch: 'stretch', yoga: 'yoga', pilates: 'pilates', joint: 'joints', recovery: 'recovery'};
 const INT_FMT = {calm: 'basic', interval: 'explosive'};
 const GEAR_ICON = "<svg viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' aria-hidden='true'><path d='M4 7h10M18 7h2M4 17h2M10 17h10'/><circle cx='16' cy='7' r='2'/><circle cx='8' cy='17' r='2'/></svg>";
+const PLUS_ICON = "<svg width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' aria-hidden='true'><path d='M12 5v14M5 12h14'/></svg>";
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const arr = v => Array.isArray(v) ? v : [];
 const pad = n => String(n).padStart(2, '0');
@@ -28,6 +28,17 @@ function curDate() {
   try { d = day; } catch (e) {}
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d))) { const t = new Date(); d = t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()); }
   return d;
+}
+
+/* «Программы» должны стоять перед «Упражнениями» */
+function swapTabs() {
+  const root = document.querySelector('.sh-adds');
+  if (!root) return;
+  const bs = [...root.querySelectorAll('button')];
+  const prog = bs.find(b => b.dataset.act === 'apanel' && b.dataset.v === 'prog') || bs.find(b => b.textContent.trim() === 'Программы');
+  const lib = bs.find(b => b.dataset.act === 'apanel' && b.dataset.v === 'lib') || bs.find(b => b.textContent.trim() === 'Упражнения');
+  if (!prog || !lib || prog.parentElement !== lib.parentElement) return;
+  if (lib.compareDocumentPosition(prog) & Node.DOCUMENT_POSITION_FOLLOWING) lib.parentElement.insertBefore(prog, lib);
 }
 
 /* ответы анкеты → какие тренировки показывать */
@@ -49,6 +60,16 @@ function visible(cat) {
     (!fm.length || fm.includes(x.format))));
 }
 
+/* карточка как у силовых: пунктирная рамка, цветная точка, название, маленькая подпись, круг справа */
+function card(x, col, grLabel) {
+  const sub = (grLabel ? `<span style='color:${col};font-weight:700'>${esc(grLabel)}</span> · ` : '') + esc((x.free ? 'любое время' : x.min + ' мин') + (INT[x.intensity] ? ' · ' + INT[x.intensity] : ''));
+  return `<div class='sh-item' style='border:1px dashed rgba(255,255,255,.18);border-left:1px dashed rgba(255,255,255,.18);border-radius:14px;background:transparent;align-items:center;gap:10px;padding:6px 10px'>` +
+    `<button type='button' data-ns-add='${esc(x.id)}' style='flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;padding:2px 0'>` +
+    `<span style='flex:none;width:10px;height:10px;border-radius:50%;background:${col}'></span>` +
+    `<span style='flex:1;min-width:0'>${esc(x.name)}<br><span class='sh-mu' style='font-size:12px'>${sub}</span></span></button>` +
+    `<button type='button' data-ns-add='${esc(x.id)}' aria-label='Добавить' title='Добавить' style='flex:none;width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:transparent;color:rgba(255,255,255,.75);display:inline-flex;align-items:center;justify-content:center;padding:0'>${PLUS_ICON}</button></div>`;
+}
+
 function parts(cat) {
   const C = window.SportCatalog;
   const m = C.meta(cat) || {}, groups = m.groupLabels || [], col = COL[cat];
@@ -58,17 +79,7 @@ function parts(cat) {
   const g = grp[cat], gl = Object.fromEntries(groups.map(x => [x.id, x]));
   const items = vis.filter(x => g === 'all' || x.group === g);
   const chips = [{id: 'all', label: 'Все', icon: ''}].concat(gs).map(x => `<button type='button' class='sh-chip${x.id === g ? ' on' : ''}' data-ns-g='${esc(x.id)}' style='flex:none'>${esc((x.icon ? x.icon + ' ' : '') + x.label)}</button>`).join('');
-  const cards = items.map(x => {
-    const gr = gl[x.group];
-    const meta = [x.free ? 'любое время' : x.min + ' мин', INT[x.intensity], LVL[x.level], (x.place || []).map(p => PLC[p]).join(' / ')].filter(Boolean).join(' · ');
-    return `<div class='sh-item' style='border-left:3px solid ${col};align-items:center;gap:10px;padding:10px 12px'>` +
-      `<div style='flex:1;min-width:0;text-align:left'>` +
-      `<div class='sh-h' style='font-size:15px'>${esc(x.name)}</div>` +
-      `<div class='sh-mu' style='font-size:12px'>${gr && g === 'all' && !x.free ? `<span style='color:${col};font-weight:700'>${esc(gr.label)}</span> · ` : ''}${esc(meta)}</div>` +
-      `<div class='sh-mu' style='font-size:12px;margin-top:4px'>${esc(x.desc || '')}</div></div>` +
-      `<button type='button' class='sh-sq sm' data-ns-add='${esc(x.id)}' aria-label='Добавить' title='Добавить' style='flex:none;width:40px;height:40px;color:var(--lime,#b8ff2c);line-height:0'>` +
-      `<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.4' stroke-linecap='round'><path d='M12 5v14M5 12h14'/></svg></button></div>`;
-  }).join('');
+  const cards = items.map(x => card(x, col, gl[x.group] && g === 'all' && !x.free ? gl[x.group].label : '')).join('');
   return {chips, list: cards || `<p class='sh-mu' style='margin-top:10px'>По вашим ответам в анкете подходящих тренировок нет. Измените фильтры в настройках.</p>`};
 }
 
@@ -80,6 +91,7 @@ function fill(box) {
 }
 
 function mount() {
+  swapTabs();
   const on = document.querySelector('button[data-act="catset"].on');
   if (!on) return;
   const cat = on.dataset.v;
