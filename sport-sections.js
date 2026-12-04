@@ -4,8 +4,8 @@
    а при прокрутке закреплены поиск, ряд «Программы / Упражнения» и шапка с направлениями и мышцами; весь этот блок —
    один непрерывный мягкий тёмно-зелёный градиент с тонкими разделителями.
    Аватар (#av-head) скрыт, пока окно открыто. Панель фильтров свёрнута по умолчанию, открывается кнопкой настроек
-   (data-act="catfo" в «Упражнениях», data-ss-gear в «Программах»; состояние фильтров и панель общие) и сама закрывается
-   при прокрутке или нажатии на упражнение. */
+   (data-act="catfo" в «Упражнениях», data-ss-gear в «Программах»; состояние фильтров и панель общие). Панель закрывается при прокрутке;
+   если при открытой панели нажать на упражнение или программу, панель только сворачивается, само нажатие не выполняется. */
 (() => {
 'use strict';
 if (window.__sportSections) return;
@@ -254,9 +254,14 @@ function start() {
     d.showModal();
   }
 
+  const inPinned = el => !!(el.closest('#ss-filters') || el.closest('div[style*="sticky"]') || el.closest('.ss-pin-search') || el.closest('.ss-pin-row') || el.closest('.ss-ahead'));
   document.addEventListener('click', ev => {
     const tg = ev.target;
-    if (panelOpen && tg && tg.closest && tg.closest('.sh-abody') && !tg.closest('#ss-filters') && !tg.closest('div[style*="sticky"]') && !tg.closest('.ss-pin-search') && !tg.closest('.ss-pin-row') && !tg.closest('.ss-ahead')) closePanel();
+    if (panelOpen && tg && tg.closest && tg.closest('.sh-abody') && !inPinned(tg)) {
+      ev.preventDefault(); ev.stopPropagation();
+      closePanel();
+      return;
+    }
     const t = tg.closest && tg.closest('[data-ss-f],[data-ss-add],[data-ss-reset],[data-ss-acc],[data-ss-ptab],[data-ss-gear],[data-act="catfo"]');
     if (!t) return;
     ev.preventDefault(); ev.stopPropagation();
