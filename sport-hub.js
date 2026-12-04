@@ -472,6 +472,35 @@ const XI_PEN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stro
 const XI_TRASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
 const XI_CHK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
 const XI_INFO = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6h.01"/></svg>';
+const EXIN_STY = 'height:30px;padding:0 2px;text-align:center;font-size:14px;font-weight:800;border-radius:8px;min-width:0';
+const exinTarget = el => {
+  const c = el.dataset.exin, i = +el.dataset.i;
+  if (c === 'd') { const w = hub().workouts.find(x => x.id === el.dataset.id), ss = dSess(w); return ss ? {ss, ex:ss.exercises[+el.dataset.e]} : null; }
+  if (c === 'xs') return ui.xsel && ui.xsel[i] ? {ex:ui.xsel[i]} : null;
+  if (c === 'pvs') return ui.pve && ui.pve.list[i] ? {ex:ui.pve.list[i]} : null;
+  return null;
+};
+function exinApply(el) {
+  const k = el.dataset.k; let s = String(el.value).replace(k === 'w' ? /[^0-9.,]/g : /\D/g, '').replace(',', '.');
+  if (k === 'w') { const m = s.match(/^\d{0,3}(\.\d?)?/); s = m ? m[0] : ''; } else s = s.slice(0, k === 'sets' ? 2 : 3);
+  if (el.value !== s) el.value = s;
+  if (s === '' || s === '.') return;
+  const v = parseFloat(s), tg = exinTarget(el); if (!tg || !tg.ex || isNaN(v)) return;
+  const ex = tg.ex;
+  if (el.dataset.exin === 'd') {
+    const z = ex.sets[+el.dataset.s]; if (!z) return;
+    if (k === 'w') z.weight = Math.min(999, Math.max(0, v)); else z.reps = Math.min(999, Math.max(1, Math.round(v)));
+    tg.ss.saved = false; saveSess(); return;
+  }
+  if (k === 'sets') { const n = Math.min(99, Math.max(1, Math.round(v))); while (ex.sets.length < n) { const l = ex.sets[ex.sets.length - 1]; ex.sets.push(Object.assign({}, l, {id:uid('s'), done:false})); } ex.sets.length = n; }
+  else if (k === 'reps') ex.sets.forEach(z => { z.reps = Math.min(999, Math.max(1, Math.round(v))); });
+  else ex.sets.forEach(z => { z.weight = Math.min(999, Math.max(0, v)); });
+}
+function exinFocusOut(ev) {
+  const el = ev.target; if (!el || !el.matches || !el.matches('[data-exin]')) return;
+  setTimeout(() => { const a = document.activeElement; if (!(a && a.matches && a.matches('[data-exin]'))) paint(true); }, 350);
+}
+function exinKey(ev) { const el = ev.target; if (ev.key === 'Enter' && el && el.matches && el.matches('[data-exin]')) el.blur(); }
 const swActD = k => ui.swk === k ? `<div class="sh-swact" style="flex:none;display:flex;align-items:center;gap:6px;padding-top:2px"><button class="sh-sq" data-act="exedit" data-k="${k}" title="Редактировать упражнение" aria-label="Редактировать упражнение" style="width:40px;height:40px;line-height:0;display:inline-flex;align-items:center;justify-content:center;color:var(--lime,#b8ff2c)">${XI_PEN}</button><button class="sh-sq" data-act="exdel" data-k="${k}" title="Удалить упражнение" aria-label="Удалить упражнение" style="width:40px;height:40px;line-height:0;display:inline-flex;align-items:center;justify-content:center;color:#ff6b6b">${XI_TRASH}</button></div>` : '';
 function dragBegin() {
   const r = swG.row; swG.mode = 'drag'; swG.wid = r.dataset.dxw; ui.swk = null;
@@ -630,10 +659,10 @@ function exInfo(l, c, on) {
 }
 function repDesc(x) { return (x.every === 'wd' ? 'по ' + x.wd.slice().sort().map(i => WD[i]).join(', ') : ({1:'каждый день', 2:'через день', 7:'раз в неделю', 14:'раз в 2 недели'}[x.every] || 'каждые ' + x.every + ' дня')) + (x.len ? ', ' + x.len + ' нед.' : ', без конца'); }
 function exCards(list, a, openI) {
-  const st = (i, k, lab, val) => `<div class="sh-row sh-sb" style="margin-top:10px"><span class="sh-lbl">${lab}</span><span class="sh-row" style="gap:10px"><button class="sh-sq sm" data-act="${a.st}" data-i="${i}" data-k="${k}" data-d="-1">−</button><b style="min-width:70px;text-align:center">${val}</b><button class="sh-sq sm" data-act="${a.st}" data-i="${i}" data-k="${k}" data-d="1">+</button></span></div>`;
+  const st = (i, k, lab, val, ph) => `<div class="sh-row sh-sb" style="margin-top:10px"><span class="sh-lbl">${lab}</span><span class="sh-row" style="gap:8px"><button class="sh-sq sm" data-act="${a.st}" data-i="${i}" data-k="${k}" data-d="-1">−</button><input data-exin="${a.st}" data-i="${i}" data-k="${k}" type="text" inputmode="${k === 'w' ? 'decimal' : 'numeric'}" maxlength="${k === 'sets' ? 2 : 5}" autocomplete="off" value="${val}" placeholder="${ph || ''}" aria-label="${lab}" style="${EXIN_STY};width:70px"><button class="sh-sq sm" data-act="${a.st}" data-i="${i}" data-k="${k}" data-d="1">+</button></span></div>`;
   return list.map((e, i) => {
     const m = e.muscles[0], n = e.sets.length, r = e.sets[0] ? e.sets[0].reps : 0, w = e.sets[0] ? num(e.sets[0].weight) : 0, open = openI === i, ik = a.ed + '|' + i + '|' + e.name;
-    return `<div class="sh-dx" style="border-left:4px solid ${gc(m)};position:relative"><div class="sh-row sh-sb" style="gap:8px"><div style="min-width:0;flex:1"><div class="sh-h" style="font-size:16px">${esc(e.name)}</div><div class="sh-mu">${gtxt(m)} · ${n} × ${r}${w ? ' · ' + w + ' кг' : ''}</div></div><span class="sh-row" style="gap:6px;flex:none">${infoBtn(ik)}<button class="sh-chip${open ? ' on' : ''}" data-act="${a.ed}" data-i="${i}" title="Изменить" aria-label="Изменить" style="line-height:0;padding:7px 9px">${XI_PEN}</button><button class="sh-chip" data-act="${a.del}" data-i="${i}" title="Удалить" aria-label="Удалить" style="line-height:0;padding:7px 9px;color:var(--red);border-color:rgba(255,90,95,.4)">${XI_TRASH}</button></span></div>${infoPanel(e.name, m, ik)}${open ? `<div style="margin-top:4px">${st(i, 'sets', 'Подходы', n)}${st(i, 'reps', 'Повторения', r)}${st(i, 'w', 'Вес', w ? w + ' кг' : 'свой вес')}</div>` : ''}</div>`;
+    return `<div class="sh-dx" style="border-left:4px solid ${gc(m)};position:relative"><div class="sh-row sh-sb" style="gap:8px"><div style="min-width:0;flex:1"><div class="sh-h" style="font-size:16px">${esc(e.name)}</div><div class="sh-mu">${gtxt(m)} · ${n} × ${r}${w ? ' · ' + w + ' кг' : ''}</div></div><span class="sh-row" style="gap:6px;flex:none">${infoBtn(ik)}<button class="sh-chip${open ? ' on' : ''}" data-act="${a.ed}" data-i="${i}" title="Изменить" aria-label="Изменить" style="line-height:0;padding:7px 9px">${XI_PEN}</button><button class="sh-chip" data-act="${a.del}" data-i="${i}" title="Удалить" aria-label="Удалить" style="line-height:0;padding:7px 9px;color:var(--red);border-color:rgba(255,90,95,.4)">${XI_TRASH}</button></span></div>${infoPanel(e.name, m, ik)}${open ? `<div style="margin-top:4px">${st(i, 'sets', 'Подходы', n)}${st(i, 'reps', 'Повторения', r)}${st(i, 'w', 'Вес, кг', w || '', 'свой вес')}</div>` : ''}</div>`;
   }).join('');
 }
 function exAdjust(ex, k, dl) {
@@ -684,7 +713,7 @@ function pvScroll(ev) {
   const sc = ev && ev.target && ev.target.nodeType === 1 && ev.target !== document.documentElement ? ev.target : null, edge = sc ? sc.getBoundingClientRect().top : 0;
   const hide = top.getBoundingClientRect().bottom < edge + 4; ui.pvStick = hide; bot.style.display = hide ? 'block' : 'none';
 }
-function cfgFocusIn(ev) { const el = ev.target; if (el && el.matches && el.matches('[data-cfgin]')) setTimeout(() => { try { el.select(); } catch (e) {} }, 0); }
+function cfgFocusIn(ev) { const el = ev.target; if (el && el.matches && (el.matches('[data-cfgin]') || el.matches('[data-exin]'))) setTimeout(() => { try { el.select(); } catch (e) {} }, 0); }
 function cfgFocusOut(ev) { const el = ev.target; if (!el || !el.matches || !el.matches('[data-cfgin]') || !ui.cfg) return; const k = el.dataset.k; if (el.value === '') ui.cfg[k] = k === 'w' ? 0 : 1; el.value = String(ui.cfg[k]); }
 function cfgKey(ev) { const el = ev.target; if (ev.key === 'Enter' && el && el.matches && el.matches('[data-cfgin]')) el.blur(); }
 const dSess = w => sess && sess.dash && w && sess.workoutId === w.id && sess.date === todayS() ? sess : null;
@@ -716,7 +745,7 @@ function dashList(w) {
     let menu = '';
     if (open) {
       let k = 0;
-      const st = (j, key, val) => `<span class="sh-row" style="gap:4px"><button class="sh-sq sm" data-act="dset" data-id="${w.id}" data-e="${i}" data-s="${j}" data-k="${key}" data-d="-1">−</button><b style="min-width:50px;text-align:center;font-size:13px">${val}</b><button class="sh-sq sm" data-act="dset" data-id="${w.id}" data-e="${i}" data-s="${j}" data-k="${key}" data-d="1">+</button></span>`;
+      const st = (j, key, val) => `<span class="sh-row" style="gap:4px"><button class="sh-sq sm" data-act="dset" data-id="${w.id}" data-e="${i}" data-s="${j}" data-k="${key}" data-d="-1">−</button><span style="display:inline-flex;align-items:center;gap:2px"><input data-exin="d" data-id="${w.id}" data-e="${i}" data-s="${j}" data-k="${key}" type="text" inputmode="${key === 'w' ? 'decimal' : 'numeric'}" maxlength="5" autocomplete="off" value="${String(val).replace(/[^0-9.]/g, '')}" placeholder="${key === 'w' ? 'вес' : '0'}" aria-label="${key === 'w' ? 'Вес, кг' : 'Повторения'}" style="${EXIN_STY};width:48px"><i style="font-size:11px;opacity:.7;font-style:normal">${key === 'w' ? 'кг' : 'пов.'}</i></span><button class="sh-sq sm" data-act="dset" data-id="${w.id}" data-e="${i}" data-s="${j}" data-k="${key}" data-d="1">+</button></span>`;
       menu = `<div class="sh-dmenu">` + e.sets.map((z, j) => { if (z.type !== 'w') k++; return `<div class="sh-dset"><div class="sh-row sh-sb"><span class="sh-lbl" style="margin:0">${(z.type === 'w' ? 'Разминка' : 'Подход ' + k) + (z.sec ? ' · ' + fmtT(z.sec) : '')}</span><button class="sh-dchk sm${z.done ? ' on' : ''}" data-act="dtog" data-id="${w.id}" data-e="${i}" data-s="${j}" aria-label="Подход выполнен">${z.done ? chkI(16) : ''}</button></div><div class="sh-row sh-sb" style="margin-top:6px">${st(j, 'w', num(z.weight) ? num(z.weight) + ' кг' : 'вес')}${st(j, 'r', Math.round(num(z.reps)) + ' пов.')}</div></div>`; }).join('') + `<div style="display:flex;justify-content:center;margin:8px 0 2px"><button data-act="dsadd" data-id="${w.id}" data-e="${i}" title="Добавить подход" aria-label="Добавить подход" style="width:34px;height:34px;border-radius:50%;border:1.5px dashed rgba(184,255,44,.55);color:var(--lime);background:rgba(184,255,44,.08);display:inline-flex;align-items:center;justify-content:center;padding:0"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div></div>`;
     }
     return `<div class="sh-dxw" data-dxw="${w.id}" data-dxi="${i}" style="display:flex;align-items:flex-start;gap:8px"><div class="sh-dx${done ? ' ok' : ''}" style="flex:1;min-width:0;border-left:4px solid ${gc(e.muscles[0])};position:relative"><div class="sh-row sh-sb sh-dhead" data-act="dopen" data-swk="d|${w.id}|${i}" data-id="${w.id}" data-e="${i}" style="gap:8px;cursor:pointer;${SWSTY}"><div style="min-width:0;flex:1"><div class="sh-h" style="font-size:16px">${esc(e.name)}</div><div class="sh-mu">${gtxt(e.muscles[0])} · ${ns.length} × ${r}${wt ? ' · ' + wt + ' кг' : ''}</div></div><span class="sh-row" style="gap:6px;flex:none">${infoBtn('d|' + w.id + '|' + i)}<button class="sh-dchk${done ? ' on' : ''}" data-act="dchk" data-id="${w.id}" data-e="${i}" aria-label="Упражнение выполнено" style="display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;${doneN && !done ? 'color:#cfd6da' : ''}">${doneN || ''}</button></span></div>${xt}${infoPanel(e.name, e.muscles[0], 'd|' + w.id + '|' + i)}${menu}</div>${swActD('d|' + w.id + '|' + i)}</div>`;
@@ -1461,6 +1490,7 @@ function onClick(ev) {
 function onInput(ev) {
   const t = ev.target;
   if (t.matches('[data-aq]')) { ui.aq = t.value; const l = root.querySelector('[data-alist]'), r = root.querySelector('[data-arest]'); if (l) l.innerHTML = acHtml(); if (r) r.style.display = ui.aq.trim() ? 'none' : ''; return; }
+  if (t.matches('[data-exin]')) { exinApply(t); return; }
   if (t.matches('[data-cfgin]')) { const k = t.dataset.k; let s = t.value.replace(/\D/g, '').slice(0, 3); if (ui.cfg && s !== '') { const v = Math.min(k === 'sets' ? 99 : 999, Math.max(k === 'w' ? 0 : 1, parseInt(s, 10))); ui.cfg[k] = v; if (String(v) !== s) s = String(v); } if (t.value !== s) t.value = s; return; }
   if (t.matches('[data-xname]')) { if (ui.xtpl) ui.xtpl.title = t.value; return; }
   if (t.matches('[data-xdate]')) { if (ui.xtpl && /^\d{4}-\d{2}-\d{2}$/.test(t.value)) { if (t.value < todayS()) toast2('На прошедшую дату добавить нельзя'); else ui.xtpl.date = t.value; paint(true); } return; }
@@ -1482,7 +1512,7 @@ function mount() {
   if (!root) {
     root = document.createElement('div'); root.id = 'sport-hub';
     root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('submit', onSubmit);
-    root.addEventListener('touchstart', swStart, {passive:true}); root.addEventListener('touchmove', swMove, {passive:true}); root.addEventListener('touchend', swEnd, {passive:true}); root.addEventListener('touchcancel', swEnd, {passive:true}); root.addEventListener('touchmove', ev => { if (swG && swG.mode === 'drag' && ev.cancelable) ev.preventDefault(); }, {passive:false}); root.addEventListener('scroll', pvScroll, true); window.addEventListener('scroll', pvScroll, {passive:true}); root.addEventListener('focusin', cfgFocusIn); root.addEventListener('focusout', cfgFocusOut); root.addEventListener('keydown', cfgKey);
+    root.addEventListener('touchstart', swStart, {passive:true}); root.addEventListener('touchmove', swMove, {passive:true}); root.addEventListener('touchend', swEnd, {passive:true}); root.addEventListener('touchcancel', swEnd, {passive:true}); root.addEventListener('touchmove', ev => { if (swG && swG.mode === 'drag' && ev.cancelable) ev.preventDefault(); }, {passive:false}); root.addEventListener('scroll', pvScroll, true); window.addEventListener('scroll', pvScroll, {passive:true}); root.addEventListener('focusin', cfgFocusIn); root.addEventListener('focusout', cfgFocusOut); root.addEventListener('focusout', exinFocusOut); root.addEventListener('keydown', cfgKey); root.addEventListener('keydown', exinKey);
   }
   if (!sec.contains(root)) { sec.append(root); wasVisible = false; }
   const dnow = selDay(); const chg = lastDay && lastDay !== dnow; lastDay = dnow;
