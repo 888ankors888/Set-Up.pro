@@ -1,7 +1,8 @@
 /* Set-Up.pro: разделы и фильтры «Спорт» по спортивной анкете v2. Не меняет sport-hub.js: сужает SportCatalog.categories,
    подмешивает фильтры в SportCatalog.query и дорисовывает панель фильтров, кнопку «＋» и кнопку «Все».
-   Окно «Добавить тренировку» закреплено вверху и имеет фиксированную высоту; при прокрутке закреплены поиск, ряд «Программы / Упражнения»
-   и шапка с направлениями и мышцами; их фон — один непрерывный мягкий тёмно-зелёный градиент с тонкими разделителями.
+   Окно «Добавить тренировку» закреплено вверху и имеет фиксированную высоту; шапка с заголовком и датой перенесена внутрь прокручиваемой области и уходит вверх,
+   а при прокрутке закреплены поиск, ряд «Программы / Упражнения» и шапка с направлениями и мышцами; весь этот блок —
+   один непрерывный мягкий тёмно-зелёный градиент с тонкими разделителями.
    Аватар (#av-head) скрыт, пока окно открыто. Панель фильтров свёрнута по умолчанию, открывается кнопкой настроек
    (data-act="catfo" в «Упражнениях», data-ss-gear в «Программах»; состояние фильтров и панель общие) и сама закрывается
    при прокрутке или нажатии на упражнение. */
@@ -33,7 +34,7 @@ function start() {
     '#sport-hub .sh-modal.sh-addm{align-items:flex-start!important;padding-top:max(10px,env(safe-area-inset-top))!important}' +
     '#sport-hub .sh-adds{height:min(760px,calc(100dvh - 24px))!important;max-height:none!important}' +
     '#sport-hub .sh-abody{padding-top:0!important}' +
-    '#sport-hub .sh-adds .sh-ahead{padding-bottom:0!important}' +
+    '#sport-hub .sh-adds .ss-ahead{margin:0 -20px!important;padding:16px 20px 10px!important;border-bottom:1px solid rgba(120,200,150,.16)}' +
     '#sport-hub .ss-pin-search{position:sticky!important;top:0;z-index:8;background:#163a2b;margin:0 -20px;padding:10px 20px 8px;border-bottom:1px solid rgba(120,200,150,.16)}' +
     '#sport-hub .ss-pin-row{position:sticky!important;z-index:7;background:#133425;margin:0 -20px!important;padding:8px 20px 8px!important;border-bottom:1px solid rgba(120,200,150,.16)}' +
     '#sport-hub [data-arest] div[style*="sticky"]:not(.ss-pin-row){background:#0f2b1e!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding-top:8px!important;padding-bottom:8px!important;margin-top:0!important;border-bottom:1px solid rgba(120,200,150,.3);box-shadow:0 8px 10px -9px rgba(0,0,0,.7)}' +
@@ -170,8 +171,11 @@ function start() {
   }
   const mix = t => 'rgb(' + GREEN_TOP.map((v, i) => Math.round(v + (GREEN_BOTTOM[i] - v) * t)).join(',') + ')';
   function pinLayout() {
-    const body = document.querySelector('.sh-adds .sh-abody');
+    const sheet = document.querySelector('.sh-adds');
+    const body = sheet && sheet.querySelector('.sh-abody');
     if (!body) return;
+    const ahead = sheet.querySelector('.sh-ahead');
+    if (ahead && ahead.parentElement !== body) { body.insertBefore(ahead, body.firstChild); ahead.classList.add('ss-ahead'); }
     const inp = body.querySelector('input[data-aq]'), sw = inp && inp.parentElement;
     if (sw && !sw.classList.contains('ss-pin-search')) sw.classList.add('ss-pin-search');
     const h1 = sw ? sw.offsetHeight : 0;
@@ -179,6 +183,8 @@ function start() {
     const row = rest && rest.firstElementChild;
     let h2 = 0;
     const pinned = [];
+    const head = body.firstElementChild;
+    if (head && head.classList.contains('ss-ahead')) pinned.push(head);
     if (sw) pinned.push(sw);
     if (row && row.classList.contains('sh-row')) {
       row.classList.add('ss-pin-row');
@@ -247,7 +253,7 @@ function start() {
 
   document.addEventListener('click', ev => {
     const tg = ev.target;
-    if (panelOpen && tg && tg.closest && tg.closest('.sh-abody') && !tg.closest('#ss-filters') && !tg.closest('div[style*="sticky"]') && !tg.closest('.ss-pin-search') && !tg.closest('.ss-pin-row')) closePanel();
+    if (panelOpen && tg && tg.closest && tg.closest('.sh-abody') && !tg.closest('#ss-filters') && !tg.closest('div[style*="sticky"]') && !tg.closest('.ss-pin-search') && !tg.closest('.ss-pin-row') && !tg.closest('.ss-ahead')) closePanel();
     const t = tg.closest && tg.closest('[data-ss-f],[data-ss-add],[data-ss-reset],[data-ss-acc],[data-ss-ptab],[data-ss-gear],[data-act="catfo"]');
     if (!t) return;
     ev.preventDefault(); ev.stopPropagation();
