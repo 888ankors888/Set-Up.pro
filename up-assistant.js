@@ -1,5 +1,6 @@
 /* Помощник: кнопка «Помощник» в шапке страницы «Чат» (#setup-chat-page) и в окне Up (#ff-sheet) открывает чат-бота.
-   Он знает, где что лежит, открывает нужный раздел и понимает команды (текстом или голосом), например «записать завтрак овсянка». Работает без сервера. */
+   Он знает, где что лежит, открывает нужный раздел, понимает команды (текстом или голосом), например «записать завтрак овсянка»,
+   и запускает пошаговое обучение (движок из first-run.js по ключу localStorage setup_onboard). Работает без сервера. */
 (() => {
 'use strict';
 if (window.__upAssistant) return;
@@ -24,6 +25,7 @@ const SEND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 const css = document.createElement('style');
 css.id = 'up-assistant-css';
 css.textContent = [
+  '.fr-help{display:none!important}',
   '.as-open{flex:none;height:40px;padding:0 14px 0 10px;border-radius:999px;border:1.5px solid rgba(198,248,92,.6);background:rgba(198,248,92,.1);color:#c6f85c;display:flex;align-items:center;gap:6px;font:700 13px system-ui,sans-serif;cursor:pointer}',
   '.as-open svg{width:20px;height:20px}',
   '#ff-sheet .as-open{position:absolute;top:12px;right:16px;z-index:6}',
@@ -106,6 +108,52 @@ async function goNav(n, t) {
   return 'Открываю: ' + n.name + '.';
 }
 
+/* ---------- обучение ---------- */
+const ONB = 'setup_onboard';
+const SECTIONS = [
+  { k: 'goals', name: 'Мои данные', re: /данны|анкет|цел[иь]|профил/ },
+  { k: 'sport', name: 'Спорт', re: /спорт|тренир|упражн/ },
+  { k: 'eat', name: 'Питание', re: /питани|ед[ауы]|дневник|калори|пищ|завтрак|обед|ужин/ },
+  { k: 'habits', name: 'Привычки', re: /привыч|трекер/ },
+  { k: 'report', name: 'Отчёты', re: /отч/ },
+  { k: 'profile', name: 'Настройки', re: /настрой|напомин|резерв/ }
+];
+const TOUR_TAB = { goals: 'goals', sport: 'sport', eat: 'diary', habits: 'habits', report: 'report', profile: 'profile' };
+const TOUR_NAV = { sport: 'sport', eat: 'eat', habits: 'tracker' };
+const secOf = t => SECTIONS.find(s => s.re.test(t));
+let awaiting = null;
+async function launchTour(state, key) {
+  awaiting = null;
+  paintChips(CHIPS);
+  try { localStorage.setItem(ONB, state); } catch (e) {}
+  closeUp();
+  closePanel();
+  await sleep(150);
+  const d = TOUR_NAV[key];
+  const b = d && document.querySelector('[data-setup-destination="' + d + '"]');
+  if (b) b.click();
+  else {
+    const any = document.querySelector('#nav [data-setup-destination="eat"]');
+    if (chatPage() && !chatPage().hidden && any) { any.click(); await sleep(250); }
+    try { tab = TOUR_TAB[key]; if (typeof render === 'function') render(); window.scrollTo(0, 0); } catch (e) {}
+  }
+}
+async function startTour(sec) {
+  await launchTour('step:' + sec.k + ':0:h', sec.k);
+  say('Обучение: ' + sec.name + '. Следуйте подсказкам на экране');
+  return 'Запускаю обучение по разделу «' + sec.name + '».';
+}
+async function startFullTour() {
+  await launchTour('step:goals:0:m', 'goals');
+  say('Обучение по всем разделам: начинаем с «Мои данные»');
+  return 'Запускаю обучение по всем разделам: начнём с «Мои данные».';
+}
+function askTour() {
+  awaiting = 'tour';
+  paintChips(SECTIONS.map(s => s.name).concat('Все разделы'));
+  return 'В каком разделе вы хотите пройти обучение?\n• Мои данные (анкета)\n• Спорт\n• Питание\n• Привычки\n• Отчёты\n• Настройки\nИли скажите «все разделы»: пройдём по порядку.';
+}
+
 /* ---------- запись приёма пищи ---------- */
 const mealOf = t => /завтрак/.test(t) ? 'Завтрак' : /обед/.test(t) ? 'Обед' : /ужин/.test(t) ? 'Ужин' : /перекус|полдник|перекуш|снэк/.test(t) ? 'Перекус' : null;
 const STOP_STEM = ['завтрак', 'обед', 'ужин', 'перекус', 'полдник', 'перекуш', 'снэк', 'запис', 'добав', 'внес', 'занес', 'съел', 'поел', 'кушал', 'кушала', 'выпил', 'открой', 'открыт', 'режим', 'прием', 'приём', 'пищи', 'пожалуйста', 'мне'];
@@ -134,7 +182,7 @@ async function recordMeal(meal, t) {
 const FAQ = [
   { k: /голос|диктов|микрофон|говорить/, a: 'Голосовой ввод: долгое нажатие на кнопку «Завтрак», «Обед», «Ужин» или «Перекус» открывает окно и сразу слушает. В строках поиска блюд и упражнений есть кнопка микрофона. Здесь, в помощнике, тоже можно нажать микрофон и сказать команду.' },
   { k: /опечат|ошиб|не наход|не ищет|поиск/, a: 'Если блюдо не найдено, система покажет «Возможно, вы искали»: она исправляет опечатки, раскладку и подбирает похожие слова, например «картошка» → «картофель».' },
-  { k: /что умеешь|помощ|как пользов|с чего начать|начать/, a: 'Я подскажу, где что находится, и открою нужный раздел. Попробуйте: «записать завтрак овсянка», «открой отчёты», «добавить тренировку», «где вода», «мои данные». Команду можно надиктовать.' },
+  { k: /что умеешь|помощ|как пользов|с чего начать|начать/, a: 'Я подскажу, где что находится, открою нужный раздел и проведу обучение. Попробуйте: «пройти обучение», «записать завтрак овсянка», «открой отчёты», «добавить тренировку», «где вода», «мои данные». Команду можно надиктовать.' },
   { k: /фото|штрих|избран|способ|как добав|как запис/, a: 'В окне «Добавить» под строкой поиска есть четыре способа: каталог, избранное, распознавание по фото и сканер штрихкода. Чтобы открыть его, нажмите на нужный приём пищи в дневнике или скажите «записать обед».' },
   { k: /чат up|что такое up|друз/, a: 'Up — это друзья и переписка. Тап по другу открывает чат, в меню «+» внутри чата есть просмотр аккаунта друга (если он открыл доступ). Отправка фото и видео пока не поддерживается сервером.' }
 ];
@@ -142,6 +190,15 @@ const FAQ = [
 async function process(text) {
   const t = norm(text);
   if (!t) return '';
+  const tour = /обуч|туториал|урок|инструкц|научи/.test(t);
+  if (awaiting === 'tour' || tour) {
+    const sec = secOf(t);
+    if (/все раздел|всех|весь|целиком|по порядку|с начала/.test(t) || t === 'все') return startFullTour();
+    if (sec) return startTour(sec);
+    if (tour) return askTour();
+    awaiting = null;
+    paintChips(CHIPS);
+  }
   const meal = mealOf(t);
   const isQ = /^(как|где|что|почему|зачем|какой|какая|какие|можно ли|расскажи|помоги|подскажи)/.test(t) || t.includes('?');
   if (meal && !isQ) return recordMeal(meal, t);
@@ -151,12 +208,19 @@ async function process(text) {
   if (faq) return faq.a;
   if (meal) return 'Чтобы записать приём пищи, скажите «записать ' + meal.toLowerCase() + ' блюдо» или нажмите кнопку «' + meal + '» в дневнике.';
   if (nav) return goNav(nav, t);
-  return 'Не понял запрос. Можно сказать: «записать завтрак овсянка», «открой отчёты», «где вода», «добавить тренировку» или «как работает голосовой ввод».';
+  return 'Не понял запрос. Можно сказать: «пройти обучение», «записать завтрак овсянка», «открой отчёты», «где вода», «добавить тренировку» или «как работает голосовой ввод».';
 }
 
 /* ---------- интерфейс ---------- */
-const GREET = 'Привет! Я помощник Set-Up: подскажу, где что находится, и открою нужный раздел. Например, скажите «записать завтрак овсянка» или «открой отчёты».';
-const CHIPS = ['Записать завтрак', 'Где отчёты?', 'Добавить тренировку', 'Где вода?', 'Как работает голосовой ввод?'];
+const GREET = 'Привет! Я помощник Set-Up: подскажу, где что находится, открою нужный раздел и проведу обучение. Скажите «пройти обучение», «записать завтрак овсянка» или «открой отчёты».';
+const CHIPS = ['Пройти обучение', 'Записать завтрак', 'Где отчёты?', 'Добавить тренировку', 'Где вода?', 'Как работает голосовой ввод?'];
+let chipsNow = CHIPS;
+const chipsHtml = () => chipsNow.map(c => '<button type="button" data-c="' + E(c) + '">' + E(c) + '</button>').join('');
+function paintChips(list) {
+  chipsNow = list;
+  const c = document.querySelector('#as-panel .as-c');
+  if (c) c.innerHTML = chipsHtml();
+}
 let rec = null;
 const msgsEl = () => document.querySelector('#as-panel .as-m');
 function paintMsgs() {
@@ -196,7 +260,7 @@ function openPanel(host) {
   if (!host || document.getElementById('as-panel')) return;
   const p = document.createElement('div');
   p.id = 'as-panel';
-  p.innerHTML = '<div class="as-h">' + BOT + '<b>Помощник</b><button type="button" class="as-x" aria-label="Закрыть">×</button></div><div class="as-m" aria-live="polite"></div><div class="as-c">' + CHIPS.map(c => '<button type="button" data-c="' + E(c) + '">' + E(c) + '</button>').join('') + '</div><form class="as-f"><button type="button" class="as-mic" aria-label="Голосовой ввод">' + MIC + '</button><input type="text" autocomplete="off" enterkeyhint="send" placeholder="Напишите или надиктуйте команду"><button type="submit" aria-label="Отправить">' + SEND + '</button></form>';
+  p.innerHTML = '<div class="as-h">' + BOT + '<b>Помощник</b><button type="button" class="as-x" aria-label="Закрыть">×</button></div><div class="as-m" aria-live="polite"></div><div class="as-c">' + chipsHtml() + '</div><form class="as-f"><button type="button" class="as-mic" aria-label="Голосовой ввод">' + MIC + '</button><input type="text" autocomplete="off" enterkeyhint="send" placeholder="Напишите или надиктуйте команду"><button type="submit" aria-label="Отправить">' + SEND + '</button></form>';
   host.append(p);
   const input = p.querySelector('input'), mic = p.querySelector('.as-mic');
   p.querySelector('.as-x').onclick = closePanel;
