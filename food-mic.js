@@ -3,6 +3,7 @@
 'use strict';
 if (!document.getElementById('voice-autostop-js')) { const s = document.createElement('script'); s.id = 'voice-autostop-js'; s.src = 'voice-autostop.js?v=1'; document.head.appendChild(s); }
 if (!document.getElementById('food-alt-js')) { const s = document.createElement('script'); s.id = 'food-alt-js'; s.src = 'food-alt-search.js?v=1'; document.head.appendChild(s); }
+if (!document.getElementById('mic-rec-fx-js')) { const s = document.createElement('script'); s.id = 'mic-rec-fx-js'; s.src = 'mic-rec-fx.js?v=1'; document.head.appendChild(s); }
 if (!document.getElementById('up-assistant-js')) { const s = document.createElement('script'); s.id = 'up-assistant-js'; s.src = 'up-assistant.js?v=2'; document.head.appendChild(s); }
 if (window.__foodMic) return;
 window.__foodMic = true;
