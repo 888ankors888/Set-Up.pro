@@ -1,5 +1,5 @@
-/* Помощник в окне Up: кнопка «Помощник» открывает чат-бота. Он знает, где что лежит, открывает нужный раздел
-   и понимает команды (текстом или голосом), например «записать завтрак овсянка». Работает без сервера. */
+/* Помощник: кнопка «Помощник» в шапке страницы «Чат» (#setup-chat-page) и в окне Up (#ff-sheet) открывает чат-бота.
+   Он знает, где что лежит, открывает нужный раздел и понимает команды (текстом или голосом), например «записать завтрак овсянка». Работает без сервера. */
 (() => {
 'use strict';
 if (window.__upAssistant) return;
@@ -14,6 +14,7 @@ let log = [];
 try { log = JSON.parse(sessionStorage.getItem(KEY) || '[]'); } catch (e) { log = []; }
 const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(log.slice(-40))); } catch (e) {} };
 const sheet = () => document.getElementById('ff-sheet');
+const chatPage = () => document.getElementById('setup-chat-page');
 const closeUp = () => { const d = sheet(); if (d && d.open) { try { d.close(); } catch (e) {} } };
 const nowMeal = () => { const h = new Date().getHours(); return h < 11 ? 'Завтрак' : h < 16 ? 'Обед' : h < 21 ? 'Ужин' : 'Перекус'; };
 
@@ -23,8 +24,10 @@ const SEND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 const css = document.createElement('style');
 css.id = 'up-assistant-css';
 css.textContent = [
-  '#ff-sheet .as-open{position:absolute;top:12px;right:16px;z-index:6;height:40px;padding:0 14px 0 10px;border-radius:999px;border:1.5px solid rgba(198,248,92,.6);background:rgba(198,248,92,.1);color:#c6f85c;display:flex;align-items:center;gap:6px;font:700 13px system-ui,sans-serif;cursor:pointer}',
-  '#ff-sheet .as-open svg{width:20px;height:20px}',
+  '.as-open{flex:none;height:40px;padding:0 14px 0 10px;border-radius:999px;border:1.5px solid rgba(198,248,92,.6);background:rgba(198,248,92,.1);color:#c6f85c;display:flex;align-items:center;gap:6px;font:700 13px system-ui,sans-serif;cursor:pointer}',
+  '.as-open svg{width:20px;height:20px}',
+  '#ff-sheet .as-open{position:absolute;top:12px;right:16px;z-index:6}',
+  '#setup-chat-page .sc-head .as-open{position:static}',
   '#as-panel{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;background:#081713;border-radius:inherit;color:#eef7f2;font:14px/1.45 system-ui,sans-serif}',
   '#as-panel .as-h{flex:none;display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid rgba(178,232,207,.16)}',
   '#as-panel .as-h svg{width:24px;height:24px;color:#c6f85c}',
@@ -53,7 +56,7 @@ const navLabels = () => Array.from(document.querySelectorAll('#nav button')).map
 const curTab = () => { try { return tab; } catch (e) { return null; } };
 async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = fn(); if (v) return v; await sleep(80); } return null; }
 async function toDiary() {
-  if (curTab() === 'diary' && document.getElementById('meal-picker')) return true;
+  if (curTab() === 'diary' && document.getElementById('meal-picker') && !(chatPage() && !chatPage().hidden)) return true;
   const b = findNav(/дневник|питани|еда|food|diary/i);
   if (b) b.click(); else { try { tab = 'diary'; render(); } catch (e) {} }
   return !!(await waitFor(() => document.getElementById('meal-picker'), 3500));
@@ -80,7 +83,7 @@ const NAV = [
 ];
 const matchNav = t => NAV.find(n => n.re.test(t));
 async function goNav(n, t) {
-  if (n.here) return 'Вы уже в чате Up: здесь список друзей и переписка.';
+  if (n.here) return 'Вы уже в чате: здесь друзья и переписка.';
   closeUp();
   await sleep(150);
   if (n.special === 'catalog') {
@@ -189,13 +192,12 @@ function toggleRec(btn, input) {
   try { r.start(); } catch (e) { rec = null; }
 }
 function closePanel() { stopRec(); const p = document.getElementById('as-panel'); if (p) p.remove(); }
-function openPanel() {
-  const d = sheet();
-  if (!d || document.getElementById('as-panel')) return;
+function openPanel(host) {
+  if (!host || document.getElementById('as-panel')) return;
   const p = document.createElement('div');
   p.id = 'as-panel';
   p.innerHTML = '<div class="as-h">' + BOT + '<b>Помощник</b><button type="button" class="as-x" aria-label="Закрыть">×</button></div><div class="as-m" aria-live="polite"></div><div class="as-c">' + CHIPS.map(c => '<button type="button" data-c="' + E(c) + '">' + E(c) + '</button>').join('') + '</div><form class="as-f"><button type="button" class="as-mic" aria-label="Голосовой ввод">' + MIC + '</button><input type="text" autocomplete="off" enterkeyhint="send" placeholder="Напишите или надиктуйте команду"><button type="submit" aria-label="Отправить">' + SEND + '</button></form>';
-  d.append(p);
+  host.append(p);
   const input = p.querySelector('input'), mic = p.querySelector('.as-mic');
   p.querySelector('.as-x').onclick = closePanel;
   p.querySelector('.as-c').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (b) send(b.dataset.c); });
@@ -206,31 +208,43 @@ function openPanel() {
   paintMsgs();
 }
 window.addEventListener('click', e => {
-  const b = e.target && e.target.closest && e.target.closest('#ff-sheet .as-open');
+  const b = e.target && e.target.closest && e.target.closest('.as-open');
   if (!b) return;
   e.preventDefault();
   e.stopPropagation();
   e.stopImmediatePropagation();
-  openPanel();
+  openPanel(b.closest('#setup-chat-page, #ff-sheet'));
 }, true);
 let q = false;
+const makeBtn = () => {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'as-open';
+  btn.setAttribute('aria-label', 'Помощник');
+  btn.innerHTML = BOT + 'Помощник';
+  return btn;
+};
 function sync() {
   q = false;
   const d = sheet();
-  let btn = d ? d.querySelector('.as-open') : null;
-  const show = !!(d && d.open && document.getElementById('fd-list') && !document.getElementById('fd-cin'));
-  if (!d || !d.open) closePanel();
-  if (!show) { if (btn) btn.remove(); return; }
-  if (!btn) {
-    btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'as-open';
-    btn.setAttribute('aria-label', 'Помощник');
-    btn.innerHTML = BOT + 'Помощник';
-    d.append(btn);
+  const sheetOn = !!(d && d.open && document.getElementById('fd-list') && !document.getElementById('fd-cin'));
+  const sb = d ? d.querySelector('.as-open') : null;
+  if (sheetOn && !sb) d.append(makeBtn());
+  if (!sheetOn && sb) sb.remove();
+  const cp = chatPage();
+  const head = cp && !cp.hidden ? cp.querySelector('.sc-head') : null;
+  const listOn = !!(head && cp.querySelector('#sc-q, .sc-empty'));
+  const cb = cp ? cp.querySelector('.as-open') : null;
+  if (listOn && !cb) head.append(makeBtn());
+  if (!listOn && cb) cb.remove();
+  const pnl = document.getElementById('as-panel');
+  if (pnl) {
+    const host = pnl.parentElement;
+    const alive = host && ((host.id === 'ff-sheet' && host.open) || (host.id === 'setup-chat-page' && !host.hidden));
+    if (!alive) closePanel();
   }
 }
 const sched = () => { if (!q) { q = true; requestAnimationFrame(sync); } };
-new MutationObserver(sched).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
+new MutationObserver(sched).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'hidden'] });
 sched();
 })();

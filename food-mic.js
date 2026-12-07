@@ -1,7 +1,7 @@
 /* Кнопка микрофона в строках поиска: блюда (#fam-input) и упражнения (input[data-aq]). Нажатие включает диктовку, повторное — останавливает. */
 (() => {
 'use strict';
-if (!document.getElementById('up-assistant-js')) { const s = document.createElement('script'); s.id = 'up-assistant-js'; s.src = 'up-assistant.js?v=1'; document.head.appendChild(s); }
+if (!document.getElementById('up-assistant-js')) { const s = document.createElement('script'); s.id = 'up-assistant-js'; s.src = 'up-assistant.js?v=2'; document.head.appendChild(s); }
 if (window.__foodMic) return;
 window.__foodMic = true;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
