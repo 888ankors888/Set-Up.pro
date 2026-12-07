@@ -1,6 +1,7 @@
-/* Помощник: в списке диалогов страницы «Чат» (#setup-chat-page) стоит строка «Помощник Set-Up», в окне Up (#ff-sheet) — кнопка. Они открывают чат-бота.
-   Долгое нажатие или двойной тап на кнопке «Чат» в нижнем меню включает голосовую команду: ответ и варианты показываются в облачке у кнопки.
-   Он знает, где что лежит, открывает нужный раздел, понимает команды (текстом или голосом), например «записать завтрак овсянка»,
+/* Помощник. Кнопка «Чат» в нижнем меню перерисована как шар с микрофоном: тап открывает чат с помощником,
+   долгое нажатие или двойной тап включают голосовую команду (облачко у кнопки). Сам чат с друзьями открывается из меню «+»
+   (food-quickmenu.js). В списке диалогов страницы «Чат» (#setup-chat-page) по-прежнему стоит строка «Помощник Set-Up», в окне Up (#ff-sheet) — кнопка.
+   Помощник знает, где что лежит, открывает нужный раздел, понимает команды (текстом или голосом), например «записать завтрак овсянка»,
    и запускает пошаговое обучение (движок из first-run.js по ключу localStorage setup_onboard). Работает без сервера. */
 (() => {
 'use strict';
@@ -19,8 +20,10 @@ const sheet = () => document.getElementById('ff-sheet');
 const chatPage = () => document.getElementById('setup-chat-page');
 const closeUp = () => { const d = sheet(); if (d && d.open) { try { d.close(); } catch (e) {} } };
 const nowMeal = () => { const h = new Date().getHours(); return h < 11 ? 'Завтрак' : h < 16 ? 'Обед' : h < 21 ? 'Ужин' : 'Перекус'; };
+let acted = false;
 
 const MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>';
+const MICNAV = '<g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round"><rect x="216" y="130" width="80" height="150" rx="40" stroke-width="17"/><path d="M 168 250 Q 168 340 256 340 Q 344 340 344 250" stroke-width="17"/><path d="M 256 340 L 256 388" stroke-width="15"/><path d="M 208 388 L 304 388" stroke-width="15"/></g>';
 const BOT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="4"/><path d="M12 4v4"/><circle cx="9" cy="13" r="1"/><circle cx="15" cy="13" r="1"/><path d="M9.5 16.5h5"/></svg>';
 const SEND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>';
 const css = document.createElement('style');
@@ -28,6 +31,7 @@ css.id = 'up-assistant-css';
 css.textContent = [
   '.fr-help{display:none!important}',
   '#nav .setup-chat-trigger{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}',
+  '#nav .setup-chat-badge{display:none!important}',
   '.as-open:not(.as-row){flex:none;height:40px;padding:0 14px 0 10px;border-radius:999px;border:1.5px solid rgba(198,248,92,.6);background:rgba(198,248,92,.1);color:#c6f85c;display:flex;align-items:center;gap:6px;font:700 13px system-ui,sans-serif;cursor:pointer}',
   '.as-open:not(.as-row) svg{width:20px;height:20px}',
   '#ff-sheet .as-open{position:absolute;top:12px;right:16px;z-index:6}',
@@ -35,6 +39,7 @@ css.textContent = [
   '#setup-chat-page .as-row .sc-av{background:rgba(198,248,92,.12);border-color:rgba(198,248,92,.5);color:#c6f85c}',
   '#setup-chat-page .as-row .sc-av svg{width:24px;height:24px}',
   '#as-panel{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;background:#081713;border-radius:inherit;color:#eef7f2;font:14px/1.45 system-ui,sans-serif}',
+  '#as-panel.as-fixed{position:fixed;left:0;right:0;top:0;bottom:var(--as-bottom,0px);inset:0 0 var(--as-bottom,0px) 0;z-index:9990;border-radius:0}',
   '#as-panel .as-h{flex:none;display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid rgba(178,232,207,.16)}',
   '#as-panel .as-h svg{width:24px;height:24px;color:#c6f85c}',
   '#as-panel .as-h b{flex:1;font-size:16px}',
@@ -46,7 +51,7 @@ css.textContent = [
   '#as-panel .as-c{flex:none;display:flex;gap:6px;overflow-x:auto;padding:0 16px 8px}',
   '#as-panel .as-c button{flex:none;padding:7px 12px;border-radius:999px;border:1px solid rgba(198,248,92,.35);background:#112d25;color:#c6f85c;font:600 12.5px system-ui,sans-serif;cursor:pointer}',
   '#as-panel .as-f{flex:none;display:flex;align-items:center;gap:8px;padding:8px 16px calc(env(safe-area-inset-bottom,0px) + 16px)}',
-  '#setup-chat-page #as-panel .as-f{padding-bottom:40px}',
+  '#setup-chat-page #as-panel .as-f,#as-panel.as-fixed .as-f{padding-bottom:40px}',
   '#as-panel .as-f input{flex:1;min-width:0;height:44px;padding:0 14px;border-radius:22px;border:1px solid rgba(178,232,207,.2);background:#0f2821;color:#eef7f2;font-size:16px;outline:0}',
   '#as-panel .as-f input:focus{border-color:#c6f85c}',
   '#as-panel .as-f button{flex:none;width:44px;height:44px;border-radius:50%;border:0;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;background:#c6f85c;color:#0a1914}',
@@ -94,11 +99,20 @@ const NAV = [
   { id: 'catalog', name: 'Каталог продуктов', re: /каталог|продукты|избранн/, special: 'catalog' },
   { id: 'water', name: 'Вода', re: /вод[ауые]|водный/, qm: /вод/i },
   { id: 'scan', name: 'Сканер штрихкода', re: /сканер|штрих/, qm: /сканер/i },
-  { id: 'up', name: 'Чат Up', re: /друз|чат|\bup\b|ап\b|перепис/, here: true }
+  { id: 'up', name: 'Чат с друзьями', re: /друз|чат|\bup\b|ап\b|перепис/, chat: true }
 ];
 const matchNav = t => NAV.find(n => n.re.test(t));
 async function goNav(n, t) {
-  if (n.here) return 'Вы уже в чате: здесь друзья и переписка.';
+  acted = true;
+  if (n.chat) {
+    closeUp();
+    await sleep(150);
+    const c = document.querySelector('#nav .setup-chat-trigger');
+    if (!c) return 'Чат открывается из меню «+»: нажмите «+» и выберите «Чат».';
+    window.__openChatNow = true;
+    try { c.click(); } finally { window.__openChatNow = false; }
+    return 'Открываю чат с друзьями.';
+  }
   closeUp();
   await sleep(150);
   if (n.special === 'catalog') {
@@ -136,6 +150,7 @@ const TOUR_NAV = { sport: 'sport', eat: 'eat', habits: 'tracker' };
 const secOf = t => SECTIONS.find(s => s.re.test(t));
 let awaiting = null;
 async function launchTour(state, key) {
+  acted = true;
   awaiting = null;
   paintChips(CHIPS);
   try { localStorage.setItem(ONB, state); } catch (e) {}
@@ -175,6 +190,7 @@ function dishOf(t) {
   return t.split(' ').filter(w => w && !STOP_WORD.has(w) && !STOP_STEM.some(s => w.startsWith(s))).join(' ').replace(/[.,!?]+$/g, '').trim();
 }
 async function recordMeal(meal, t) {
+  acted = true;
   const dish = dishOf(t);
   closeUp();
   await sleep(150);
@@ -193,11 +209,11 @@ async function recordMeal(meal, t) {
 
 /* ---------- справка ---------- */
 const FAQ = [
-  { k: /голос|диктов|микрофон|говорить/, a: 'Голосовой ввод: долгое нажатие на кнопку «Завтрак», «Обед», «Ужин» или «Перекус» открывает окно и сразу слушает. Долгое нажатие или двойной тап на кнопке «Чат» в меню включает голосовую команду помощнику. В строках поиска блюд и упражнений есть кнопка микрофона.' },
+  { k: /голос|диктов|микрофон|говорить/, a: 'Голосовой ввод: долгое нажатие на кнопку «Завтрак», «Обед», «Ужин» или «Перекус» открывает окно и сразу слушает. Долгое нажатие или двойной тап на шаре с микрофоном в меню включает голосовую команду помощнику, обычный тап открывает чат с помощником. В строках поиска блюд и упражнений есть кнопка микрофона.' },
   { k: /опечат|ошиб|не наход|не ищет|поиск/, a: 'Если блюдо не найдено, система покажет «Возможно, вы искали»: она исправляет опечатки, раскладку и подбирает похожие слова, например «картошка» → «картофель».' },
   { k: /что умеешь|помощ|как пользов|с чего начать|начать/, a: 'Я подскажу, где что находится, открою нужный раздел и проведу обучение. Попробуйте: «пройти обучение», «записать завтрак овсянка», «открой отчёты», «добавить тренировку», «где вода», «мои данные». Команду можно надиктовать.' },
   { k: /фото|штрих|избран|способ|как добав|как запис/, a: 'В окне «Добавить» под строкой поиска есть четыре способа: каталог, избранное, распознавание по фото и сканер штрихкода. Чтобы открыть его, нажмите на нужный приём пищи в дневнике или скажите «записать обед».' },
-  { k: /чат up|что такое up|друз/, a: 'Up — это друзья и переписка. Тап по другу открывает чат, в меню «+» внутри чата есть просмотр аккаунта друга (если он открыл доступ). Отправка фото и видео пока не поддерживается сервером.' }
+  { k: /чат up|что такое up|друз/, a: 'Up — это друзья и переписка. Чат открывается из меню «+» (плитка «Чат»). Тап по другу открывает переписку. Отправка фото и видео пока не поддерживается сервером.' }
 ];
 
 async function process(text) {
@@ -248,9 +264,15 @@ async function send(text) {
   const v = String(text || '').trim();
   if (!v || busy) return;
   busy = true;
+  acted = false;
   push('u', v);
   try { push('b', (await process(v)) || '…'); } catch (e) { push('b', 'Что-то пошло не так. Попробуйте ещё раз.'); }
   busy = false;
+  if (acted) {
+    acted = false;
+    const p = document.getElementById('as-panel');
+    if (p && p.classList.contains('as-fixed')) setTimeout(closePanel, 1300);
+  }
 }
 function stopRec() { if (rec) { try { rec.stop(); } catch (e) {} } }
 function toggleRec(btn, input) {
@@ -269,12 +291,23 @@ function toggleRec(btn, input) {
   try { r.start(); } catch (e) { rec = null; }
 }
 function closePanel() { stopRec(); const p = document.getElementById('as-panel'); if (p) p.remove(); }
+function setBottom() {
+  const p = document.getElementById('as-panel');
+  if (!p || !p.classList.contains('as-fixed')) return;
+  const nav = document.getElementById('nav');
+  let b = 0;
+  if (nav) { const r = nav.getBoundingClientRect(); if (r.height && r.top < window.innerHeight) b = Math.max(0, window.innerHeight - r.top); }
+  p.style.setProperty('--as-bottom', b + 'px');
+}
+window.addEventListener('resize', setBottom);
 function openPanel(host) {
   if (!host || document.getElementById('as-panel')) return;
   const p = document.createElement('div');
   p.id = 'as-panel';
+  if (host === document.body) p.classList.add('as-fixed');
   p.innerHTML = '<div class="as-h">' + BOT + '<b>Помощник</b><button type="button" class="as-x" aria-label="Закрыть">×</button></div><div class="as-m" aria-live="polite"></div><div class="as-c">' + chipsHtml() + '</div><form class="as-f"><input type="text" autocomplete="off" enterkeyhint="send" placeholder="Напишите или надиктуйте команду"><button type="button" class="as-mic" aria-label="Голосовой ввод">' + MIC + '</button><button type="submit" aria-label="Отправить">' + SEND + '</button></form>';
   host.append(p);
+  setBottom();
   const input = p.querySelector('input'), mic = p.querySelector('.as-mic');
   p.querySelector('.as-x').onclick = closePanel;
   p.querySelector('.as-c').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (b) send(b.dataset.c); });
@@ -293,7 +326,7 @@ window.addEventListener('click', e => {
   openPanel(b.closest('#setup-chat-page, #ff-sheet'));
 }, true);
 
-/* ---------- быстрый голос с кнопки «Чат» в меню: облачко у кнопки ---------- */
+/* ---------- быстрый голос с шара «микрофон» в меню: облачко у кнопки ---------- */
 let bubble = null, bubbleTm = 0, qrec = null, anchorBtn = null;
 const anchorEl = () => (anchorBtn && anchorBtn.isConnected) ? anchorBtn : document.querySelector('#nav .setup-chat-trigger');
 function bubbleHide() {
@@ -373,7 +406,13 @@ function quickVoice(btn) {
   };
   try { r.start(); } catch (e) { qrec = null; }
 }
-let lpT = 0, lpFired = false, lpAt = 0, tapT = 0, bypass = false, sx0 = 0, sy0 = 0;
+function toggleNavPanel() {
+  bubbleHide();
+  if (document.getElementById('as-panel')) { closePanel(); return; }
+  closeUp();
+  openPanel(document.body);
+}
+let lpT = 0, lpFired = false, lpAt = 0, tapT = 0, sx0 = 0, sy0 = 0;
 const chatBtn = e => e.target && e.target.closest && e.target.closest('#nav .setup-chat-trigger');
 window.addEventListener('pointerdown', e => {
   const b = chatBtn(e);
@@ -393,13 +432,24 @@ window.addEventListener('click', e => {
     if (bubble && !bubble.contains(e.target) && !qrec) bubbleHide();
     return;
   }
-  if (bypass) return;
+  if (window.__openChatNow) return;
   e.preventDefault();
   e.stopImmediatePropagation();
   if (lpFired && Date.now() - lpAt < 1500) { lpFired = false; return; }
   if (tapT) { clearTimeout(tapT); tapT = 0; quickVoice(b); return; }
-  tapT = setTimeout(() => { tapT = 0; bypass = true; try { b.click(); } finally { bypass = false; } }, 300);
+  tapT = setTimeout(() => { tapT = 0; toggleNavPanel(); }, 300);
 }, true);
+
+/* внешний вид кнопки в меню: вместо иконки чата — микрофон */
+function skinNav() {
+  const b = document.querySelector('#nav .setup-chat-trigger');
+  if (!b) return;
+  const s = b.querySelector('.setup-brand-icon');
+  if (s && s.getAttribute('data-mic') !== '1') { s.innerHTML = MICNAV; s.setAttribute('data-mic', '1'); }
+  const l = b.querySelector('.setup-brand-label');
+  if (l && l.textContent !== 'Голос') l.textContent = 'Голос';
+  if (b.getAttribute('aria-label') !== 'Помощник') b.setAttribute('aria-label', 'Помощник');
+}
 
 let q = false;
 const makeBtn = () => {
@@ -420,6 +470,7 @@ const makeRow = () => {
 };
 function sync() {
   q = false;
+  skinNav();
   const d = sheet();
   const sheetOn = !!(d && d.open && document.getElementById('fd-list') && !document.getElementById('fd-cin'));
   const sb = d ? d.querySelector('.as-open') : null;
@@ -437,8 +488,9 @@ function sync() {
   const pnl = document.getElementById('as-panel');
   if (pnl) {
     const host = pnl.parentElement;
-    const alive = host && ((host.id === 'ff-sheet' && host.open) || (host.id === 'setup-chat-page' && !host.hidden));
+    const alive = host && (host === document.body || (host.id === 'ff-sheet' && host.open) || (host.id === 'setup-chat-page' && !host.hidden));
     if (!alive) closePanel();
+    else setBottom();
   }
 }
 const sched = () => { if (!q) { q = true; requestAnimationFrame(sync); } };

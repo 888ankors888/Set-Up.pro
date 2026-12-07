@@ -1,9 +1,10 @@
-/* Быстрое меню «+» и окно добавления еды: перестановка плиток, кнопка «Каталог продуктов», в окне добавления каталог первым слева, без кнопки «Поиск через ИИ» и открыт сразу. */
+/* Быстрое меню «+» и окно добавления еды: перестановка плиток, кнопка «Каталог продуктов», кнопка «Чат» вместо счётчика воды, в окне добавления каталог первым слева, без кнопки «Поиск через ИИ» и открыт сразу. */
 (() => {
 'use strict';
 if (window.__foodQuickMenu) return;
 window.__foodQuickMenu = true;
 const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></svg>';
+const CHAT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="M8 10h8"/><path d="M8 13h5"/></svg>';
 const st = document.createElement('style');
 st.id = 'food-quickmenu-style';
 st.textContent = '.sqm .qm-catalog span.sqm-label{white-space:normal;line-height:1.15;font-size:12.5px}\n#food-add-dialog .fam-dock{grid-template-columns:repeat(4,1fr)!important}\n#food-add-dialog .fam-dock .fam-ib.ai{display:none!important}\n#food-add-dialog .fam-dock .fam-ib.catalog{order:-1}';
@@ -12,6 +13,7 @@ document.head.appendChild(st);
 const has = (el, re) => re.test(el.textContent || '') || re.test(el.getAttribute('aria-label') || '');
 function kindOf(el) {
   if (el.classList.contains('qm-catalog')) return 'catalog';
+  if (el.classList.contains('qm-chat')) return 'chat';
   if (el.querySelector('.sqm-water') || el.classList.contains('sqm-water')) return 'water';
   if (el.querySelector('.sqm-scanner') || el.classList.contains('sqm-scanner') || has(el, /Сканер/i)) return 'scanner';
   if (el.querySelector('.sqm-duo') || el.classList.contains('sqm-duo')) return 'duo';
@@ -19,31 +21,50 @@ function kindOf(el) {
   if (has(el, /Данные/i)) return 'data';
   return '';
 }
-const ORDER = { reports: 1, catalog: 2, water: 3, scanner: 4, duo: 5 };
+const ORDER = { reports: 1, catalog: 2, water: 3, chat: 3, scanner: 4, duo: 5 };
 
-function makeCatalog(src) {
+function swapIcon(c, svgHtml) {
+  const ico = c.querySelector('.sqm-ico');
+  if (ico) { const w = document.createElement('span'); w.innerHTML = svgHtml; const s = w.firstChild; s.setAttribute('class', ico.getAttribute('class') || 'sqm-ico'); ico.replaceWith(s); }
+}
+function cleanClone(src) {
   const c = src.cloneNode(true);
   [c, ...c.querySelectorAll('*')].forEach(n => {
     [...n.attributes].forEach(a => { if (a.name.startsWith('data-') || a.name === 'id' || a.name === 'href' || a.name === 'onclick') n.removeAttribute(a.name); });
   });
-  c.classList.add('qm-catalog');
   c.style.display = '';
-  c.setAttribute('aria-label', 'Каталог продуктов');
+  return c;
+}
+function setLabel(c, text) {
+  c.setAttribute('aria-label', text);
   const lab = c.querySelector('.sqm-label');
-  if (lab) lab.textContent = 'Каталог продуктов';
-  else c.textContent = 'Каталог продуктов';
-  const ico = c.querySelector('.sqm-ico');
-  if (ico) { const w = document.createElement('span'); w.innerHTML = ICON; const s = w.firstChild; s.setAttribute('class', ico.getAttribute('class') || 'sqm-ico'); ico.replaceWith(s); }
+  if (lab) lab.textContent = text; else c.textContent = text;
+}
+function makeCatalog(src) {
+  const c = cleanClone(src);
+  c.classList.add('qm-catalog');
+  setLabel(c, 'Каталог продуктов');
+  swapIcon(c, ICON);
+  return c;
+}
+function makeChat(catalogEl) {
+  const c = cleanClone(catalogEl);
+  c.classList.remove('qm-catalog');
+  c.classList.add('qm-chat');
+  setLabel(c, 'Чат');
+  const old = c.querySelector('svg');
+  if (old) { const w = document.createElement('span'); w.innerHTML = CHAT_ICON; const s = w.firstChild; s.setAttribute('class', old.getAttribute('class') || 'sqm-ico'); old.replaceWith(s); }
   return c;
 }
 
 function arrange() {
   document.querySelectorAll('.sqm .sqm-grid').forEach(grid => {
     const kids = [...grid.children];
-    let dataEl = null;
+    let dataEl = null, waterEl = null;
     kids.forEach((el, i) => {
       const k = kindOf(el);
       if (k === 'data') dataEl = el;
+      if (k === 'water') waterEl = el;
       el.style.order = String(k in ORDER ? ORDER[k] : 10 + i);
     });
     if (dataEl) {
@@ -52,6 +73,15 @@ function arrange() {
         const cat = makeCatalog(dataEl);
         cat.style.order = String(ORDER.catalog);
         dataEl.after(cat);
+      }
+    }
+    if (waterEl) {
+      waterEl.style.display = 'none';
+      const cat = grid.querySelector('.qm-catalog');
+      if (cat && !grid.querySelector('.qm-chat')) {
+        const chat = makeChat(cat);
+        chat.style.order = String(ORDER.chat);
+        waterEl.after(chat);
       }
     }
   });
@@ -76,6 +106,15 @@ if (typeof prevOpen === 'function') {
     return r;
   };
 }
+window.addEventListener('click', e => {
+  const c = e.target.closest && e.target.closest('.qm-chat');
+  if (!c) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  document.querySelector('.setup-menu-trigger.sqm-open')?.click();
+  const t = document.querySelector('#nav .setup-chat-trigger');
+  if (t) { window.__openChatNow = true; try { t.click(); } finally { window.__openChatNow = false; } }
+}, true);
 window.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('.qm-catalog');
   if (!b) return;
