@@ -1,0 +1,236 @@
+/* Помощник в окне Up: кнопка «Помощник» открывает чат-бота. Он знает, где что лежит, открывает нужный раздел
+   и понимает команды (текстом или голосом), например «записать завтрак овсянка». Работает без сервера. */
+(() => {
+'use strict';
+if (window.__upAssistant) return;
+window.__upAssistant = true;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const norm = t => String(t || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const say = m => { try { if (typeof window.toast === 'function') window.toast(m); } catch (e) {} };
+const KEY = 'setup_assistant_chat';
+let log = [];
+try { log = JSON.parse(sessionStorage.getItem(KEY) || '[]'); } catch (e) { log = []; }
+const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(log.slice(-40))); } catch (e) {} };
+const sheet = () => document.getElementById('ff-sheet');
+const closeUp = () => { const d = sheet(); if (d && d.open) { try { d.close(); } catch (e) {} } };
+const nowMeal = () => { const h = new Date().getHours(); return h < 11 ? 'Завтрак' : h < 16 ? 'Обед' : h < 21 ? 'Ужин' : 'Перекус'; };
+
+const MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>';
+const BOT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="4"/><path d="M12 4v4"/><circle cx="9" cy="13" r="1"/><circle cx="15" cy="13" r="1"/><path d="M9.5 16.5h5"/></svg>';
+const SEND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>';
+const css = document.createElement('style');
+css.id = 'up-assistant-css';
+css.textContent = [
+  '#ff-sheet .as-open{position:absolute;top:12px;right:16px;z-index:6;height:40px;padding:0 14px 0 10px;border-radius:999px;border:1.5px solid rgba(198,248,92,.6);background:rgba(198,248,92,.1);color:#c6f85c;display:flex;align-items:center;gap:6px;font:700 13px system-ui,sans-serif;cursor:pointer}',
+  '#ff-sheet .as-open svg{width:20px;height:20px}',
+  '#as-panel{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;background:#081713;border-radius:inherit;color:#eef7f2;font:14px/1.45 system-ui,sans-serif}',
+  '#as-panel .as-h{flex:none;display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid rgba(178,232,207,.16)}',
+  '#as-panel .as-h svg{width:24px;height:24px;color:#c6f85c}',
+  '#as-panel .as-h b{flex:1;font-size:16px}',
+  '#as-panel .as-x{width:36px;height:36px;border-radius:50%;border:1px solid rgba(178,232,207,.2);background:#112d25;color:#98b5aa;font-size:20px;line-height:1;cursor:pointer;padding:0}',
+  '#as-panel .as-m{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:8px;-webkit-overflow-scrolling:touch}',
+  '#as-panel .as-b{max-width:86%;padding:9px 13px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}',
+  '#as-panel .as-b.bot{align-self:flex-start;background:#112d25;border:1px solid rgba(178,232,207,.16)}',
+  '#as-panel .as-b.usr{align-self:flex-end;background:#c6f85c;color:#0a1914;font-weight:600}',
+  '#as-panel .as-c{flex:none;display:flex;gap:6px;overflow-x:auto;padding:0 16px 8px}',
+  '#as-panel .as-c button{flex:none;padding:7px 12px;border-radius:999px;border:1px solid rgba(198,248,92,.35);background:#112d25;color:#c6f85c;font:600 12.5px system-ui,sans-serif;cursor:pointer}',
+  '#as-panel .as-f{flex:none;display:flex;align-items:center;gap:8px;padding:8px 16px calc(env(safe-area-inset-bottom,0px) + 16px)}',
+  '#as-panel .as-f input{flex:1;min-width:0;height:44px;padding:0 14px;border-radius:22px;border:1px solid rgba(178,232,207,.2);background:#0f2821;color:#eef7f2;font-size:16px;outline:0}',
+  '#as-panel .as-f input:focus{border-color:#c6f85c}',
+  '#as-panel .as-f button{flex:none;width:44px;height:44px;border-radius:50%;border:0;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;background:#c6f85c;color:#0a1914}',
+  '#as-panel .as-f button svg{width:20px;height:20px}',
+  '#as-panel .as-f .as-mic{background:rgba(198,248,92,.14);color:#c6f85c}',
+  '#as-panel .as-f .as-mic.on{background:#ff6b7a;color:#fff}'
+].join('');
+document.head.appendChild(css);
+
+/* ---------- навигация ---------- */
+const navText = b => ((b.textContent || '').replace(/\s+/g, ' ') + ' ' + (b.dataset.setupDestination || '') + ' ' + (b.dataset.setupNavKind || '') + ' ' + (b.getAttribute('aria-label') || '')).trim();
+const findNav = re => Array.from(document.querySelectorAll('#nav button')).find(b => re.test(navText(b)));
+const navLabels = () => Array.from(document.querySelectorAll('#nav button')).map(b => (b.textContent || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+const curTab = () => { try { return tab; } catch (e) { return null; } };
+async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = fn(); if (v) return v; await sleep(80); } return null; }
+async function toDiary() {
+  if (curTab() === 'diary' && document.getElementById('meal-picker')) return true;
+  const b = findNav(/дневник|питани|еда|food|diary/i);
+  if (b) b.click(); else { try { tab = 'diary'; render(); } catch (e) {} }
+  return !!(await waitFor(() => document.getElementById('meal-picker'), 3500));
+}
+async function quickMenu(re) {
+  const trg = document.querySelector('.setup-menu-trigger');
+  if (!trg) return false;
+  if (!document.querySelector('.sqm')) trg.click();
+  const btn = await waitFor(() => Array.from(document.querySelectorAll('.sqm button, .sqm [role="button"]')).find(b => re.test((b.textContent || '') + ' ' + (b.getAttribute('aria-label') || ''))), 1500);
+  if (!btn) return false;
+  btn.click();
+  return true;
+}
+const NAV = [
+  { id: 'reports', name: 'Отчёты', re: /отч[е]?т|статист|аналит|график/, nav: /отч[её]т/i },
+  { id: 'data', name: 'Мои данные (цели и анкета)', re: /данны|цел[иь]|анкет|профил|настройк|аккаунт/, nav: /данн|цел|анкет|questionnaire/i },
+  { id: 'sport', name: 'Спорт', re: /спорт|тренир|упражн|зал\b|бег|программ/, nav: /спорт|тренир|sport/i, then: /добавить тренировк/i, thenWhen: /добав|записа|внес/ },
+  { id: 'habits', name: 'Привычки', re: /привыч|трекер|календар/, nav: /привыч|habit|календар/i },
+  { id: 'diary', name: 'Дневник питания', re: /дневник|питани|калори|при[её]м пищи/, nav: /дневник|питани|еда|food|diary/i, diary: true },
+  { id: 'catalog', name: 'Каталог продуктов', re: /каталог|продукты|избранн/, special: 'catalog' },
+  { id: 'water', name: 'Вода', re: /вод[ауые]|водный/, qm: /вод/i },
+  { id: 'scan', name: 'Сканер штрихкода', re: /сканер|штрих/, qm: /сканер/i },
+  { id: 'up', name: 'Чат Up', re: /друз|чат|\bup\b|ап\b|перепис/, here: true }
+];
+const matchNav = t => NAV.find(n => n.re.test(t));
+async function goNav(n, t) {
+  if (n.here) return 'Вы уже в чате Up: здесь список друзей и переписка.';
+  closeUp();
+  await sleep(150);
+  if (n.special === 'catalog') {
+    if (!(await toDiary()) || typeof window.foodOpenMealWindow !== 'function') return 'Не удалось открыть каталог. Откройте питание и нажмите кнопку приёма пищи.';
+    window.foodOpenMealWindow(nowMeal());
+    return 'Открыл каталог продуктов.';
+  }
+  if (n.qm) {
+    const ok = await quickMenu(n.qm);
+    return ok ? 'Открываю: ' + n.name + '.' : 'Это в меню «+» внизу экрана: нажмите «+» и выберите «' + n.name + '».';
+  }
+  if (n.diary) { const ok = await toDiary(); return ok ? 'Открыл дневник питания.' : 'Не нашёл раздел питания в меню.'; }
+  const b = findNav(n.nav);
+  if (!b) return 'Не нашёл раздел «' + n.name + '». Сейчас в нижнем меню: ' + (navLabels().join(', ') || 'пусто') + '.';
+  b.click();
+  if (n.then && n.thenWhen && n.thenWhen.test(t)) {
+    const add = await waitFor(() => Array.from(document.querySelectorAll('button')).find(x => n.then.test(x.textContent || '')), 2500);
+    if (add) { add.click(); return 'Открыл «Добавить тренировку».'; }
+  }
+  return 'Открываю: ' + n.name + '.';
+}
+
+/* ---------- запись приёма пищи ---------- */
+const mealOf = t => /завтрак/.test(t) ? 'Завтрак' : /обед/.test(t) ? 'Обед' : /ужин/.test(t) ? 'Ужин' : /перекус|полдник|перекуш|снэк/.test(t) ? 'Перекус' : null;
+const STOP_STEM = ['завтрак', 'обед', 'ужин', 'перекус', 'полдник', 'перекуш', 'снэк', 'запис', 'добав', 'внес', 'занес', 'съел', 'поел', 'кушал', 'кушала', 'выпил', 'открой', 'открыт', 'режим', 'прием', 'приём', 'пищи', 'пожалуйста', 'мне'];
+const STOP_WORD = new Set(['на', 'в', 'за', 'я', 'ел', 'ела', 'как', 'еду', 'еда', 'блюдо', 'там', 'сейчас', 'сегодня', 'мой', 'свой']);
+function dishOf(t) {
+  return t.split(' ').filter(w => w && !STOP_WORD.has(w) && !STOP_STEM.some(s => w.startsWith(s))).join(' ').replace(/[.,!?]+$/g, '').trim();
+}
+async function recordMeal(meal, t) {
+  const dish = dishOf(t);
+  closeUp();
+  await sleep(150);
+  if (!(await toDiary()) || typeof window.foodOpenMealWindow !== 'function') return 'Не удалось открыть запись питания. Откройте раздел питания и нажмите «' + meal + '».';
+  window.foodOpenMealWindow(meal);
+  const input = await waitFor(() => document.getElementById('fam-input'), 2500);
+  if (!input) return 'Открыл «' + meal + '», но не нашёл строку поиска.';
+  if (!dish) { say('Открыл «' + meal + '». Введите или надиктуйте блюдо'); return 'Открыл запись «' + meal + '». Введите или надиктуйте блюдо в строке поиска.'; }
+  input.value = dish;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await sleep(500);
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  say('«' + meal + '»: ищу «' + dish + '». Выберите порцию и подтвердите');
+  return 'Открыл «' + meal + '» и ввел «' + dish + '». Проверьте порцию и нажмите «Добавить».';
+}
+
+/* ---------- справка ---------- */
+const FAQ = [
+  { k: /голос|диктов|микрофон|говорить/, a: 'Голосовой ввод: долгое нажатие на кнопку «Завтрак», «Обед», «Ужин» или «Перекус» открывает окно и сразу слушает. В строках поиска блюд и упражнений есть кнопка микрофона. Здесь, в помощнике, тоже можно нажать микрофон и сказать команду.' },
+  { k: /опечат|ошиб|не наход|не ищет|поиск/, a: 'Если блюдо не найдено, система покажет «Возможно, вы искали»: она исправляет опечатки, раскладку и подбирает похожие слова, например «картошка» → «картофель».' },
+  { k: /что умеешь|помощ|как пользов|с чего начать|начать/, a: 'Я подскажу, где что находится, и открою нужный раздел. Попробуйте: «записать завтрак овсянка», «открой отчёты», «добавить тренировку», «где вода», «мои данные». Команду можно надиктовать.' },
+  { k: /фото|штрих|избран|способ|как добав|как запис/, a: 'В окне «Добавить» под строкой поиска есть четыре способа: каталог, избранное, распознавание по фото и сканер штрихкода. Чтобы открыть его, нажмите на нужный приём пищи в дневнике или скажите «записать обед».' },
+  { k: /чат up|что такое up|друз/, a: 'Up — это друзья и переписка. Тап по другу открывает чат, в меню «+» внутри чата есть просмотр аккаунта друга (если он открыл доступ). Отправка фото и видео пока не поддерживается сервером.' }
+];
+
+async function process(text) {
+  const t = norm(text);
+  if (!t) return '';
+  const meal = mealOf(t);
+  const isQ = /^(как|где|что|почему|зачем|какой|какая|какие|можно ли|расскажи|помоги|подскажи)/.test(t) || t.includes('?');
+  if (meal && !isQ) return recordMeal(meal, t);
+  const nav = matchNav(t);
+  if (nav && (!isQ || /^где/.test(t) || /открой|покажи|перейди|перейти/.test(t))) return goNav(nav, t);
+  const faq = FAQ.find(f => f.k.test(t));
+  if (faq) return faq.a;
+  if (meal) return 'Чтобы записать приём пищи, скажите «записать ' + meal.toLowerCase() + ' блюдо» или нажмите кнопку «' + meal + '» в дневнике.';
+  if (nav) return goNav(nav, t);
+  return 'Не понял запрос. Можно сказать: «записать завтрак овсянка», «открой отчёты», «где вода», «добавить тренировку» или «как работает голосовой ввод».';
+}
+
+/* ---------- интерфейс ---------- */
+const GREET = 'Привет! Я помощник Set-Up: подскажу, где что находится, и открою нужный раздел. Например, скажите «записать завтрак овсянка» или «открой отчёты».';
+const CHIPS = ['Записать завтрак', 'Где отчёты?', 'Добавить тренировку', 'Где вода?', 'Как работает голосовой ввод?'];
+let rec = null;
+const msgsEl = () => document.querySelector('#as-panel .as-m');
+function paintMsgs() {
+  const m = msgsEl();
+  if (!m) return;
+  m.innerHTML = log.map(x => '<div class="as-b ' + (x.r === 'u' ? 'usr' : 'bot') + '">' + E(x.t) + '</div>').join('');
+  m.scrollTop = m.scrollHeight;
+}
+function push(r, t) { if (!t) return; log.push({ r, t }); save(); paintMsgs(); }
+let busy = false;
+async function send(text) {
+  const v = String(text || '').trim();
+  if (!v || busy) return;
+  busy = true;
+  push('u', v);
+  try { push('b', (await process(v)) || '…'); } catch (e) { push('b', 'Что-то пошло не так. Попробуйте ещё раз.'); }
+  busy = false;
+}
+function stopRec() { if (rec) { try { rec.stop(); } catch (e) {} } }
+function toggleRec(btn, input) {
+  if (!SR) { say('Диктовка не поддерживается в этом браузере'); return; }
+  if (rec) { stopRec(); return; }
+  const r = new SR();
+  let text = '';
+  rec = r;
+  r.lang = 'ru-RU';
+  r.interimResults = true;
+  r.continuous = false;
+  r.onstart = () => btn.classList.add('on');
+  r.onresult = e => { let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; text = t.trim(); input.value = text; };
+  r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') say('Нет доступа к микрофону. Разрешите его в настройках браузера'); else if (e.error === 'no-speech') say('Речь не распознана'); };
+  r.onend = () => { btn.classList.remove('on'); rec = null; if (text) { input.value = ''; send(text); } };
+  try { r.start(); } catch (e) { rec = null; }
+}
+function closePanel() { stopRec(); const p = document.getElementById('as-panel'); if (p) p.remove(); }
+function openPanel() {
+  const d = sheet();
+  if (!d || document.getElementById('as-panel')) return;
+  const p = document.createElement('div');
+  p.id = 'as-panel';
+  p.innerHTML = '<div class="as-h">' + BOT + '<b>Помощник</b><button type="button" class="as-x" aria-label="Закрыть">×</button></div><div class="as-m" aria-live="polite"></div><div class="as-c">' + CHIPS.map(c => '<button type="button" data-c="' + E(c) + '">' + E(c) + '</button>').join('') + '</div><form class="as-f"><button type="button" class="as-mic" aria-label="Голосовой ввод">' + MIC + '</button><input type="text" autocomplete="off" enterkeyhint="send" placeholder="Напишите или надиктуйте команду"><button type="submit" aria-label="Отправить">' + SEND + '</button></form>';
+  d.append(p);
+  const input = p.querySelector('input'), mic = p.querySelector('.as-mic');
+  p.querySelector('.as-x').onclick = closePanel;
+  p.querySelector('.as-c').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (b) send(b.dataset.c); });
+  p.querySelector('form').addEventListener('submit', e => { e.preventDefault(); const v = input.value; input.value = ''; send(v); });
+  mic.addEventListener('mousedown', e => e.preventDefault());
+  mic.addEventListener('click', () => toggleRec(mic, input));
+  if (!log.length) { log.push({ r: 'b', t: GREET }); save(); }
+  paintMsgs();
+}
+window.addEventListener('click', e => {
+  const b = e.target && e.target.closest && e.target.closest('#ff-sheet .as-open');
+  if (!b) return;
+  e.preventDefault();
+  e.stopPropagation();
+  e.stopImmediatePropagation();
+  openPanel();
+}, true);
+let q = false;
+function sync() {
+  q = false;
+  const d = sheet();
+  let btn = d ? d.querySelector('.as-open') : null;
+  const show = !!(d && d.open && document.getElementById('fd-list') && !document.getElementById('fd-cin'));
+  if (!d || !d.open) closePanel();
+  if (!show) { if (btn) btn.remove(); return; }
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'as-open';
+    btn.setAttribute('aria-label', 'Помощник');
+    btn.innerHTML = BOT + 'Помощник';
+    d.append(btn);
+  }
+}
+const sched = () => { if (!q) { q = true; requestAnimationFrame(sync); } };
+new MutationObserver(sched).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
+sched();
+})();
