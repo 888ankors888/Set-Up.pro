@@ -4,6 +4,7 @@
 if (window.__foodVoice) return;
 window.__foodVoice = true;
 if (!document.getElementById('food-fuzzy-js')) { const s = document.createElement('script'); s.id = 'food-fuzzy-js'; s.src = 'food-fuzzy.js?v=1'; document.head.appendChild(s); }
+if (!document.getElementById('food-mic-js')) { const s = document.createElement('script'); s.id = 'food-mic-js'; s.src = 'food-mic.js?v=1'; document.head.appendChild(s); }
 const MEALS = ['Завтрак', 'Обед', 'Ужин', 'Перекус'];
 const HOLD_MS = 550, MOVE_PX = 12;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
