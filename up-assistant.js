@@ -1,6 +1,6 @@
-/* Помощник. Кнопка «Чат» в нижнем меню перерисована как шар с микрофоном: тап открывает чат с помощником,
-   долгое нажатие или двойной тап включают голосовую команду (облачко у кнопки). Сам чат с друзьями открывается из меню «+»
-   (food-quickmenu.js). В списке диалогов страницы «Чат» (#setup-chat-page) по-прежнему стоит строка «Помощник Set-Up», в окне Up (#ff-sheet) — кнопка.
+/* Помощник. Кнопка «Чат» в нижнем меню перерисована как шар с микрофоном: тап переносит шар (как у чата) и открывает помощника
+   в окне чата над меню, долгое нажатие или двойной тап включают голосовую команду (облачко у кнопки). Сам чат с друзьями
+   открывается из меню «+» (food-quickmenu.js). В списке диалогов страницы «Чат» (#setup-chat-page) стоит строка «Помощник Set-Up», в окне Up (#ff-sheet) — кнопка.
    Помощник знает, где что лежит, открывает нужный раздел, понимает команды (текстом или голосом), например «записать завтрак овсянка»,
    и запускает пошаговое обучение (движок из first-run.js по ключу localStorage setup_onboard). Работает без сервера. */
 (() => {
@@ -20,7 +20,7 @@ const sheet = () => document.getElementById('ff-sheet');
 const chatPage = () => document.getElementById('setup-chat-page');
 const closeUp = () => { const d = sheet(); if (d && d.open) { try { d.close(); } catch (e) {} } };
 const nowMeal = () => { const h = new Date().getHours(); return h < 11 ? 'Завтрак' : h < 16 ? 'Обед' : h < 21 ? 'Ужин' : 'Перекус'; };
-let acted = false;
+let acted = false, navWanted = false;
 
 const MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>';
 const MICNAV = '<g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round"><rect x="216" y="130" width="80" height="150" rx="40" stroke-width="17"/><path d="M 168 250 Q 168 340 256 340 Q 344 340 344 250" stroke-width="17"/><path d="M 256 340 L 256 388" stroke-width="15"/><path d="M 208 388 L 304 388" stroke-width="15"/></g>';
@@ -39,7 +39,6 @@ css.textContent = [
   '#setup-chat-page .as-row .sc-av{background:rgba(198,248,92,.12);border-color:rgba(198,248,92,.5);color:#c6f85c}',
   '#setup-chat-page .as-row .sc-av svg{width:24px;height:24px}',
   '#as-panel{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;background:#081713;border-radius:inherit;color:#eef7f2;font:14px/1.45 system-ui,sans-serif}',
-  '#as-panel.as-fixed{position:fixed;left:0;right:0;top:0;bottom:var(--as-bottom,0px);inset:0 0 var(--as-bottom,0px) 0;z-index:9990;border-radius:0}',
   '#as-panel .as-h{flex:none;display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid rgba(178,232,207,.16)}',
   '#as-panel .as-h svg{width:24px;height:24px;color:#c6f85c}',
   '#as-panel .as-h b{flex:1;font-size:16px}',
@@ -51,7 +50,7 @@ css.textContent = [
   '#as-panel .as-c{flex:none;display:flex;gap:6px;overflow-x:auto;padding:0 16px 8px}',
   '#as-panel .as-c button{flex:none;padding:7px 12px;border-radius:999px;border:1px solid rgba(198,248,92,.35);background:#112d25;color:#c6f85c;font:600 12.5px system-ui,sans-serif;cursor:pointer}',
   '#as-panel .as-f{flex:none;display:flex;align-items:center;gap:8px;padding:8px 16px calc(env(safe-area-inset-bottom,0px) + 16px)}',
-  '#setup-chat-page #as-panel .as-f,#as-panel.as-fixed .as-f{padding-bottom:40px}',
+  '#setup-chat-page #as-panel .as-f{padding-bottom:40px}',
   '#as-panel .as-f input{flex:1;min-width:0;height:44px;padding:0 14px;border-radius:22px;border:1px solid rgba(178,232,207,.2);background:#0f2821;color:#eef7f2;font-size:16px;outline:0}',
   '#as-panel .as-f input:focus{border-color:#c6f85c}',
   '#as-panel .as-f button{flex:none;width:44px;height:44px;border-radius:50%;border:0;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;background:#c6f85c;color:#0a1914}',
@@ -106,9 +105,11 @@ async function goNav(n, t) {
   acted = true;
   if (n.chat) {
     closeUp();
+    closePanel();
     await sleep(150);
     const c = document.querySelector('#nav .setup-chat-trigger');
     if (!c) return 'Чат открывается из меню «+»: нажмите «+» и выберите «Чат».';
+    if (chatPage() && !chatPage().hidden) return 'Чат уже открыт.';
     window.__openChatNow = true;
     try { c.click(); } finally { window.__openChatNow = false; }
     return 'Открываю чат с друзьями.';
@@ -268,11 +269,6 @@ async function send(text) {
   push('u', v);
   try { push('b', (await process(v)) || '…'); } catch (e) { push('b', 'Что-то пошло не так. Попробуйте ещё раз.'); }
   busy = false;
-  if (acted) {
-    acted = false;
-    const p = document.getElementById('as-panel');
-    if (p && p.classList.contains('as-fixed')) setTimeout(closePanel, 1300);
-  }
 }
 function stopRec() { if (rec) { try { rec.stop(); } catch (e) {} } }
 function toggleRec(btn, input) {
@@ -290,24 +286,13 @@ function toggleRec(btn, input) {
   r.onend = () => { btn.classList.remove('on'); rec = null; if (text) { input.value = ''; send(text); } };
   try { r.start(); } catch (e) { rec = null; }
 }
-function closePanel() { stopRec(); const p = document.getElementById('as-panel'); if (p) p.remove(); }
-function setBottom() {
-  const p = document.getElementById('as-panel');
-  if (!p || !p.classList.contains('as-fixed')) return;
-  const nav = document.getElementById('nav');
-  let b = 0;
-  if (nav) { const r = nav.getBoundingClientRect(); if (r.height && r.top < window.innerHeight) b = Math.max(0, window.innerHeight - r.top); }
-  p.style.setProperty('--as-bottom', b + 'px');
-}
-window.addEventListener('resize', setBottom);
+function closePanel() { navWanted = false; stopRec(); const p = document.getElementById('as-panel'); if (p) p.remove(); }
 function openPanel(host) {
   if (!host || document.getElementById('as-panel')) return;
   const p = document.createElement('div');
   p.id = 'as-panel';
-  if (host === document.body) p.classList.add('as-fixed');
   p.innerHTML = '<div class="as-h">' + BOT + '<b>Помощник</b><button type="button" class="as-x" aria-label="Закрыть">×</button></div><div class="as-m" aria-live="polite"></div><div class="as-c">' + chipsHtml() + '</div><form class="as-f"><input type="text" autocomplete="off" enterkeyhint="send" placeholder="Напишите или надиктуйте команду"><button type="button" class="as-mic" aria-label="Голосовой ввод">' + MIC + '</button><button type="submit" aria-label="Отправить">' + SEND + '</button></form>';
   host.append(p);
-  setBottom();
   const input = p.querySelector('input'), mic = p.querySelector('.as-mic');
   p.querySelector('.as-x').onclick = closePanel;
   p.querySelector('.as-c').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (b) send(b.dataset.c); });
@@ -406,11 +391,17 @@ function quickVoice(btn) {
   };
   try { r.start(); } catch (e) { qrec = null; }
 }
-function toggleNavPanel() {
+/* одиночный тап: шар летит к кнопке (как у чата), помощник открывается в окне чата над меню */
+function toggleNavPanel(btn) {
   bubbleHide();
   if (document.getElementById('as-panel')) { closePanel(); return; }
   closeUp();
-  openPanel(document.body);
+  navWanted = true;
+  const cp = chatPage();
+  if (cp && !cp.hidden) { openPanel(cp); return; }
+  window.__openChatNow = true;
+  try { btn.click(); } finally { window.__openChatNow = false; }
+  sched();
 }
 let lpT = 0, lpFired = false, lpAt = 0, tapT = 0, sx0 = 0, sy0 = 0;
 const chatBtn = e => e.target && e.target.closest && e.target.closest('#nav .setup-chat-trigger');
@@ -437,10 +428,10 @@ window.addEventListener('click', e => {
   e.stopImmediatePropagation();
   if (lpFired && Date.now() - lpAt < 1500) { lpFired = false; return; }
   if (tapT) { clearTimeout(tapT); tapT = 0; quickVoice(b); return; }
-  tapT = setTimeout(() => { tapT = 0; toggleNavPanel(); }, 300);
+  tapT = setTimeout(() => { tapT = 0; toggleNavPanel(b); }, 300);
 }, true);
 
-/* внешний вид кнопки в меню: вместо иконки чата — микрофон */
+/* внешний вид кнопки и шара: вместо иконки чата — микрофон */
 function skinNav() {
   const b = document.querySelector('#nav .setup-chat-trigger');
   if (!b) return;
@@ -449,6 +440,8 @@ function skinNav() {
   const l = b.querySelector('.setup-brand-label');
   if (l && l.textContent !== 'Голос') l.textContent = 'Голос';
   if (b.getAttribute('aria-label') !== 'Помощник') b.setAttribute('aria-label', 'Помощник');
+  const g = document.querySelector('#nav .setup-sphere-layer[data-sphere="chat"] g[transform*="scale(0.68)"]');
+  if (g && g.getAttribute('data-mic') !== '1') { g.innerHTML = MICNAV; g.setAttribute('data-mic', '1'); }
 }
 
 let q = false;
@@ -488,9 +481,10 @@ function sync() {
   const pnl = document.getElementById('as-panel');
   if (pnl) {
     const host = pnl.parentElement;
-    const alive = host && (host === document.body || (host.id === 'ff-sheet' && host.open) || (host.id === 'setup-chat-page' && !host.hidden));
+    const alive = host && ((host.id === 'ff-sheet' && host.open) || (host.id === 'setup-chat-page' && !host.hidden));
     if (!alive) closePanel();
-    else setBottom();
+  } else if (navWanted && cp && !cp.hidden && (cp.querySelector('.sc-head'))) {
+    openPanel(cp);
   }
 }
 const sched = () => { if (!q) { q = true; requestAnimationFrame(sync); } };
