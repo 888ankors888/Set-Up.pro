@@ -1,4 +1,5 @@
 /* Помощник: в списке диалогов страницы «Чат» (#setup-chat-page) стоит строка «Помощник Set-Up», в окне Up (#ff-sheet) — кнопка. Они открывают чат-бота.
+   Долгое нажатие или двойной тап на кнопке «Чат» в нижнем меню включает голосовую команду: ответ и варианты показываются в облачке у кнопки.
    Он знает, где что лежит, открывает нужный раздел, понимает команды (текстом или голосом), например «записать завтрак овсянка»,
    и запускает пошаговое обучение (движок из first-run.js по ключу localStorage setup_onboard). Работает без сервера. */
 (() => {
@@ -26,6 +27,7 @@ const css = document.createElement('style');
 css.id = 'up-assistant-css';
 css.textContent = [
   '.fr-help{display:none!important}',
+  '#nav .setup-chat-trigger{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}',
   '.as-open:not(.as-row){flex:none;height:40px;padding:0 14px 0 10px;border-radius:999px;border:1.5px solid rgba(198,248,92,.6);background:rgba(198,248,92,.1);color:#c6f85c;display:flex;align-items:center;gap:6px;font:700 13px system-ui,sans-serif;cursor:pointer}',
   '.as-open:not(.as-row) svg{width:20px;height:20px}',
   '#ff-sheet .as-open{position:absolute;top:12px;right:16px;z-index:6}',
@@ -44,13 +46,21 @@ css.textContent = [
   '#as-panel .as-c{flex:none;display:flex;gap:6px;overflow-x:auto;padding:0 16px 8px}',
   '#as-panel .as-c button{flex:none;padding:7px 12px;border-radius:999px;border:1px solid rgba(198,248,92,.35);background:#112d25;color:#c6f85c;font:600 12.5px system-ui,sans-serif;cursor:pointer}',
   '#as-panel .as-f{flex:none;display:flex;align-items:center;gap:8px;padding:8px 16px calc(env(safe-area-inset-bottom,0px) + 16px)}',
-  '#setup-chat-page #as-panel .as-f{padding-bottom:20px}',
+  '#setup-chat-page #as-panel .as-f{padding-bottom:40px}',
   '#as-panel .as-f input{flex:1;min-width:0;height:44px;padding:0 14px;border-radius:22px;border:1px solid rgba(178,232,207,.2);background:#0f2821;color:#eef7f2;font-size:16px;outline:0}',
   '#as-panel .as-f input:focus{border-color:#c6f85c}',
   '#as-panel .as-f button{flex:none;width:44px;height:44px;border-radius:50%;border:0;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;background:#c6f85c;color:#0a1914}',
   '#as-panel .as-f button svg{width:20px;height:20px}',
   '#as-panel .as-f .as-mic{background:rgba(198,248,92,.14);color:#c6f85c}',
-  '#as-panel .as-f .as-mic.on{background:#ff6b7a;color:#fff}'
+  '#as-panel .as-f .as-mic.on{background:#ff6b7a;color:#fff}',
+  '#as-bubble{position:fixed;z-index:2147483000;box-sizing:border-box;padding:12px 14px;border-radius:18px;background:#0d2620;border:1px solid rgba(198,248,92,.5);box-shadow:0 14px 36px rgba(0,0,0,.6);color:#eef7f2;font:14px/1.4 system-ui,sans-serif}',
+  '#as-bubble::after{content:"";position:absolute;bottom:-7px;left:var(--ax,50%);width:14px;height:14px;background:#0d2620;border-right:1px solid rgba(198,248,92,.5);border-bottom:1px solid rgba(198,248,92,.5);transform:translateX(-50%) rotate(45deg)}',
+  '#as-bubble .ab-x{position:absolute;top:4px;right:6px;border:0;background:none;color:#98b5aa;font-size:20px;line-height:1;cursor:pointer;padding:2px 6px}',
+  '#as-bubble .ab-u{color:#98b5aa;font-size:12.5px;margin:0 18px 4px 0;overflow-wrap:anywhere}',
+  '#as-bubble .ab-t{padding-right:18px;white-space:pre-wrap;max-height:40vh;overflow-y:auto;overflow-wrap:anywhere}',
+  '#as-bubble.listen .ab-t::before{content:"\u25cf ";color:#ff6b7a}',
+  '#as-bubble .ab-c{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}',
+  '#as-bubble .ab-c button{padding:6px 11px;border-radius:999px;border:1px solid rgba(198,248,92,.35);background:#112d25;color:#c6f85c;font:600 12.5px system-ui,sans-serif;cursor:pointer}'
 ].join('');
 document.head.appendChild(css);
 
@@ -183,7 +193,7 @@ async function recordMeal(meal, t) {
 
 /* ---------- справка ---------- */
 const FAQ = [
-  { k: /голос|диктов|микрофон|говорить/, a: 'Голосовой ввод: долгое нажатие на кнопку «Завтрак», «Обед», «Ужин» или «Перекус» открывает окно и сразу слушает. В строках поиска блюд и упражнений есть кнопка микрофона. Здесь, в помощнике, тоже можно нажать микрофон и сказать команду.' },
+  { k: /голос|диктов|микрофон|говорить/, a: 'Голосовой ввод: долгое нажатие на кнопку «Завтрак», «Обед», «Ужин» или «Перекус» открывает окно и сразу слушает. Долгое нажатие или двойной тап на кнопке «Чат» в меню включает голосовую команду помощнику. В строках поиска блюд и упражнений есть кнопка микрофона.' },
   { k: /опечат|ошиб|не наход|не ищет|поиск/, a: 'Если блюдо не найдено, система покажет «Возможно, вы искали»: она исправляет опечатки, раскладку и подбирает похожие слова, например «картошка» → «картофель».' },
   { k: /что умеешь|помощ|как пользов|с чего начать|начать/, a: 'Я подскажу, где что находится, открою нужный раздел и проведу обучение. Попробуйте: «пройти обучение», «записать завтрак овсянка», «открой отчёты», «добавить тренировку», «где вода», «мои данные». Команду можно надиктовать.' },
   { k: /фото|штрих|избран|способ|как добав|как запис/, a: 'В окне «Добавить» под строкой поиска есть четыре способа: каталог, избранное, распознавание по фото и сканер штрихкода. Чтобы открыть его, нажмите на нужный приём пищи в дневнике или скажите «записать обед».' },
@@ -282,6 +292,115 @@ window.addEventListener('click', e => {
   e.stopImmediatePropagation();
   openPanel(b.closest('#setup-chat-page, #ff-sheet'));
 }, true);
+
+/* ---------- быстрый голос с кнопки «Чат» в меню: облачко у кнопки ---------- */
+let bubble = null, bubbleTm = 0, qrec = null, anchorBtn = null;
+const anchorEl = () => (anchorBtn && anchorBtn.isConnected) ? anchorBtn : document.querySelector('#nav .setup-chat-trigger');
+function bubbleHide() {
+  clearTimeout(bubbleTm);
+  if (bubble) { bubble.remove(); bubble = null; }
+}
+function bubbleShow(btn, o) {
+  if (btn) anchorBtn = btn;
+  if (!bubble || !bubble.isConnected) {
+    bubble = document.createElement('div');
+    bubble.id = 'as-bubble';
+    bubble.setAttribute('role', 'status');
+    document.body.append(bubble);
+    bubble.addEventListener('click', e => {
+      if (e.target.closest('.ab-x')) { if (qrec) { try { qrec.abort(); } catch (er) {} } bubbleHide(); return; }
+      const c = e.target.closest('button[data-c]');
+      if (c) quickSend(c.dataset.c);
+    });
+  }
+  clearTimeout(bubbleTm);
+  bubble.classList.toggle('listen', !!o.listen);
+  bubble.innerHTML = '<button type="button" class="ab-x" aria-label="Закрыть">×</button>' + (o.user ? '<div class="ab-u">«' + E(o.user) + '»</div>' : '') + '<div class="ab-t">' + E(o.text || '') + '</div>' + ((o.chips && o.chips.length) ? '<div class="ab-c">' + o.chips.map(c => '<button type="button" data-c="' + E(c) + '">' + E(c) + '</button>').join('') + '</div>' : '');
+  const vw = window.innerWidth, w = Math.min(300, vw - 20);
+  bubble.style.width = w + 'px';
+  const a = anchorEl();
+  if (a) {
+    const r = a.getBoundingClientRect(), cx = r.left + r.width / 2;
+    const left = Math.max(10, Math.min(vw - w - 10, cx - w / 2));
+    bubble.style.left = left + 'px';
+    bubble.style.bottom = (window.innerHeight - r.top + 12) + 'px';
+    bubble.style.setProperty('--ax', Math.max(18, Math.min(w - 18, cx - left)) + 'px');
+  } else {
+    bubble.style.left = Math.max(10, (vw - w) / 2) + 'px';
+    bubble.style.bottom = '90px';
+  }
+  if (o.ttl) bubbleTm = setTimeout(bubbleHide, o.ttl);
+}
+async function quickSend(text) {
+  const v = String(text || '').trim();
+  if (!v || busy) return;
+  busy = true;
+  push('u', v);
+  bubbleShow(null, { user: v, text: '…' });
+  let res;
+  try { res = await process(v); } catch (e) { res = 'Что-то пошло не так. Попробуйте ещё раз.'; }
+  push('b', res || '…');
+  busy = false;
+  const choose = awaiting === 'tour';
+  bubbleShow(null, { user: v, text: res || 'Готово', chips: choose ? chipsNow : [], ttl: choose ? 0 : 7000 });
+}
+function quickVoice(btn) {
+  if (!SR) { say('Диктовка не поддерживается в этом браузере'); return; }
+  if (qrec) { try { qrec.stop(); } catch (e) {} return; }
+  const r = new SR();
+  let text = '';
+  qrec = r;
+  r.lang = 'ru-RU';
+  r.interimResults = true;
+  r.continuous = false;
+  r.onstart = () => {
+    try { if (navigator.vibrate) navigator.vibrate(25); } catch (e) {}
+    bubbleShow(btn, { text: 'Слушаю… скажите команду', listen: true });
+  };
+  r.onresult = e => {
+    let t = '';
+    for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
+    text = t.trim();
+    bubbleShow(btn, { text: text || 'Слушаю…', listen: true });
+  };
+  r.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') say('Нет доступа к микрофону. Разрешите его в настройках браузера');
+    else if (e.error === 'no-speech') say('Речь не распознана');
+  };
+  r.onend = () => {
+    qrec = null;
+    if (text) quickSend(text); else bubbleHide();
+  };
+  try { r.start(); } catch (e) { qrec = null; }
+}
+let lpT = 0, lpFired = false, lpAt = 0, tapT = 0, bypass = false, sx0 = 0, sy0 = 0;
+const chatBtn = e => e.target && e.target.closest && e.target.closest('#nav .setup-chat-trigger');
+window.addEventListener('pointerdown', e => {
+  const b = chatBtn(e);
+  if (!b) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  lpFired = false;
+  clearTimeout(lpT);
+  sx0 = e.clientX; sy0 = e.clientY;
+  lpT = setTimeout(() => { lpT = 0; lpFired = true; lpAt = Date.now(); clearTimeout(tapT); tapT = 0; quickVoice(b); }, 550);
+}, true);
+window.addEventListener('pointermove', e => { if (lpT && Math.hypot(e.clientX - sx0, e.clientY - sy0) > 12) { clearTimeout(lpT); lpT = 0; } }, true);
+['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, () => { if (lpT) { clearTimeout(lpT); lpT = 0; } }, true));
+window.addEventListener('contextmenu', e => { if (chatBtn(e)) e.preventDefault(); }, true);
+window.addEventListener('click', e => {
+  const b = chatBtn(e);
+  if (!b) {
+    if (bubble && !bubble.contains(e.target) && !qrec) bubbleHide();
+    return;
+  }
+  if (bypass) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (lpFired && Date.now() - lpAt < 1500) { lpFired = false; return; }
+  if (tapT) { clearTimeout(tapT); tapT = 0; quickVoice(b); return; }
+  tapT = setTimeout(() => { tapT = 0; bypass = true; try { b.click(); } finally { bypass = false; } }, 300);
+}, true);
+
 let q = false;
 const makeBtn = () => {
   const btn = document.createElement('button');
