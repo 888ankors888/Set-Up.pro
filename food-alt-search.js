@@ -1,6 +1,6 @@
 /* Поиск по альтернативным словам для окна «Добавить еду». Если прямых совпадений нет (например, голос выдал «Солянку.» или «селянка»),
    подбирается запрос, который находит блюдо: чистка знаков и лишних слов, основа слова без окончания, общий словарь food-synonyms.js.
-   Найденный вариант подставляется в строку поиска. Также добавляет солянки в каталог, если их там нет. */
+   Работает и в поиске, и при открытом каталоге (он открывается в окне по умолчанию). Найденный вариант подставляется в строку поиска. Также добавляет солянки в каталог, если их там нет. */
 (() => {
 'use strict';
 if (window.__foodAlt) return;
@@ -9,8 +9,9 @@ if (!window.FoodSyn && !document.getElementById('food-synonyms-js')) { const s =
 const lc = t => String(t || '').toLowerCase().replace(/ё/g, 'е');
 const norm = t => lc(t).replace(/[^a-zа-я0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
 const FILL = new Set(['пожалуйста', 'мне', 'я', 'съел', 'съела', 'ел', 'ела', 'поел', 'поела', 'на', 'в', 'за', 'и', 'с', 'со', 'завтрак', 'обед', 'ужин', 'перекус', 'запиши', 'записать', 'добавь', 'добавить', 'порцию', 'порция', 'тарелку', 'тарелка', 'кусок', 'кусочек', 'штуку', 'штуки', 'стакан', 'чашку', 'немного', 'еще', 'ещё', 'сегодня', 'сейчас', 'блюдо', 'еду', 'еда']);
+const END = /(иями|ями|ами|ого|его|ому|ему|ыми|ими|ой|ей|ою|ею|ом|ем|ах|ях|ов|ев|ую|юю|ая|яя|ое|ее|ые|ие|ых|их|ам|ям|ы|и|а|я|у|ю|е|о|ь)$/;
+const stem = w => { let s = w; for (let i = 0; i < 2; i++) { const m = s.replace(END, ''); if (m.length >= 4 && m !== s) s = m; else break; } return s; };
 const syn = w => { try { return (window.FoodSyn && window.FoodSyn.lookup(w)) || null; } catch (e) { return null; } };
-const stem = w => { try { return window.FoodSyn ? window.FoodSyn.stem(w) : w; } catch (e) { return w; } };
 function foods() {
   let a = [];
   try { if (typeof FD !== 'undefined' && Array.isArray(FD)) a = a.concat(FD); } catch (e) {}
@@ -47,7 +48,7 @@ function run() {
   const dlg = document.getElementById('food-add-dialog');
   if (!dlg || !dlg.open) return;
   const input = dlg.querySelector('#fam-input');
-  if (!input || dlg.querySelector('.fam-ib.on')) return;
+  if (!input || dlg.querySelector('.fam-ib.on:not(.catalog)')) return;
   const q = input.value.trim();
   if (q.length < 3) return;
   const c = resolve(q);
