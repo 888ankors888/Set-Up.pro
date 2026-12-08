@@ -5,7 +5,7 @@ const LOAD = (id, src) => { if (!document.getElementById(id)) { const s = docume
 LOAD('food-synonyms-js', 'food-synonyms.js?v=1');
 LOAD('voice-autostop-js', 'voice-autostop.js?v=2');
 LOAD('food-alt-js', 'food-alt-search.js?v=1');
-LOAD('food-meal-plan-js', 'food-meal-plan.js?v=1');
+LOAD('food-meal-plan-js', 'food-meal-plan.js?v=2');
 LOAD('mic-rec-fx-js', 'mic-rec-fx.js?v=1');
 LOAD('up-assistant-js', 'up-assistant.js?v=2');
 if (window.__foodMic) return;
