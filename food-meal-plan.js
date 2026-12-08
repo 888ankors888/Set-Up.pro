@@ -8,14 +8,15 @@
    калорий), а сама плановая строка скрывается: её место занимает обычная запись с зелёным оформлением (food-eaten-style.js)
    и кнопкой удаления. Если запись удалили, плановая строка тоже удаляется.
    design/neutral-food-diary.js прячет блок .meal-eaten, если в списке нет элемента .ent, поэтому внутри каждой строки плана
-   стоит скрытый маркер .ent; заголовок «Скушали сегодня» меняется на «Запланировано», когда в списке только план.
-   Нажатие на строку открывает окно рецепта (food-recipe-ui.js, window.__frOpenRecipe экспортируется из food-add-meals.js).
+   стоит скрытый маркер .ent. Заголовок .meal-eaten-heading («Скушали сегодня») скрыт стилями (разделительная линия остаётся).
+   Нажатие на строку открывает окно рецепта (food-recipe-ui.js, window.__frOpenRecipe экспортируется из food-add-meals.js), которое перестраивается в openPlanRecipe.
    Календарь дневника: будущие даты разблокированы (до +366 дней). Будущий день хранится в futDay. */
 (() => {
 'use strict';
 if (window.__foodMealPlan) return;
 window.__foodMealPlan = true;
 const KEY = 'setup_meal_plan';
+const FAVK = 'setup_fav_foods';
 const MEALS = ['Завтрак', 'Обед', 'Ужин', 'Перекус'];
 const DEF_TIME = { 'Завтрак': '08:00', 'Обед': '13:00', 'Ужин': '19:00', 'Перекус': '16:00' };
 const MN = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
@@ -40,18 +41,29 @@ function save(a) { try { localStorage.setItem(KEY, JSON.stringify(a.slice(-800))
 function allFoods() {
   let a = [];
   try { if (typeof FD !== 'undefined' && Array.isArray(FD)) a = a.concat(FD); } catch (e) {}
-  ['setup_ai_foods', 'setup_fav_foods'].forEach(k => { try { a = a.concat(JSON.parse(localStorage.getItem(k) || '[]')); } catch (e) {} });
+  [FAVK, 'setup_ai_foods'].forEach(k => { try { a = a.concat(JSON.parse(localStorage.getItem(k) || '[]')); } catch (e) {} });
   return a.filter(f => f && f.n);
 }
 const findFood = n => { const l = allFoods(), s = String(n).toLowerCase(); return l.find(f => f.n === n) || l.find(f => String(f.n).toLowerCase() === s); };
 const itemFrom = (f, g) => { const m = g / 100; return { name: f.n, g: Math.round(g), k: Math.round(f.k * m), p: r1(f.p * m), f: r1(f.f * m), c: r1(f.u * m) }; };
 const num = t => parseFloat(String(t == null ? '' : t).replace(',', '.').replace(/[^0-9.\-]/g, '')) || 0;
+const isFavName = n => { try { return JSON.parse(localStorage.getItem(FAVK) || '[]').some(f => f && f.n === n); } catch (e) { return false; } };
+function toggleFavName(n) {
+  try {
+    let a = JSON.parse(localStorage.getItem(FAVK) || '[]').filter(f => f && f.n);
+    if (a.some(f => f.n === n)) a = a.filter(f => f.n !== n);
+    else { const f = findFood(n); if (!f) return false; a.push({ n: f.n, k: f.k, p: f.p, f: f.f, u: f.u, kd: f.kd, pc: f.pc, ai: f.ai }); }
+    localStorage.setItem(FAVK, JSON.stringify(a));
+    return true;
+  } catch (e) { return false; }
+}
 
 /* ---------- стили ---------- */
 const st = document.createElement('style');
 st.id = 'food-meal-plan-style';
 st.textContent = [
   '#food-add-dialog.plan-on .fam-primary{background:#7fd0ff!important;color:#06202c!important;box-shadow:0 8px 22px -6px rgba(127,208,255,.5)!important}',
+  'html:root:root:root body #meal-picker .meal-eaten-heading{font-size:0!important;line-height:0!important;margin:0!important;padding:0!important;color:transparent!important}',
   '.plan-ent{display:grid;grid-template-columns:minmax(0,1fr) auto 38px;gap:10px;align-items:center;width:100%;min-width:0;box-sizing:border-box;padding:12px;border-radius:16px;border:1px dashed rgba(127,208,255,.55);background:rgba(127,208,255,.07);cursor:pointer;-webkit-tap-highlight-color:transparent}',
   '.plan-ent .pe-main{min-width:0}',
   '.plan-ent .pe-main b{display:block;font-size:15px;line-height:1.3;overflow-wrap:anywhere}',
@@ -63,6 +75,11 @@ st.textContent = [
   '.plan-ent .pe-chk{width:38px;height:38px;border-radius:50%;border:2px solid rgba(127,208,255,.75);background:transparent;color:transparent;font-size:18px;font-weight:900;line-height:1;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}',
   '.plan-ent .pe-chk[data-wait]{opacity:.45}',
   '@media(max-width:480px){.plan-ent{grid-template-columns:minmax(0,1fr) 38px;gap:6px 10px;padding:10px}.plan-ent .pe-kcal{grid-column:1;grid-row:2;text-align:left}.plan-ent .pe-kcal b{display:inline;font-size:18px}.plan-ent .pe-kcal small{margin-left:4px}.plan-ent .pe-chk{grid-column:2;grid-row:1 / span 2}}',
+  '#fr-recipe .plr-row{display:flex;gap:8px;margin-top:10px}',
+  '#fr-recipe .plr-row .fr-btn:first-child{flex:1}',
+  '#fr-recipe .plr-sq{flex:none;width:54px;padding:0;font-size:20px}',
+  '#fr-recipe .plr-main{flex:1;flex-direction:column;gap:2px;min-height:54px;line-height:1.2}',
+  '#fr-recipe .plr-main small{font-size:11.5px;font-weight:600;opacity:.8}',
   '#pl-fallback{margin:12px 0 0;padding:14px;display:grid;gap:8px}',
   '#pl-fallback .pl-fh{font-size:15px;font-weight:800}',
   '#pl-ask{width:min(420px,calc(100vw - 16px));margin:auto auto 8px;padding:18px;border:1px solid rgba(178,232,207,.25);border-radius:22px;background:linear-gradient(180deg,#0d2620,#081713);color:#eef7f2;font:14px/1.4 system-ui,sans-serif}',
@@ -238,7 +255,6 @@ try {
 } catch (e) {}
 
 /* ---------- строки плана в дневнике ---------- */
-/* если запись дневника, созданную галочкой, удалили — удаляем и плановую строку */
 function reconcile() {
   try {
     if (!inDiary() || !S || !S.profile || !Array.isArray(S.entries)) return;
@@ -251,23 +267,12 @@ function reconcile() {
 function itemsFor(D) {
   return load().filter(i => i.date === D && !i.done).sort((a, b) => MEALS.indexOf(a.meal) - MEALS.indexOf(b.meal));
 }
-/* скрытый маркер .ent нужен, чтобы design/neutral-food-diary.js не прятал блок приёма пищи (он показывает его только если внутри есть .ent) */
 function rowHtml(i) {
   const td = todayIso();
   return '<div class="plan-ent" data-plan-id="' + E(i.id) + '" role="button" tabindex="0"><i class="ent" aria-hidden="true" style="display:none!important"></i><div class="pe-main"><b>' + E(i.name) + '</b><small><span class="pe-st">Запланировано</span> · ' + (i.g || 0) + ' г</small></div><div class="pe-kcal"><b>' + (i.k || 0) + '</b><small>ккал</small></div><button type="button" class="pe-chk" data-pec="' + E(i.id) + '" aria-pressed="false" aria-label="Отметить съеденным"' + (i.date > td ? ' data-wait="1"' : '') + '>✓</button></div>';
 }
 const sigOf = i => i.id + i.k + i.g + (i.date > todayIso() ? 'w' : '');
 const visible = el => !!(el && el.isConnected && el.getClientRects().length && el.offsetHeight > 0);
-function syncHeading(list) {
-  const eaten = list.closest('.meal-eaten');
-  if (!eaten) return;
-  const head = eaten.querySelector('.meal-eaten-heading');
-  if (!head) return;
-  const real = Array.from(list.children).filter(x => x.classList && x.classList.contains('ent') && !x.classList.contains('plan-ent')).length;
-  const plans = Array.from(list.children).filter(x => x.classList && x.classList.contains('plan-ent')).length;
-  const txt = !real && plans ? 'Запланировано' : 'Скушали сегодня';
-  if (head.textContent !== txt) head.textContent = txt;
-}
 function renderRows() {
   const picker = document.getElementById('meal-picker');
   const fb = document.getElementById('pl-fallback');
@@ -299,7 +304,6 @@ function renderRows() {
           list.prepend(el);
         });
       }
-      syncHeading(list);
     });
   }
   const inLists = Array.from(document.querySelectorAll('.meal-record-list .plan-ent'));
@@ -345,6 +349,14 @@ function toggleItem(id) {
 }
 
 /* ---------- рецепт из строки плана ---------- */
+function mkBtn(cls, data, html) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = cls;
+  Object.keys(data).forEach(k => { b.dataset[k] = data[k]; });
+  b.innerHTML = html;
+  return b;
+}
 async function openPlanRecipe(it) {
   if (typeof window.__frOpenRecipe !== 'function') { say('Рецепт ещё не загрузился. Перезапустите приложение и попробуйте снова'); return; }
   try { await window.__frOpenRecipe(it.name, it.meal); } catch (e) { say('Не удалось открыть рецепт'); return; }
@@ -353,17 +365,32 @@ async function openPlanRecipe(it) {
   rd.dataset.planId = it.id;
   const meta = rd.querySelector('.fr-meta');
   if (meta) { const s = document.createElement('span'); s.textContent = '🔥 ' + (it.k || 0) + ' ккал · ' + (it.g || 0) + ' г · ' + it.meal; meta.appendChild(s); }
-  const add = rd.querySelector('[data-fr="add"]');
-  if (add) {
-    add.removeAttribute('data-fr');
-    add.dataset.plr = 'toggle';
-    add.textContent = '✓ Отметить съеденным';
-  }
+  rd.querySelectorAll('.fr-note').forEach(n => { if (/Состав подобран/.test(n.textContent)) n.remove(); });
+
+  const buy = mkBtn('fr-btn', { fr: 'buy' }, '🛒 Заказать продукты домой');
+  buy.style.cssText = 'width:100%;margin-top:10px';
+  const ul = rd.querySelector('.fr-ing');
+  if (ul) ul.after(buy);
+  else { const h = rd.querySelectorAll('.fr-h')[1]; if (h) h.before(buy); }
+
+  const yt = mkBtn('fr-btn', { fr: 'yt' }, '▶ Видео на YouTube');
+  yt.style.cssText = 'width:100%;margin-top:10px';
+  const ol = rd.querySelector('.fr-steps');
+  if (ol) ol.after(yt); else rd.querySelector('.fr-body') && rd.querySelector('.fr-body').appendChild(yt);
+
+  const fav = isFavName(it.name);
+  const row = document.createElement('div');
+  row.className = 'plr-row';
+  row.appendChild(mkBtn('fr-btn', { fr: 'eda2' }, '🛵 Заказать блюдо домой'));
+  row.appendChild(mkBtn('fr-btn plr-sq' + (fav ? ' on' : ''), { plr: 'fav' }, fav ? '♥' : '♡'));
+  yt.after(row);
+
   const foot = rd.querySelector('.fr-foot');
   if (foot) {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'fr-btn wide'; b.dataset.plr = 'del'; b.textContent = '🗑 Убрать из плана';
-    foot.appendChild(b);
+    foot.innerHTML = '';
+    foot.style.gridTemplateColumns = '1fr auto';
+    foot.appendChild(mkBtn('fr-btn pri plr-main', { plr: 'toggle' }, '<span>✓ Отметить съеденным</span><small>' + E(it.meal) + ' · ' + E(shortD(it.date)) + '</small>'));
+    foot.appendChild(mkBtn('fr-btn plr-sq', { plr: 'del' }, '🗑'));
   }
 }
 window.addEventListener('click', e => {
@@ -373,8 +400,18 @@ window.addEventListener('click', e => {
   e.stopImmediatePropagation();
   const rd = document.getElementById('fr-recipe');
   const id = rd && rd.dataset.planId;
-  if (rd && rd.open) rd.close();
   if (!id) return;
+  if (b.dataset.plr === 'fav') {
+    const it = load().find(x => x.id === id);
+    if (!it) return;
+    if (!toggleFavName(it.name)) { say('Не удалось изменить избранное'); return; }
+    const on = isFavName(it.name);
+    b.classList.toggle('on', on);
+    b.textContent = on ? '♥' : '♡';
+    say(on ? 'Добавлено в избранное' : 'Убрано из избранного');
+    return;
+  }
+  if (rd && rd.open) rd.close();
   if (b.dataset.plr === 'toggle') toggleItem(id);
   else if (b.dataset.plr === 'del') { del(id); say('Убрано из плана'); sched(); }
 }, true);
