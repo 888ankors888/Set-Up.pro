@@ -1,0 +1,148 @@
+/* Поля приёма пищи (#meal-picker .meal-pick, разметку строит meal-picker.js):
+   • текст «Ориентир: …» (.meal-pick-hint) скрыт, блоки сжаты по высоте (280 → 200 px, на телефоне 156 px);
+   • справа от названия (Завтрак, Обед, Ужин, Перекус) добавляется иконка i; по нажатию открывается окно: ориентир на приём
+     (доля 25/35/30/10% от дневных целей из анкеты, как в meal-picker.js) и 3 блюда, лучше всего попадающие в калории и Б/Ж/У приёма
+     при средней порции (FD[].pc.g, иначе 250 г). Нажатие на блюдо открывает его в каталоге для добавления. */
+(() => {
+'use strict';
+if (window.__foodMealInfo) return;
+window.__foodMealInfo = true;
+const MEALS = [['Завтрак', .25], ['Обед', .35], ['Ужин', .30], ['Перекус', .10]];
+const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const r0 = v => Math.round(Number(v) || 0);
+const r1 = v => Math.round((Number(v) || 0) * 10) / 10;
+const css = document.createElement('style');
+css.id = 'food-meal-info-style';
+css.textContent = [
+  'html:root:root:root:root body #meal-picker .meal-pick-hint{display:none!important}',
+  'html:root:root:root:root body #meal-picker .meal-pick{min-height:200px!important}',
+  '@media(max-width:650px){html:root:root:root:root body #meal-picker .meal-pick{min-height:156px!important}html:root:root:root:root body #meal-picker .meal-pick-copy{padding-bottom:6px!important}}',
+  '#meal-picker .meal-pick-title{display:flex;align-items:center;gap:10px}',
+  '#meal-picker .mp-i{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;border:1.5px solid #d5f65a;background:rgba(213,246,90,.1);color:#d5f65a;font:italic 700 15px/1 Georgia,"Times New Roman",serif;letter-spacing:0;cursor:pointer;-webkit-tap-highlight-color:transparent}',
+  '#meal-picker .mp-i:active{transform:scale(.92)}',
+  '#mp-info{width:min(440px,100vw);max-height:86dvh;margin:auto auto 0;padding:0;border:1px solid rgba(178,232,207,.22);border-bottom:0;border-radius:28px 28px 0 0;background:radial-gradient(120% 40% at 50% -6%,rgba(198,248,92,.14),transparent 62%),linear-gradient(180deg,#0d2620,#081713);color:#eef7f2;font:14px/1.4 system-ui,-apple-system,sans-serif;overflow:hidden;box-shadow:0 -24px 70px -14px rgba(0,0,0,.9)}',
+  '#mp-info[open]{display:flex;flex-direction:column}',
+  '#mp-info::backdrop{background:rgba(2,9,7,.72);backdrop-filter:blur(7px)}',
+  '#mp-info *{box-sizing:border-box}',
+  '#mp-info .mi-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:20px 18px 6px 22px;flex:none}',
+  '#mp-info .mi-hd h3{margin:0;font-size:20px;font-weight:600}',
+  '#mp-info .mi-x{width:40px;height:40px;flex:none;border-radius:50%;border:1px solid rgba(178,232,207,.2);background:rgba(255,255,255,.06);color:#bcd3c9;font-size:16px;cursor:pointer}',
+  '#mp-info .mi-bd{flex:1 1 auto;overflow-y:auto;padding:4px 18px calc(env(safe-area-inset-bottom,0px) + 20px);-webkit-overflow-scrolling:touch}',
+  '#mp-info .mi-tg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 4px}',
+  '#mp-info .mi-tg div{padding:10px 4px;border-radius:14px;background:rgba(255,255,255,.05);text-align:center}',
+  '#mp-info .mi-tg b{display:block;font-size:19px;font-weight:700;line-height:1.2}',
+  '#mp-info .mi-tg small{display:block;color:#98b5aa;font-size:11.5px}',
+  '#mp-info .mi-sub{margin:8px 2px 0;color:#98b5aa;font-size:12.5px}',
+  '#mp-info .mi-lab{margin:16px 2px 8px;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#7f9d92}',
+  '#mp-info .mi-d{display:block;width:100%;margin:0 0 8px;padding:12px 14px;border-radius:16px;border:1px solid rgba(178,232,207,.16);background:linear-gradient(160deg,#16403a,#0e2822);color:inherit;font:inherit;text-align:left;cursor:pointer}',
+  '#mp-info .mi-d b{display:block;font-size:15px;font-weight:500;overflow-wrap:anywhere}',
+  '#mp-info .mi-d small{display:block;margin-top:3px;color:#98b5aa;font-size:12.5px}',
+  '#mp-info .mi-note{margin:10px 2px 0;color:#7f9d92;font-size:11.5px;line-height:1.4}'
+].join('\n');
+document.head.appendChild(css);
+
+function inject() {
+  document.querySelectorAll('#meal-picker .meal-pick-title').forEach(t => {
+    if (t.querySelector('.mp-i')) return;
+    const i = document.createElement('span');
+    i.className = 'mp-i';
+    i.setAttribute('role', 'button');
+    i.tabIndex = 0;
+    i.setAttribute('aria-label', 'Ориентир на приём пищи');
+    i.textContent = 'i';
+    t.appendChild(i);
+  });
+}
+let raf = 0;
+const sched = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; try { inject(); } catch (e) {} }); };
+new MutationObserver(sched).observe(document.body, { childList: true, subtree: true });
+sched();
+
+function foods() {
+  let a = [];
+  try { if (typeof FD !== 'undefined' && Array.isArray(FD)) a = a.concat(FD); } catch (e) {}
+  ['setup_fav_foods', 'setup_ai_foods'].forEach(k => { try { a = a.concat(JSON.parse(localStorage.getItem(k) || '[]')); } catch (e) {} });
+  return a.filter(f => f && f.n && Number(f.k) > 0);
+}
+const isDish = f => f.dish || f.kd === 'dish' || f.kind === 'dish' || f.type === 'dish' || f.kind === 'Блюдо';
+function score(f, tg, meal) {
+  const g = Number(f.pc && f.pc.g) || 250, m = g / 100;
+  const k = f.k * m, p = (f.p || 0) * m, fa = (f.f || 0) * m, c = (f.u || 0) * m;
+  let err = 2 * Math.abs(k / tg.k - 1) + (tg.p > 0 ? 1.5 * Math.abs(p / tg.p - 1) : 0) + (tg.f > 0 ? .8 * Math.abs(fa / tg.f - 1) : 0) + (tg.c > 0 ? .8 * Math.abs(c / tg.c - 1) : 0);
+  const cat = String(f.cat || f.category || '').toLowerCase();
+  if (/завтрак/.test(cat)) err += meal === 'Завтрак' ? -.4 : .6;
+  if (meal === 'Обед' && /суп|горяч/.test(cat)) err -= .15;
+  if (meal === 'Перекус' && /десерт|перекус|закуск/.test(cat)) err -= .2;
+  return { f, g, k, p, fa, c, err };
+}
+function pick(tg, meal) {
+  const seen = new Set(), all = [];
+  foods().forEach(f => { if (seen.has(f.n)) return; seen.add(f.n); all.push(f); });
+  const tiers = [[true, .55, 1.35], [true, .3, 1.8], [false, .3, 1.8]];
+  for (const [dishOnly, lo, hi] of tiers) {
+    const res = all.filter(f => !dishOnly || isDish(f)).map(f => score(f, tg, meal)).filter(x => x.k >= tg.k * lo && x.k <= tg.k * hi).sort((a, b) => a.err - b.err).slice(0, 3);
+    if (res.length >= 3) return res;
+    if (tiers[tiers.length - 1][0] === dishOnly && res.length) return res;
+  }
+  return [];
+}
+
+async function openDish(name, meal, g) {
+  if (typeof window.foodOpenMealWindow !== 'function') return;
+  window.foodOpenMealWindow(meal);
+  await wait(260);
+  const inp = document.getElementById('fam-input');
+  if (!inp) return;
+  inp.value = name;
+  inp.dispatchEvent(new Event('input', { bubbles: true }));
+  await wait(420);
+  const r = Array.from(document.querySelectorAll('#food-add-dialog .fam-row[data-act="pick"]')).find(el => el.dataset.key === name);
+  if (!r) return;
+  r.click();
+  await wait(300);
+  const gi = document.querySelector('#food-add-dialog input.fam-g');
+  if (gi && g > 0) { gi.value = String(g); gi.dispatchEvent(new Event('input', { bubbles: true })); gi.dispatchEvent(new Event('change', { bubbles: true })); }
+}
+
+function openInfo(idx) {
+  const [meal, share] = MEALS[idx] || MEALS[0];
+  let d = document.getElementById('mp-info');
+  if (!d) {
+    d = document.createElement('dialog');
+    d.id = 'mp-info';
+    document.body.appendChild(d);
+    d.addEventListener('click', e => {
+      if (e.target === d || (e.target.closest && e.target.closest('.mi-x'))) { d.close(); return; }
+      const b = e.target.closest && e.target.closest('.mi-d');
+      if (b) { const n = b.dataset.n, mm = b.dataset.m, g = Number(b.dataset.g) || 0; d.close(); openDish(n, mm, g); }
+    });
+  }
+  let t = null;
+  try { t = targets(S.profile); } catch (e) {}
+  const K = t && Number(t.kcal ?? t.k);
+  let body;
+  if (!K || !(K > 0)) {
+    body = '<div class="mi-sub">Заполните анкету в «Мои цели», чтобы увидеть ориентир и подбор блюд.</div>';
+  } else {
+    const tg = { k: K * share, p: (Number(t.p) || 0) * share, f: (Number(t.f) || 0) * share, c: (Number(t.c) || 0) * share };
+    const list = pick(tg, meal);
+    body = '<div class="mi-tg"><div><b>' + r0(tg.k) + '</b><small>ккал</small></div><div><b style="color:#56ccf2">' + r0(tg.p) + '</b><small>Б, г</small></div><div><b style="color:#f2c94c">' + r0(tg.f) + '</b><small>Ж, г</small></div><div><b style="color:#bb6bd9">' + r0(tg.c) + '</b><small>У, г</small></div></div>' +
+      '<div class="mi-sub">Это ' + Math.round(share * 100) + '% дневного ориентира из анкеты.</div>' +
+      '<div class="mi-lab">Подходящие блюда · средняя порция</div>' +
+      (list.length ? list.map(x => '<button type="button" class="mi-d" data-n="' + E(x.f.n) + '" data-m="' + meal + '" data-g="' + r0(x.g) + '"><b>' + E(x.f.n) + '</b><small>' + r0(x.g) + ' г · ' + r0(x.k) + ' ккал · Б ' + r1(x.p) + ' · Ж ' + r1(x.fa) + ' · У ' + r1(x.c) + '</small></button>').join('') : '<div class="mi-sub">Подходящих блюд в каталоге не нашлось.</div>') +
+      '<div class="mi-note">Условное распределение дневного ориентира, не обязательная норма и не медицинская рекомендация. КБЖУ блюд ориентировочные. Учитывайте ограничения из анкеты.</div>';
+  }
+  d.innerHTML = '<div class="mi-hd"><h3>Ориентир · ' + meal + '</h3><button type="button" class="mi-x" aria-label="Закрыть">✕</button></div><div class="mi-bd">' + body + '</div>';
+  if (!d.open) d.showModal();
+}
+
+window.addEventListener('click', e => {
+  const i = e.target && e.target.closest && e.target.closest('#meal-picker .mp-i');
+  if (!i) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const b = i.closest('.meal-pick');
+  openInfo(b ? Number(b.dataset.mealIndex) || 0 : 0);
+}, true);
+})();
