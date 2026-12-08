@@ -1,5 +1,6 @@
 /* «Энергия дня» (подгонка под «Тренировки дня» в спорте + перерисовка колец):
-   • кольца: названия (Калории/Белки/Жиры/Углеводы) текстом по дуге у начала каждого кольца, цвет текста — светлый оттенок цвета кольца;
+   • кольца: названия (Калории/Белки/Жиры/Углеводы) чёрным обычным шрифтом по дуге по часовой стрелке, начиная от 12 часов (как рисуется кольцо);
+     если дуга короче надписи, под текстом рисуется подложка цвета кольца (полупрозрачная), чтобы чёрный текст читался;
    • переполнение (>100%): тот же цвет, но насыщеннее, кольцо пульсирует (класс .ed-over);
    • центр: съедено ккал + «в плане N» (не отмеченные плановые блюда выбранного дня);
    • размер диаграммы, отступы, рамка и ряд Б/Ж/У под ней — как раньше. */
@@ -7,7 +8,7 @@
 'use strict';
 if (document.getElementById('diary-energy-size')) return;
 const COL = { p: '#56ccf2', f: '#f2c94c', c: '#bb6bd9' };
-const RINGS = [['Калории', 68, '#c8f560', '#9dff00', '#e8ffa8'], ['Белки', 57, '#56ccf2', '#00b4ff', '#b5ecff'], ['Жиры', 46, '#f2c94c', '#ffc400', '#ffe69a'], ['Углеводы', 35, '#bb6bd9', '#a63cff', '#e6c4f5']];
+const RINGS = [['Калории', 68, '#c8f560', '#9dff00'], ['Белки', 57, '#56ccf2', '#00b4ff'], ['Жиры', 46, '#f2c94c', '#ffc400'], ['Углеводы', 35, '#bb6bd9', '#a63cff']];
 const B = 'html:root:root:root:root body #app #diary-daily-energy';
 const s = document.createElement('style');
 s.id = 'diary-energy-size';
@@ -23,7 +24,7 @@ s.textContent = [
   B + ' .ed-center small{font-size:clamp(9px,2.6vw,11.5px);line-height:1.15}',
   B + ' .ed-center i{font-style:normal;font-size:clamp(9px,2.6vw,11.5px);line-height:1.15;color:#8fb3a3;margin-top:3px}',
   B + ' .ed-center i em{font-style:normal;font-weight:700;color:#dcff80}',
-  B + ' .ed-t{font:700 6.6px system-ui,-apple-system,sans-serif;paint-order:stroke;stroke:rgba(0,0,0,.6);stroke-width:1.5px;letter-spacing:.02em}',
+  B + ' .ed-t{font:500 6.6px system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;fill:#000;stroke:none;letter-spacing:.03em}',
   B + ' .add-meal-btn{margin:0 0 0 auto}',
   B + ' .add-meal-label{font-size:12.5px;font-weight:600;line-height:1.25;white-space:nowrap}',
   '@media(max-width:600px){',
@@ -63,12 +64,15 @@ function ringsHtml(k, g, v, t, plan) {
   vals.push(g > 0 ? k / g * 100 : 0);
   ['p', 'f', 'c'].forEach(key => { const goal = Number(t[key]); vals.push(goal > 0 ? num(v[key]) / goal * 100 : 0); });
   let svg = '<svg viewBox="0 0 150 150" aria-hidden="true">';
-  RINGS.forEach(([name, r, col, sat, txt], i) => {
+  RINGS.forEach(([name, r, col, sat], i) => {
     const pct = vals[i], over = pct > 100, c = over ? sat : col, C = 2 * Math.PI * r, pr = r - 2.6;
+    const textLen = name.length * 3.9 + 5;
+    const arcLen = C * Math.min(100, pct) / 100;
     svg += '<circle cx="75" cy="75" r="' + r + '" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="8"/>';
+    if (arcLen < textLen + 3) svg += '<circle cx="75" cy="75" r="' + r + '" fill="none" stroke="' + c + '" stroke-opacity=".6" stroke-width="8" stroke-dasharray="' + (textLen + 3).toFixed(2) + ' ' + C.toFixed(2) + '" transform="rotate(-90 75 75)"/>';
     if (pct > 0) svg += '<circle' + (over ? ' class="ed-over"' : '') + ' cx="75" cy="75" r="' + r + '" fill="none" stroke="' + c + '" style="color:' + c + '" stroke-width="8" stroke-linecap="round" stroke-dasharray="' + C.toFixed(2) + '" stroke-dashoffset="' + (C * (1 - Math.min(100, pct) / 100)).toFixed(2) + '" transform="rotate(-90 75 75)"/>';
     svg += '<path id="edp' + i + '" d="M 75 ' + (75 - pr).toFixed(2) + ' A ' + pr + ' ' + pr + ' 0 1 1 75 ' + (75 + pr).toFixed(2) + ' A ' + pr + ' ' + pr + ' 0 1 1 75 ' + (75 - pr).toFixed(2) + '" fill="none"/>';
-    svg += '<text class="ed-t" fill="' + txt + '"><textPath href="#edp' + i + '" startOffset="99%" text-anchor="end">' + name + '</textPath></text>';
+    svg += '<text class="ed-t"><textPath href="#edp' + i + '" startOffset="4" text-anchor="start">' + name + '</textPath></text>';
   });
   svg += '</svg>';
   return svg + '<div class="ed-center"><b>' + fmt(Math.round(k)) + '</b><small>ккал съедено</small><i>в плане <em>' + fmt(Math.round(plan)) + '</em></i></div>';
@@ -85,7 +89,7 @@ function paint() {
     const k = num(v.kcal ?? v.k), g = Number(t.kcal ?? t.k) || 0, plan = planned();
     const rings = hero.querySelector('.ed-rings');
     if (rings) {
-      const sg = JSON.stringify([day, k, g, v.p, v.f, v.c, t.p, t.f, t.c, plan]);
+      const sg = JSON.stringify(['v2', day, k, g, v.p, v.f, v.c, t.p, t.f, t.c, plan]);
       if (rings.dataset.fsig !== sg) { rings.innerHTML = ringsHtml(k, g, v, t, plan); rings.dataset.fsig = sg; }
     }
     const rows = [['Белки', 'p'], ['Жиры', 'f'], ['Углеводы', 'c']].map(([L, key]) => [L, key, r1(v[key]), Number(t[key]) > 0 ? r1(t[key]) : 0]);
