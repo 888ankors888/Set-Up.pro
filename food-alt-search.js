@@ -1,7 +1,8 @@
-/* Поиск по альтернативным словам для окна «Добавить еду». Если прямых совпадений нет (например, голос выдал «Солянку.» или «куриный суп»):
-   1) для запроса из нескольких слов находится блюдо, в названии которого есть ВСЕ слова (с учётом окончаний и синонимов). Если подходят несколько, выбирается то, где меньше лишних слов
-   («Гречневая каша с курицей» выше, чем «Боул с гречкой, курицей и овощами»), и в строку поиска подставляется его полное название;
-   2) если такого нет или слово одно, берётся короткий вариант: основа слова, синоним из food-synonyms.js.
+/* Поиск по альтернативным словам для окна «Добавить еду». Если прямых совпадений нет (например, голос выдал «Солянку.», «салат оливье» или «гречка с курицей»):
+   • общие слова (салат, суп, каша, напиток, соус, десерт...) не обязательны: блюдо может называться просто «Оливье …»;
+   • если в запросе одно специфичное слово, в строку поиска подставляется только оно («оливье»), и видны все варианты блюда;
+   • если специфичных слов несколько, находится блюдо, где есть ВСЕ эти слова (с учётом окончаний и синонимов), с минимумом лишних, и подставляется его полное название;
+   • слова из словаря food-synonyms.js не укорачиваются («оливье» не превращается в «олив» и не цепляет оливки).
    Также добавляет в каталог солянки и рамен, если их там нет. */
 (() => {
 'use strict';
@@ -11,9 +12,11 @@ if (!window.FoodSyn && !document.getElementById('food-synonyms-js')) { const s =
 const lc = t => String(t || '').toLowerCase().replace(/ё/g, 'е');
 const norm = t => lc(t).replace(/[^a-zа-я0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
 const FILL = new Set(['пожалуйста', 'мне', 'я', 'съел', 'съела', 'ел', 'ела', 'поел', 'поела', 'на', 'в', 'за', 'и', 'с', 'со', 'из', 'без', 'для', 'по', 'от', 'завтрак', 'обед', 'ужин', 'перекус', 'запиши', 'записать', 'добавь', 'добавить', 'порцию', 'порция', 'тарелку', 'тарелка', 'кусок', 'кусочек', 'штуку', 'штуки', 'стакан', 'чашку', 'немного', 'еще', 'ещё', 'сегодня', 'сейчас', 'блюдо', 'еду', 'еда']);
+const GENERIC = new Set(['салат', 'суп', 'каша', 'напиток', 'соус', 'закуска', 'десерт', 'коктейль']);
 const END = /(иями|ями|ами|ого|его|ому|ему|ыми|ими|ой|ей|ою|ею|ом|ем|ах|ях|ов|ев|ую|юю|ая|яя|ое|ее|ые|ие|ых|их|ам|ям|ы|и|а|я|у|ю|е|о|ь)$/;
 const stem = w => { let s = w; for (let i = 0; i < 2; i++) { const m = s.replace(END, ''); if (m.length >= 4 && m !== s) s = m; else break; } return s; };
 const syn = w => { try { return (window.FoodSyn && window.FoodSyn.lookup(w)) || null; } catch (e) { return null; } };
+const isGen = w => GENERIC.has(w) || GENERIC.has(stem(w));
 function foods() {
   let a = [];
   try { if (typeof FD !== 'undefined' && Array.isArray(FD)) a = a.concat(FD); } catch (e) {}
@@ -24,28 +27,30 @@ function wordOpts(w) {
   const o = [];
   const add = (t, sc) => { if (t && t.length >= 3 && !o.some(x => x.t === t)) o.push({ t, sc }); };
   add(w, 2);
+  const sy = syn(w);
+  if (sy) { sy.forEach(t => add(t, 1.8)); return o; }
   const s = stem(w);
   add(s, 2);
-  (syn(w) || []).forEach(t => add(t, 1.8));
   for (let l = s.length - 1; l >= Math.max(4, s.length - 2); l--) add(s.slice(0, l), 1);
   return o;
 }
-function bestFood(q) {
-  const words = norm(q).split(' ').filter(w => w && !FILL.has(w));
+function queryWords(q) { return norm(q).split(' ').filter(w => w && !FILL.has(w)); }
+function bestFood(words) {
   if (words.length < 2) return null;
-  const opts = words.map(wordOpts);
-  const all = [].concat.apply([], opts);
+  const info = words.map(w => ({ gen: isGen(w), o: wordOpts(w) }));
+  const all = [].concat.apply([], info.map(i => i.o));
   let best = null;
   for (const f of foods()) {
     const n = lc(f.n);
-    let sum = 0, ok = true;
-    for (const o of opts) {
+    let sum = 0, ok = true, hit = 0;
+    for (const it of info) {
       let m = 0;
-      for (const x of o) if (n.includes(x.t) && x.sc > m) m = x.sc;
-      if (!m) { ok = false; break; }
-      sum += m;
+      for (const x of it.o) if (n.includes(x.t) && x.sc > m) m = x.sc;
+      if (m) { sum += m; if (!it.gen) hit++; }
+      else if (it.gen) sum -= 1;
+      else { ok = false; break; }
     }
-    if (!ok) continue;
+    if (!ok || !hit && info.some(i => !i.gen)) continue;
     const toks = n.split(/[^a-zа-я0-9]+/).filter(t => t.length >= 3);
     const extra = toks.filter(t => !all.some(x => t.includes(x.t))).length;
     const s = sum - extra * 0.7 - n.length * 0.005;
@@ -54,7 +59,7 @@ function bestFood(q) {
   return best ? best.n : null;
 }
 function candidates(q) {
-  const words = norm(q).split(' ').filter(w => w && !FILL.has(w));
+  const words = queryWords(q);
   const out = [];
   const add = c => { if (c && c.length >= 3 && !out.includes(c)) out.push(c); };
   if (!words.length) return out;
@@ -72,11 +77,16 @@ function candidates(q) {
   return out;
 }
 function resolve(q) {
-  const list = foods();
-  const names = list.map(f => lc(f.n));
+  const names = foods().map(f => lc(f.n));
   const direct = lc(q.trim());
   if (names.some(n => n.includes(direct))) return null;
-  const bf = bestFood(q);
+  const words = queryWords(q);
+  const spec = words.filter(w => !isGen(w));
+  if (words.length >= 2 && spec.length === 1) {
+    const o = wordOpts(spec[0]).sort((a, b) => b.sc - a.sc);
+    for (const x of o) if (names.some(n => n.includes(x.t))) return x.t;
+  }
+  const bf = bestFood(words);
   if (bf) return bf;
   for (const c of candidates(q)) if (names.some(n => n.includes(c))) return c;
   return null;
