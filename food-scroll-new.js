@@ -1,4 +1,5 @@
 /* После «+» или кнопки добавления в окне каталога:
+   0) как только новая запись появилась (съеденная или план), окно #food-add-dialog закрывается само (без крестика);
    1) экран прокручивается к новой записи (съеденная .ent[data-ec] или плановая .plan-ent) и подсвечивает её;
    2) если добавлено блюдо, найденное через ИИ (его имя есть в localStorage setup_ai_foods или у записи признак ИИ) и оно ещё не в избранном,
       показывается предложение «Сохранить в избранное?». Сохраняется тем же путём, что и сердечко в каталоге
@@ -101,13 +102,14 @@ async function follow(before) {
   try {
     let newE = [], newP = [];
     for (let i = 0; i < 10 && !newE.length && !newP.length; i++) {
-      await wait(i ? 200 : 300);
+      await wait(i ? 200 : 250);
       newE = entAll().map(x => String(x.id)).filter(id => !before.e.has(id));
       newP = planAll().map(x => String(x && x.id)).filter(id => !before.p.has(id));
     }
     if (!newE.length && !newP.length) return;
     const dlg = document.getElementById('food-add-dialog');
-    for (let i = 0; i < 12 && dlg && dlg.open; i++) await wait(150);
+    if (dlg && dlg.open) { try { dlg.close(); } catch (e) {} }
+    await wait(120);
     let row = null;
     for (let i = 0; i < 14 && !row; i++) {
       row = newE.length ? document.querySelector('.meal-record-list .ent[data-ec="' + newE[0] + '"]') : document.querySelector('.plan-ent[data-plan-id="' + newP[0] + '"]');
