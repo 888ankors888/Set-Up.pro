@@ -3,7 +3,7 @@
    Правая кнопка — прежняя кнопка удаления (delEntry).
    • Рядом с ккал показываются Б/Ж/У цветами шкал дня (CSS-переменные --p, --f, --c) — и у съеденных, и у плановых блюд.
    • Окно рецепта (#fr-recipe): надёжное закрытие по ✕ (запасной обработчик), шапка всегда над прокруткой;
-     кнопка «Отметить съеденным» (.plb.pri) — без иконки, текст по центру, подпись капсом с разрядкой. */
+     нижний ряд «Отметить съеденным» (.plb.pri) + корзина (.plb.sq) — высота 33px, без иконки слева, подпись капсом в одну строку с заголовком. */
 (() => {
 'use strict';
 if (window.__foodEatenStyle) return;
@@ -12,6 +12,7 @@ const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp
 const n1 = v => { const n = Math.round((Number(v) || 0) * 10) / 10; return String(n); };
 const P = 'html:root:root:root:root:root:root body #app #meal-picker .meal-record-list>.ent[data-ec]';
 const B = 'html:root:root body #fr-recipe .plb.pri';
+const Q = 'html:root:root body #fr-recipe .plr-foot .plb.sq';
 const css = document.createElement('style');
 css.id = 'food-eaten-style';
 css.textContent = [
@@ -42,12 +43,14 @@ css.textContent = [
   '}',
   'html:root:root body #fr-recipe .fr-head{position:relative;z-index:5;flex:none!important}',
   'html:root:root body #fr-recipe .fr-x{position:relative;z-index:6;width:44px!important;height:44px!important;font-size:18px!important;display:flex!important;align-items:center;justify-content:center;touch-action:manipulation;pointer-events:auto!important}',
-  /* «Отметить съеденным»: без иконки, по центру */
-  B + '{justify-content:center!important;text-align:center!important;padding:0 20px!important;min-height:66px!important;border-radius:20px!important}',
+  /* нижний ряд рецепта: высота вдвое меньше (66 → 33px) */
+  B + '{justify-content:center!important;text-align:center!important;padding:0 12px!important;min-height:33px!important;height:33px!important;border-radius:12px!important;gap:0!important}',
   B + '>svg{display:none!important}',
-  B + ' .t{flex:none!important;text-align:center!important}',
-  B + ' .t b{font-size:17px!important;font-weight:800!important;letter-spacing:-.01em!important;line-height:1.15!important;color:#0a1914!important}',
-  B + ' .t small{margin-top:6px!important;font-size:10.5px!important;font-weight:800!important;letter-spacing:.14em!important;text-transform:uppercase!important;color:rgba(10,25,20,.58)!important;line-height:1!important}'
+  B + ' .t{display:flex!important;flex:none!important;align-items:baseline!important;justify-content:center!important;gap:8px!important;max-width:100%!important;white-space:nowrap!important;min-width:0!important}',
+  B + ' .t b{display:inline!important;font-size:14px!important;font-weight:800!important;letter-spacing:-.01em!important;line-height:1!important;color:#0a1914!important}',
+  B + ' .t small{display:inline!important;margin:0!important;font-size:9.5px!important;font-weight:800!important;letter-spacing:.1em!important;text-transform:uppercase!important;color:rgba(10,25,20,.58)!important;line-height:1!important;overflow:hidden;text-overflow:ellipsis}',
+  Q + '{height:33px!important;min-height:33px!important;width:48px!important;border-radius:12px!important}',
+  Q + ' svg{width:18px!important;height:18px!important}'
 ].join('\n');
 document.head.appendChild(css);
 
