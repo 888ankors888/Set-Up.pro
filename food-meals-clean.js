@@ -1,6 +1,6 @@
-/* Приёмы пищи (#meal-picker): скрывает «Скушали сегодня», высота поля 130 px, название прижато к верху.
-   Ориентир (.meal-pick-hint) переписывается в столбик: Калории / Белки / Жиры / Углеводы с долей от дневной нормы (те же цели, что у колец энергии)
-   и располагается посередине поля между названием/кнопкой и тарелкой. Правила перекрывают food-meal-info.js специфичностью. */
+/* Приёмы пищи (#meal-picker): скрывает «Скушали сегодня». Внутри поля одна колонка сверху вниз: название + кнопка i,
+   Калории, Белки, Жиры, Углеводы, кнопка «Добавить еду». Высота поля — min 130 px, растёт по содержимому.
+   Ориентир (.meal-pick-hint) переписывается строками с долей от дневной нормы (цели как у колец энергии). Правила перекрывают food-meal-info.js специфичностью. */
 (() => {
 'use strict';
 if (document.getElementById('food-meals-clean')) return;
@@ -10,14 +10,15 @@ s.id = 'food-meals-clean';
 s.textContent = [
   P + '.meal-eaten-heading{display:none!important}',
   P + '.meal-eaten{padding-top:12px!important}',
-  P + '.meal-pick{min-height:130px!important;height:130px!important}',
-  P + '.meal-pick-copy{position:static!important;padding:8px 0 0 16px!important;align-self:flex-start}',
-  P + '.meal-pick-title{margin:0!important;line-height:1.2!important;vertical-align:top}',
-  P + '.meal-pick-copy::after{width:34%!important;margin-top:6px!important}',
-  P + '.meal-pick-hint{display:flex!important;flex-direction:column;justify-content:center;position:absolute!important;z-index:2;left:46%;top:8px;bottom:8px;margin:0!important;max-width:30%;font-size:12px!important;line-height:1.3!important;color:#e3eee7!important;text-shadow:0 1px 3px #000a}',
+  P + '.meal-pick{min-height:130px!important;height:auto!important;display:block!important}',
+  P + '.meal-pick-copy{position:static!important;display:block!important;padding:8px 0 0 16px!important}',
+  P + '.meal-pick-copy::after{display:none!important}',
+  P + '.meal-pick-title{margin:0!important;line-height:1.2!important}',
+  P + '.meal-pick-hint{display:block!important;position:static!important;margin:4px 0 0!important;max-width:none!important;font-size:12px!important;line-height:1.3!important;color:#e3eee7!important;text-shadow:0 1px 3px #000a}',
   P + '.meal-pick-hint .mh{display:block;white-space:nowrap}',
   P + '.meal-pick-hint .mh b{font-weight:700;color:#fff}',
-  P + '.meal-pick-action{bottom:4px!important;left:16px!important}'
+  P + '.meal-pick-action{position:relative!important;left:16px!important;bottom:auto!important;margin:8px 0 -3px!important}',
+  '@media(max-width:650px){' + P + '.meal-pick-action{margin:6px 0 -6px!important}}'
 ].join('');
 document.head.appendChild(s);
 
