@@ -3,7 +3,8 @@
      В режиме планирования кнопка «Добавить» сохраняет блюдо в план (localStorage setup_meal_plan, синхронизируется с аккаунтом через food-persist.js), а не в дневник.
    • В дневнике под выбором приёма пищи стоит блок «Запланировано» для выбранного дня. Галочка «съедено» создаёт обычную запись дневника
      (тем же способом, что и diary-entry-ui.js) — калории сразу учитываются; повторное нажатие снимает отметку и удаляет эту запись.
-   • «Все планы» — список ближайших дней с удалением. */
+   • «Все планы» — список ближайших дней с удалением.
+   Важно: перерисовка блока и строки режима не должна зацикливаться: события из собственных элементов игнорируются, место блока проверяется мягко, запуски редкие. */
 (() => {
 'use strict';
 if (window.__foodMealPlan) return;
@@ -49,6 +50,7 @@ st.textContent = [
   '#food-add-dialog .pl-dates button.on{background:#7fd0ff!important;color:#06202c}',
   '#food-add-dialog .pl-dates input{height:36px;padding:0 8px;border-radius:10px;border:1px solid rgba(127,208,255,.35);background:#0b1f1a;color:#7fd0ff;font-size:13px;color-scheme:dark}',
   '#food-add-dialog .pl-hint{margin:6px 2px 0;font-size:11.5px;color:#98b5aa}',
+  '#food-add-dialog .pl-hint[hidden]{display:none}',
   '#food-add-dialog.plan-on .fam-primary{background:#7fd0ff!important;color:#06202c!important;box-shadow:0 8px 22px -6px rgba(127,208,255,.5)!important}',
   '#plan-block{margin-top:12px;padding:14px}',
   '#plan-block .pl-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}',
@@ -110,20 +112,21 @@ function ensureRow() {
     const mr = top.querySelector('.fam-mealrow');
     if (mr) mr.after(row); else top.insertBefore(row, top.firstChild);
   }
-  row.querySelectorAll('[data-plm]').forEach(b => b.classList.toggle('on', (b.dataset.plm === 'plan') === planOn));
+  row.querySelectorAll('[data-plm]').forEach(b => { const on = (b.dataset.plm === 'plan') === planOn; if (b.classList.contains('on') !== on) b.classList.toggle('on', on); });
   const dates = row.querySelector('.pl-dates'), hint = row.querySelector('.pl-hint');
-  dates.hidden = !planOn;
-  hint.hidden = !planOn;
-  dates.querySelectorAll('[data-pld]').forEach(b => b.classList.toggle('on', addDays(+b.dataset.pld) === planDate));
+  if (dates.hidden === planOn) dates.hidden = !planOn;
+  if (hint.hidden === planOn) hint.hidden = !planOn;
+  dates.querySelectorAll('[data-pld]').forEach(b => { const on = addDays(+b.dataset.pld) === planDate; if (b.classList.contains('on') !== on) b.classList.toggle('on', on); });
   const inp = dates.querySelector('.pl-date');
-  inp.min = todayIso();
+  if (inp.min !== todayIso()) inp.min = todayIso();
   if (inp.value !== planDate) inp.value = planDate;
-  dlg.classList.toggle('plan-on', planOn);
+  if (dlg.classList.contains('plan-on') !== planOn) dlg.classList.toggle('plan-on', planOn);
   relabel(dlg);
 }
-let raf = 0;
-const sched = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; try { ensureRow(); renderBlock(); } catch (e) {} }); };
-new MutationObserver(sched).observe(document.body, { childList: true, subtree: true });
+let tmr = 0;
+const sched = () => { if (tmr) return; tmr = setTimeout(() => { tmr = 0; try { ensureRow(); } catch (e) {} try { renderBlock(); } catch (e) {} }, 140); };
+const own = n => !!(n && n.nodeType === 1 && n.closest && n.closest('#plan-block, .pl-mode, #pl-sheet, .pl-seg'));
+new MutationObserver(ms => { if (ms.every(m => own(m.target) && Array.from(m.addedNodes).concat(Array.from(m.removedNodes)).every(x => x.nodeType !== 1 || own(x) || x.id === 'plan-block'))) return; sched(); }).observe(document.body, { childList: true, subtree: true });
 document.addEventListener('close', e => { if (e.target && e.target.id === 'food-add-dialog') { planOn = false; planDate = addDays(1); sched(); } }, true);
 document.addEventListener('click', e => {
   const m = e.target.closest && e.target.closest('[data-plm]');
@@ -135,7 +138,7 @@ document.addEventListener('change', e => {
   if (e.target && e.target.classList && e.target.classList.contains('pl-date')) { const v = e.target.value; if (/^\d{4}-\d{2}-\d{2}$/.test(v) && v >= todayIso()) planDate = v; sched(); }
 });
 
-/* перехват «Добавить» в режиме планирования */
+/* перехват «Добавить» в режиме планирования (только когда режим включён) */
 function grab(dlg, trig) {
   if (trig.matches('[data-act="quick"]')) {
     const f = findFood(trig.dataset.key);
@@ -192,7 +195,7 @@ function itemsFor(D) {
   return load().filter(i => i.date === D || (D === td && !i.done && i.date < D && i.date >= min))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : MEALS.indexOf(a.meal) - MEALS.indexOf(b.meal)));
 }
-function renderBlock() {
+function renderBlock(force) {
   const picker = document.getElementById('meal-picker');
   let blk = document.getElementById('plan-block'), on = false;
   try { on = tab === 'diary' && !!S && !!S.profile; } catch (e) { on = false; }
@@ -201,7 +204,8 @@ function renderBlock() {
   const items = itemsFor(D);
   const upcoming = load().filter(i => !i.done && i.date > td).length;
   const sig = D + '|' + items.map(i => i.id + (i.done ? '1' : '0')).join(',') + '|' + upcoming;
-  if (blk && blk.dataset.sig === sig && blk.previousElementSibling === picker) return;
+  const placed = !!blk && blk.isConnected && blk.parentNode === picker.parentNode;
+  if (placed && blk.dataset.sig === sig && !force) return;
   if (!blk) { blk = document.createElement('section'); blk.id = 'plan-block'; blk.className = 'card'; }
   blk.dataset.sig = sig;
   const eaten = items.filter(i => i.done).reduce((s, i) => s + (i.k || 0), 0);
@@ -211,7 +215,7 @@ function renderBlock() {
   if (items.length) h += '<div class="pl-sum">Съедено из плана: <b>' + eaten + '</b> из ' + total + ' ккал</div>';
   h += '<button type="button" class="pl-add" data-pl="new">＋ Запланировать еду</button>';
   blk.innerHTML = h;
-  if (blk.previousElementSibling !== picker) picker.after(blk);
+  if (!placed) picker.after(blk);
 }
 
 function eat(id) {
@@ -248,9 +252,7 @@ function uneat(id) {
 }
 function del(id) { save(load().filter(x => x.id !== id)); }
 function refresh() {
-  const b = document.getElementById('plan-block');
-  if (b) b.dataset.sig = '';
-  sched();
+  try { renderBlock(true); } catch (e) {}
   const s = document.getElementById('pl-sheet');
   if (s && s.open) paintSheet(s);
 }
