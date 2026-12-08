@@ -1,5 +1,6 @@
 /* Поиск по альтернативным словам для окна «Добавить еду». Если прямых совпадений нет (например, голос выдал «Солянку.» или «куриный суп»):
-   1) для запроса из нескольких слов находится блюдо, в названии которого есть ВСЕ слова (с учётом окончаний и синонимов), и в строку поиска подставляется его полное название;
+   1) для запроса из нескольких слов находится блюдо, в названии которого есть ВСЕ слова (с учётом окончаний и синонимов). Если подходят несколько, выбирается то, где меньше лишних слов
+   («Гречневая каша с курицей» выше, чем «Боул с гречкой, курицей и овощами»), и в строку поиска подставляется его полное название;
    2) если такого нет или слово одно, берётся короткий вариант: основа слова, синоним из food-synonyms.js.
    Также добавляет в каталог солянки и рамен, если их там нет. */
 (() => {
@@ -25,7 +26,7 @@ function wordOpts(w) {
   add(w, 2);
   const s = stem(w);
   add(s, 2);
-  (syn(w) || []).forEach(t => add(t, 1.5));
+  (syn(w) || []).forEach(t => add(t, 1.8));
   for (let l = s.length - 1; l >= Math.max(4, s.length - 2); l--) add(s.slice(0, l), 1);
   return o;
 }
@@ -33,6 +34,7 @@ function bestFood(q) {
   const words = norm(q).split(' ').filter(w => w && !FILL.has(w));
   if (words.length < 2) return null;
   const opts = words.map(wordOpts);
+  const all = [].concat.apply([], opts);
   let best = null;
   for (const f of foods()) {
     const n = lc(f.n);
@@ -44,7 +46,9 @@ function bestFood(q) {
       sum += m;
     }
     if (!ok) continue;
-    const s = sum - n.length * 0.01;
+    const toks = n.split(/[^a-zа-я0-9]+/).filter(t => t.length >= 3);
+    const extra = toks.filter(t => !all.some(x => t.includes(x.t))).length;
+    const s = sum - extra * 0.7 - n.length * 0.005;
     if (!best || s > best.s) best = { s, n: f.n };
   }
   return best ? best.n : null;
