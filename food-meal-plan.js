@@ -4,11 +4,12 @@
    • прошедшая дата → спрашиваем «съел или планируете»;
    • сегодня → если приём пищи совпадает со временем суток (или это Перекус) — записываем сразу, иначе спрашиваем.
    План хранится в localStorage setup_meal_plan (синхронизируется с аккаунтом через food-persist.js).
-   В дневнике строки плана стоят в списке своего приёма пищи («Запланировано» + галочка справа). Галочка создаёт запись дневника
+   В дневнике строки плана стоят в списке своего приёма пищи («Запланировано» + галочка справа). Если строка там не видна (нет списка или он скрыт стилями),
+   показывается запасной блок #pl-fallback под выбором приёма пищи. Галочка создаёт запись дневника
    (как в diary-entry-ui.js) и меняет статус на «Съедено». Нажатие на строку открывает окно рецепта (состав, видео, магазины) — food-recipe-ui.js,
    функция window.__frOpenRecipe экспортируется из food-add-meals.js.
    Календарь дневника: будущие даты разблокированы (до +366 дней). Выбранный будущий день хранится в futDay и возвращается в глобальный day
-   после каждой перерисовки (другие скрипты могут сбрасывать day на дату календаря). */
+   после каждой перерисовки. Диагностика: window.__planDbg. */
 (() => {
 'use strict';
 if (window.__foodMealPlan) return;
@@ -24,6 +25,7 @@ const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0
 const todayIso = () => iso(new Date());
 const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
 const fmtD = s => { try { if (typeof fmt === 'function') return fmt(s); } catch (e) {} return new Date(s + 'T12:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }); };
+const shortD = s => new Date(s + 'T12:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
 const label = s => s === todayIso() ? 'сегодня' : s === addDays(1) ? 'завтра' : s === addDays(2) ? 'послезавтра' : fmtD(s);
 let futDay = null;
 const curDay = () => { if (futDay && inDiary()) return futDay; try { return typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : todayIso(); } catch (e) { return todayIso(); } };
@@ -62,6 +64,9 @@ st.textContent = [
   '.plan-ent .pe-chk[data-wait]{opacity:.45}',
   '.plan-ent.done .pe-chk{background:#c6f85c;border-color:#c6f85c;color:#0a1914}',
   '@media(max-width:480px){.plan-ent{grid-template-columns:minmax(0,1fr) 38px;gap:6px 10px;padding:10px}.plan-ent .pe-kcal{grid-column:1;grid-row:2;text-align:left}.plan-ent .pe-kcal b{display:inline;font-size:18px}.plan-ent .pe-kcal small{margin-left:4px}.plan-ent .pe-chk{grid-column:2;grid-row:1 / span 2}}',
+  '#pl-fallback{margin:12px 0 0;padding:14px;display:grid;gap:8px}',
+  '#pl-fallback .pl-fh{font-size:15px;font-weight:800}',
+  '#pl-fallback .pl-fm{margin:4px 0 0;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#98b5aa}',
   '#pl-ask{width:min(420px,calc(100vw - 16px));margin:auto auto 8px;padding:18px;border:1px solid rgba(178,232,207,.25);border-radius:22px;background:linear-gradient(180deg,#0d2620,#081713);color:#eef7f2;font:14px/1.4 system-ui,sans-serif}',
   '#pl-ask::backdrop{background:rgba(2,9,7,.7);backdrop-filter:blur(6px)}',
   '#pl-ask .pl-ak-t{font-size:18px;font-weight:800;margin-bottom:4px}',
@@ -122,8 +127,8 @@ function addPlan(it, meal, D) {
   const a = load();
   a.push(Object.assign({ id: 'pl' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: D, meal, done: false }, it));
   save(a);
-  say('Запланировано: ' + it.name + ' · ' + meal + ' · ' + label(D));
-  [30, 200, 600].forEach(ms => setTimeout(sched, ms));
+  say('Запланировано: ' + it.name + ' · ' + meal + ' · ' + shortD(D));
+  [30, 200, 600, 1200].forEach(ms => setTimeout(sched, ms));
 }
 
 let bypass = false, pend = null;
@@ -238,34 +243,54 @@ function rowHtml(i) {
   const td = todayIso();
   return '<div class="plan-ent' + (i.done ? ' done' : '') + '" data-plan-id="' + E(i.id) + '" role="button" tabindex="0"><div class="pe-main"><b>' + E(i.name) + '</b><small><span class="pe-st">' + (i.done ? 'Съедено' : 'Запланировано') + '</span> · ' + (i.g || 0) + ' г</small></div><div class="pe-kcal"><b>' + (i.k || 0) + '</b><small>ккал</small></div><button type="button" class="pe-chk" data-pec="' + E(i.id) + '" aria-pressed="' + !!i.done + '" aria-label="' + (i.done ? 'Съедено' : 'Отметить съеденным') + '"' + (!i.done && i.date > td ? ' data-wait="1"' : '') + '>✓</button></div>';
 }
+const sigOf = i => i.id + (i.done ? '1' : '0') + i.k + i.g + (i.date > todayIso() ? 'w' : '');
+const visible = el => !!(el && el.isConnected && el.getClientRects().length && el.offsetHeight > 0);
 function renderRows() {
   const picker = document.getElementById('meal-picker');
-  if (!picker || !inDiary()) { document.querySelectorAll('.plan-ent').forEach(x => x.remove()); return; }
+  const fb = document.getElementById('pl-fallback');
+  if (!inDiary()) { document.querySelectorAll('.plan-ent, #pl-fallback').forEach(x => x.remove()); return; }
   const items = itemsFor(curDay());
-  MEALS.forEach((m, idx) => {
-    let list = picker.querySelector('[data-record-meal="' + idx + '"]');
-    if (!list) {
-      const btn = picker.querySelector('[data-meal-index="' + idx + '"]');
-      if (!btn) return;
-      list = document.createElement('div');
-      list.className = 'meal-record-list';
-      list.dataset.recordMeal = String(idx);
-      list.setAttribute('role', 'group');
-      btn.after(list);
-    }
-    const want = items.filter(i => i.meal === m);
-    const sig = i => i.id + (i.done ? '1' : '0') + i.k + i.g + (i.date > todayIso() ? 'w' : '');
-    const have = Array.from(list.children).filter(x => x.classList && x.classList.contains('plan-ent'));
-    if (want.map(sig).join(',') === have.map(x => x.dataset.sig).join(',')) return;
-    have.forEach(x => x.remove());
-    want.slice().reverse().forEach(i => {
-      const tmp = document.createElement('div');
-      tmp.innerHTML = rowHtml(i);
-      const el = tmp.firstChild;
-      el.dataset.sig = sig(i);
-      list.prepend(el);
+  window.__planDbg = { day: curDay(), total: load().length, shown: items.length, picker: !!picker };
+  if (picker) {
+    MEALS.forEach((m, idx) => {
+      let list = picker.querySelector('[data-record-meal="' + idx + '"]');
+      if (!list) {
+        const btn = picker.querySelector('[data-meal-index="' + idx + '"]');
+        if (!btn) return;
+        list = document.createElement('div');
+        list.className = 'meal-record-list';
+        list.dataset.recordMeal = String(idx);
+        list.setAttribute('role', 'group');
+        btn.after(list);
+      }
+      const want = items.filter(i => i.meal === m);
+      const have = Array.from(list.children).filter(x => x.classList && x.classList.contains('plan-ent'));
+      if (want.map(sigOf).join(',') === have.map(x => x.dataset.sig).join(',')) return;
+      have.forEach(x => x.remove());
+      want.slice().reverse().forEach(i => {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = rowHtml(i);
+        const el = tmp.firstChild;
+        el.dataset.sig = sigOf(i);
+        list.prepend(el);
+      });
     });
-  });
+  }
+  const inLists = Array.from(document.querySelectorAll('.meal-record-list > .plan-ent'));
+  const ok = items.length === 0 || (inLists.length === items.length && inLists.every(visible));
+  if (ok) { if (fb) fb.remove(); return; }
+  const host = picker || document.getElementById('app');
+  if (!host) return;
+  let box = fb;
+  const fsig = items.map(sigOf).join(',');
+  if (!box) { box = document.createElement('section'); box.id = 'pl-fallback'; box.className = 'card'; }
+  if (box.dataset.sig !== fsig || !box.isConnected) {
+    box.dataset.sig = fsig;
+    let h = '<div class="pl-fh">Запланировано · ' + E(label(curDay())) + '</div>';
+    MEALS.forEach(m => { const w = items.filter(i => i.meal === m); if (w.length) h += '<div class="pl-fm">' + m + '</div>' + w.map(rowHtml).join(''); });
+    box.innerHTML = h;
+  }
+  if (!box.isConnected) { if (picker) picker.after(box); else host.prepend(box); }
 }
 
 function eat(id) {
@@ -361,7 +386,7 @@ document.addEventListener('keydown', e => {
 /* ---------- перерисовка ---------- */
 let tmr = 0;
 function sched() { if (tmr) return; tmr = setTimeout(() => { tmr = 0; try { cleanOld(); } catch (e) {} try { syncDialog(); } catch (e) {} try { renderRows(); } catch (e) {} try { patchCalendar(); } catch (e) {} }, 140); }
-const ownNode = n => !!(n && n.nodeType === 1 && (n.matches('.plan-ent, #pl-ask') || (n.closest && n.closest('.plan-ent, #pl-ask'))));
+const ownNode = n => !!(n && n.nodeType === 1 && (n.matches('.plan-ent, #pl-ask, #pl-fallback') || (n.closest && n.closest('.plan-ent, #pl-ask, #pl-fallback'))));
 new MutationObserver(ms => {
   const own = ms.every(m => ownNode(m.target) || (m.addedNodes.length + m.removedNodes.length > 0 && Array.from(m.addedNodes).concat(Array.from(m.removedNodes)).every(ownNode)));
   if (!own) sched();
