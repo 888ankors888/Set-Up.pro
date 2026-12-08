@@ -1,5 +1,5 @@
 /* Приёмы пищи (#meal-picker): скрывает «Скушали сегодня». Внутри поля одна колонка сверху вниз: название + кнопка i,
-   Калории, Белки, Жиры, Углеводы, кнопка «Добавить еду». Высота поля — min 150 px, растёт по содержимому.
+   Калории, Белки, Жиры, Углеводы, кнопка «Добавить еду». Высота поля — min 160 px, растёт по содержимому.
    Ориентир (.meal-pick-hint) переписывается строками с долей от дневной нормы (цели как у колец энергии). Правила перекрывают food-meal-info.js специфичностью. */
 (() => {
 'use strict';
@@ -10,7 +10,7 @@ s.id = 'food-meals-clean';
 s.textContent = [
   P + '.meal-eaten-heading{display:none!important}',
   P + '.meal-eaten{padding-top:12px!important}',
-  P + '.meal-pick{min-height:150px!important;height:auto!important;display:block!important}',
+  P + '.meal-pick{min-height:160px!important;height:auto!important;display:block!important}',
   P + '.meal-pick-copy{position:static!important;display:block!important;padding:8px 0 0 16px!important}',
   P + '.meal-pick-copy::after{display:none!important}',
   P + '.meal-pick-title{margin:0!important;line-height:1.2!important}',
