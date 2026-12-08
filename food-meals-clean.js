@@ -1,6 +1,6 @@
 /* Приёмы пищи (#meal-picker): скрывает заголовок «Скушали сегодня» (.meal-eaten-heading, его создаёт design/neutral-food-diary.js) с линией.
-   Текст «Ориентир: …» (.meal-pick-hint) и прежняя высота полей (280 px) возвращены: правила из food-meal-info.js, которые их скрывали и сжимали, перекрыты здесь
-   более высокой специфичностью. Расположение текста, кнопки и тарелки — как в meal-picker.css. */
+   Текст «Ориентир: …» (.meal-pick-hint) показан, высота поля 190 px. Правила из food-meal-info.js, которые скрывали текст и задавали высоту,
+   перекрыты здесь более высокой специфичностью. Расположение текста, кнопки и тарелки — как в meal-picker.css. */
 (() => {
 'use strict';
 if (document.getElementById('food-meals-clean')) return;
@@ -11,7 +11,8 @@ s.textContent = [
   P + '.meal-eaten-heading{display:none!important}',
   P + '.meal-eaten{padding-top:12px!important}',
   P + '.meal-pick-hint{display:block!important}',
-  P + '.meal-pick{min-height:280px!important}'
+  P + '.meal-pick{min-height:190px!important}',
+  '@media(max-width:650px){' + P + '.meal-pick{min-height:190px!important}}'
 ].join('');
 document.head.appendChild(s);
 })();
