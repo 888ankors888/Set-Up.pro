@@ -1,10 +1,12 @@
-/* Кнопка микрофона в строках поиска: блюда (#fam-input) и упражнения (input[data-aq]). Нажатие включает диктовку, повторное — останавливает. */
+/* Кнопка микрофона в строках поиска: блюда (#fam-input) и упражнения (input[data-aq]). Нажатие включает диктовку, повторное — останавливает. Также подключает вспомогательные скрипты (словарь синонимов, автоостановку, альтернативный поиск, эффект записи, помощника). */
 (() => {
 'use strict';
-if (!document.getElementById('voice-autostop-js')) { const s = document.createElement('script'); s.id = 'voice-autostop-js'; s.src = 'voice-autostop.js?v=1'; document.head.appendChild(s); }
-if (!document.getElementById('food-alt-js')) { const s = document.createElement('script'); s.id = 'food-alt-js'; s.src = 'food-alt-search.js?v=1'; document.head.appendChild(s); }
-if (!document.getElementById('mic-rec-fx-js')) { const s = document.createElement('script'); s.id = 'mic-rec-fx-js'; s.src = 'mic-rec-fx.js?v=1'; document.head.appendChild(s); }
-if (!document.getElementById('up-assistant-js')) { const s = document.createElement('script'); s.id = 'up-assistant-js'; s.src = 'up-assistant.js?v=2'; document.head.appendChild(s); }
+const LOAD = (id, src) => { if (!document.getElementById(id)) { const s = document.createElement('script'); s.id = id; s.src = src; document.head.appendChild(s); } };
+LOAD('food-synonyms-js', 'food-synonyms.js?v=1');
+LOAD('voice-autostop-js', 'voice-autostop.js?v=1');
+LOAD('food-alt-js', 'food-alt-search.js?v=1');
+LOAD('mic-rec-fx-js', 'mic-rec-fx.js?v=1');
+LOAD('up-assistant-js', 'up-assistant.js?v=2');
 if (window.__foodMic) return;
 window.__foodMic = true;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
