@@ -1,4 +1,6 @@
-/* Кнопка микрофона в строках поиска: блюда (#fam-input) и упражнения (input[data-aq]). Нажатие включает диктовку, повторное — останавливает. Также подключает вспомогательные скрипты (словарь синонимов, автоостановку и клавиатуру, альтернативный поиск, макет окна «Добавить», планирование питания, оформление записей, поделиться блюдом, эффект записи, помощника). */
+/* Кнопка микрофона в строках поиска: блюда (#fam-input) и упражнения (input[data-aq]). Нажатие включает диктовку, повторное — останавливает. Также подключает вспомогательные скрипты (словарь синонимов, автоостановку и клавиатуру, альтернативный поиск, макет окна «Добавить», планирование питания, оформление записей, поделиться блюдом, эффект записи, помощника).
+   Помощник (up-assistant.js) загружается через fetch с подстановкой: перед «const meal = mealOf(t);» в process() вставляется хук window.__upEat
+   (up-assistant-eat.js: «что съесть?»), в список подсказок добавляется «Что съесть?». При любой ошибке — обычная загрузка файла. */
 (() => {
 'use strict';
 const LOAD = (id, src) => { if (!document.getElementById(id)) { const s = document.createElement('script'); s.id = id; s.src = src; document.head.appendChild(s); } };
@@ -9,8 +11,20 @@ LOAD('food-add-layout-js', 'food-add-layout.js?v=2');
 LOAD('food-meal-plan-js', 'food-meal-plan.js?v=13');
 LOAD('food-eaten-style-js', 'food-eaten-style.js?v=5');
 LOAD('food-share-js', 'food-share.js?v=1');
+LOAD('up-assistant-eat-js', 'up-assistant-eat.js?v=1');
 LOAD('mic-rec-fx-js', 'mic-rec-fx.js?v=1');
-LOAD('up-assistant-js', 'up-assistant.js?v=2');
+(() => {
+  if (document.getElementById('up-assistant-js')) return;
+  const put = code => { if (document.getElementById('up-assistant-js')) return; const s = document.createElement('script'); s.id = 'up-assistant-js'; if (code != null) s.textContent = code; else s.src = 'up-assistant.js?v=2'; document.head.appendChild(s); };
+  fetch('up-assistant.js?v=2').then(r => { if (!r.ok) throw new Error('http'); return r.text(); }).then(t => {
+    const a = 'const meal = mealOf(t);';
+    const i = t.indexOf(a);
+    if (i < 0) { put(t); return; }
+    let out = t.slice(0, i) + '{ const __e = window.__upEat && window.__upEat(t); if (__e) return __e; }\n  ' + t.slice(i);
+    out = out.replace("'Где вода?', 'Как работает голосовой ввод?'", "'Где вода?', 'Что съесть?', 'Как работает голосовой ввод?'");
+    put(out);
+  }).catch(() => put(null));
+})();
 if (window.__foodMic) return;
 window.__foodMic = true;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
