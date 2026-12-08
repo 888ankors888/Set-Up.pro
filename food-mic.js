@@ -6,7 +6,7 @@ LOAD('food-synonyms-js', 'food-synonyms.js?v=1');
 LOAD('voice-autostop-js', 'voice-autostop.js?v=2');
 LOAD('food-alt-js', 'food-alt-search.js?v=1');
 LOAD('food-add-layout-js', 'food-add-layout.js?v=2');
-LOAD('food-meal-plan-js', 'food-meal-plan.js?v=9');
+LOAD('food-meal-plan-js', 'food-meal-plan.js?v=10');
 LOAD('mic-rec-fx-js', 'mic-rec-fx.js?v=1');
 LOAD('up-assistant-js', 'up-assistant.js?v=2');
 if (window.__foodMic) return;
@@ -96,6 +96,6 @@ function scan() { raf = 0; document.querySelectorAll(SEL).forEach(i => { try { a
 new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(scan); }).observe(document.body, { childList: true, subtree: true });
 window.addEventListener('resize', () => { if (!raf) raf = requestAnimationFrame(scan); });
 scan();
-document.addEventListener('close', e => { if (e.target && e.target.id === 'fam-input' ? false : e.target && e.target.id === 'food-add-dialog') stop(); }, true);
+document.addEventListener('close', e => { if (e.target && e.target.id === 'food-add-dialog') stop(); }, true);
 document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
 })();

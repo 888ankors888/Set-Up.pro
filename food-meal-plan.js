@@ -4,10 +4,12 @@
    • прошедшая дата → спрашиваем «съел или планируете»;
    • сегодня → если приём пищи совпадает со временем суток (или это Перекус) — записываем сразу, иначе спрашиваем.
    План хранится в localStorage setup_meal_plan (синхронизируется с аккаунтом через food-persist.js).
-   В дневнике строки плана стоят только в списке своего приёма пищи для выбранного дня (если список не виден — запасной блок #pl-fallback
-   только для этого же дня). Галочка создаёт запись дневника (как в diary-entry-ui.js) и меняет статус на «Съедено».
+   В дневнике строки плана стоят только в списке своего приёма пищи для выбранного дня. Важно: design/neutral-food-diary.js прячет блок .meal-eaten, если в списке
+   нет элемента .ent, поэтому внутри каждой строки плана стоит скрытый маркер .ent (без него блок приёма пищи не раскрывается), а заголовок
+   «Скушали сегодня» меняется на «Запланировано», когда в списке только план. Если список всё равно не виден —
+   запасной блок #pl-fallback только для этого же дня. Галочка создаёт запись дневника (как в diary-entry-ui.js) и меняет статус на «Съедено».
    Нажатие на строку открывает окно рецепта (food-recipe-ui.js, window.__frOpenRecipe экспортируется из food-add-meals.js).
-   Календарь дневника: будущие даты разблокированы (до +366 дней). Будущий день хранится в futDay. Диагностика: сообщение через ~2 с после добавления в план. */
+   Календарь дневника: будущие даты разблокированы (до +366 дней). Будущий день хранится в futDay. */
 (() => {
 'use strict';
 if (window.__foodMealPlan) return;
@@ -30,7 +32,6 @@ const globalDay = () => { try { return typeof day === 'string' && /^\d{4}-\d{2}-
 const curDay = () => { if (futDay && inDiary()) return futDay; return globalDay() || todayIso(); };
 const autoMeal = () => { const h = new Date().getHours(); return h < 11 ? MEALS[0] : h < 16 ? MEALS[1] : h < 21 ? MEALS[2] : MEALS[3]; };
 function inDiary() { try { return tab === 'diary'; } catch (e) { return false; } }
-function tabName() { try { return String(tab); } catch (e) { return '?'; } }
 function adoptFuture() { const g = globalDay(); if (inDiary() && g && g > todayIso() && g <= addDays(366)) futDay = g; }
 
 function load() { try { const a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a.filter(x => x && x.id && x.date && x.name) : []; } catch (e) { return []; } }
@@ -123,27 +124,6 @@ function grab(dlg, trig) {
 }
 const mealOfDialog = dlg => { const ttl = (dlg.querySelector('#fam-title') || {}).textContent || ''; const m = (ttl.split('·')[1] || '').trim(); return MEALS.includes(m) ? m : autoMeal(); };
 const closeAdd = () => { const d = dlgEl(); if (d && d.open) { try { d.close(); } catch (e) {} } };
-function hiddenWhy(el) {
-  let n = el, out = '';
-  while (n && n.nodeType === 1) {
-    const cs = getComputedStyle(n);
-    const nm = n.tagName.toLowerCase() + (n.id ? '#' + n.id : '') + (n.classList.length ? '.' + Array.from(n.classList).slice(0, 2).join('.') : '');
-    if (cs.display === 'none') return nm + ' display:none';
-    if (cs.visibility === 'hidden') return nm + ' visibility:hidden';
-    if (n.offsetHeight === 0 && !out) out = nm + ' h=0';
-    n = n.parentElement;
-  }
-  return out || 'нет';
-}
-function dbgToast() {
-  try {
-    const rows = Array.from(document.querySelectorAll('.plan-ent'));
-    const hid = rows.filter(r => !visible(r));
-    const inL = rows.filter(r => r.parentElement && r.parentElement.classList.contains('meal-record-list'));
-    const inF = rows.filter(r => r.closest('#pl-fallback'));
-    say('диагн.: день=' + curDay() + ' на день=' + itemsFor(curDay()).length + ' строк=' + rows.length + ' в списках=' + inL.length + ' в запасном=' + inF.length + ' видно=' + (rows.length - hid.length) + (hid[0] ? ' скрыто из-за: ' + hiddenWhy(hid[0]) : ''));
-  } catch (e) { say('диагн. ошибка: ' + e.message); }
-}
 function addPlan(it, meal, D) {
   const a = load();
   a.push(Object.assign({ id: 'pl' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: D, meal, done: false }, it));
@@ -153,7 +133,6 @@ function addPlan(it, meal, D) {
   closeAdd();
   setTimeout(() => { try { render(); } catch (e) {} }, 60);
   [200, 600, 1200].forEach(ms => setTimeout(sched, ms));
-  setTimeout(dbgToast, 2600);
 }
 
 let bypass = false, pend = null;
@@ -265,12 +244,23 @@ try {
 function itemsFor(D) {
   return load().filter(i => i.date === D).sort((a, b) => MEALS.indexOf(a.meal) - MEALS.indexOf(b.meal));
 }
+/* скрытый маркер .ent нужен, чтобы design/neutral-food-diary.js не прятал блок приёма пищи (он показывает его только если внутри есть .ent) */
 function rowHtml(i) {
   const td = todayIso();
-  return '<div class="plan-ent' + (i.done ? ' done' : '') + '" data-plan-id="' + E(i.id) + '" role="button" tabindex="0"><div class="pe-main"><b>' + E(i.name) + '</b><small><span class="pe-st">' + (i.done ? 'Съедено' : 'Запланировано') + '</span> · ' + (i.g || 0) + ' г</small></div><div class="pe-kcal"><b>' + (i.k || 0) + '</b><small>ккал</small></div><button type="button" class="pe-chk" data-pec="' + E(i.id) + '" aria-pressed="' + !!i.done + '" aria-label="' + (i.done ? 'Съедено' : 'Отметить съеденным') + '"' + (!i.done && i.date > td ? ' data-wait="1"' : '') + '>✓</button></div>';
+  return '<div class="plan-ent' + (i.done ? ' done' : '') + '" data-plan-id="' + E(i.id) + '" role="button" tabindex="0"><i class="ent" aria-hidden="true" style="display:none!important"></i><div class="pe-main"><b>' + E(i.name) + '</b><small><span class="pe-st">' + (i.done ? 'Съедено' : 'Запланировано') + '</span> · ' + (i.g || 0) + ' г</small></div><div class="pe-kcal"><b>' + (i.k || 0) + '</b><small>ккал</small></div><button type="button" class="pe-chk" data-pec="' + E(i.id) + '" aria-pressed="' + !!i.done + '" aria-label="' + (i.done ? 'Съедено' : 'Отметить съеденным') + '"' + (!i.done && i.date > td ? ' data-wait="1"' : '') + '>✓</button></div>';
 }
 const sigOf = i => i.id + (i.done ? '1' : '0') + i.k + i.g + (i.date > todayIso() ? 'w' : '');
 const visible = el => !!(el && el.isConnected && el.getClientRects().length && el.offsetHeight > 0);
+function syncHeading(list) {
+  const eaten = list.closest('.meal-eaten');
+  if (!eaten) return;
+  const head = eaten.querySelector('.meal-eaten-heading');
+  if (!head) return;
+  const real = Array.from(list.children).filter(x => x.classList && x.classList.contains('ent') && !x.classList.contains('plan-ent')).length;
+  const plans = Array.from(list.children).filter(x => x.classList && x.classList.contains('plan-ent')).length;
+  const txt = !real && plans ? 'Запланировано' : 'Скушали сегодня';
+  if (head.textContent !== txt) head.textContent = txt;
+}
 function renderRows() {
   const picker = document.getElementById('meal-picker');
   const fb = document.getElementById('pl-fallback');
@@ -291,18 +281,20 @@ function renderRows() {
       }
       const want = items.filter(i => i.meal === m);
       const have = Array.from(list.children).filter(x => x.classList && x.classList.contains('plan-ent'));
-      if (want.map(sigOf).join(',') === have.map(x => x.dataset.sig).join(',')) return;
-      have.forEach(x => x.remove());
-      want.slice().reverse().forEach(i => {
-        const tmp = document.createElement('div');
-        tmp.innerHTML = rowHtml(i);
-        const el = tmp.firstChild;
-        el.dataset.sig = sigOf(i);
-        list.prepend(el);
-      });
+      if (want.map(sigOf).join(',') !== have.map(x => x.dataset.sig).join(',')) {
+        have.forEach(x => x.remove());
+        want.slice().reverse().forEach(i => {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = rowHtml(i);
+          const el = tmp.firstChild;
+          el.dataset.sig = sigOf(i);
+          list.prepend(el);
+        });
+      }
+      syncHeading(list);
     });
   }
-  const inLists = Array.from(document.querySelectorAll('.meal-record-list > .plan-ent'));
+  const inLists = Array.from(document.querySelectorAll('.meal-record-list .plan-ent'));
   const ok = items.length === 0 || (inLists.length === items.length && inLists.every(visible));
   if (ok) { if (fb) fb.remove(); return; }
   const host = picker || document.getElementById('app');
