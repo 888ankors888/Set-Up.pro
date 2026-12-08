@@ -4,12 +4,12 @@
    • прошедшая дата → спрашиваем «съел или планируете»;
    • сегодня → если приём пищи совпадает со временем суток (или это Перекус) — записываем сразу, иначе спрашиваем.
    План хранится в localStorage setup_meal_plan (синхронизируется с аккаунтом через food-persist.js).
-   В дневнике план виден трижды: (1) строки в списке своего приёма пищи для выбранного дня; (2) запасной блок #pl-fallback, если (1) не видно;
-   (3) постоянный блок #pl-upcoming «Ближайшие планы» со всеми будущими днями, не зависящий от выбранного дня.
-   Галочка создаёт запись дневника (как в diary-entry-ui.js) и меняет статус на «Съедено». Нажатие на строку открывает
-   окно рецепта (food-recipe-ui.js, window.__frOpenRecipe экспортируется из food-add-meals.js).
-   Календарь дневника: будущие даты разблокированы (до +366 дней). Выбранный будущий день хранится в futDay и
-   сбрасывается только явным кликом по другой дате/«Сегодня» или уходом из дневника. Диагностика: window.__planDbg. */
+   В дневнике строки плана стоят только в списке своего приёма пищи для выбранного дня (если список не виден — запасной блок #pl-fallback
+   только для этого же дня). Галочка создаёт запись дневника (как в diary-entry-ui.js) и меняет статус на «Съедено».
+   Нажатие на строку открывает окно рецепта (food-recipe-ui.js, window.__frOpenRecipe экспортируется из food-add-meals.js).
+   Календарь дневника: будущие даты разблокированы (до +366 дней). Будущий день хранится в futDay: он устанавливается при клике по дате,
+   при любом обнаружении day > сегодня в дневнике и при добавлении в план; сбрасывается явным кликом по другой
+   дате/«Сегодня» или уходом из дневника. Диагностика: window.__planDbg. */
 (() => {
 'use strict';
 if (window.__foodMealPlan) return;
@@ -28,9 +28,11 @@ const fmtD = s => { try { if (typeof fmt === 'function') return fmt(s); } catch 
 const shortD = s => new Date(s + 'T12:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
 const label = s => s === todayIso() ? 'сегодня' : s === addDays(1) ? 'завтра' : s === addDays(2) ? 'послезавтра' : fmtD(s);
 let futDay = null;
-const curDay = () => { if (futDay && inDiary()) return futDay; try { return typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : todayIso(); } catch (e) { return todayIso(); } };
+const globalDay = () => { try { return typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null; } catch (e) { return null; } };
+const curDay = () => { if (futDay && inDiary()) return futDay; return globalDay() || todayIso(); };
 const autoMeal = () => { const h = new Date().getHours(); return h < 11 ? MEALS[0] : h < 16 ? MEALS[1] : h < 21 ? MEALS[2] : MEALS[3]; };
 function inDiary() { try { return tab === 'diary'; } catch (e) { return false; } }
+function adoptFuture() { const g = globalDay(); if (inDiary() && g && g > todayIso() && g <= addDays(366)) futDay = g; }
 
 function load() { try { const a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a.filter(x => x && x.id && x.date && x.name) : []; } catch (e) { return []; } }
 function save(a) { try { localStorage.setItem(KEY, JSON.stringify(a.slice(-800))); } catch (e) {} }
@@ -64,9 +66,8 @@ st.textContent = [
   '.plan-ent .pe-chk[data-wait]{opacity:.45}',
   '.plan-ent.done .pe-chk{background:#c6f85c;border-color:#c6f85c;color:#0a1914}',
   '@media(max-width:480px){.plan-ent{grid-template-columns:minmax(0,1fr) 38px;gap:6px 10px;padding:10px}.plan-ent .pe-kcal{grid-column:1;grid-row:2;text-align:left}.plan-ent .pe-kcal b{display:inline;font-size:18px}.plan-ent .pe-kcal small{margin-left:4px}.plan-ent .pe-chk{grid-column:2;grid-row:1 / span 2}}',
-  '#pl-fallback,#pl-upcoming{margin:12px 0 0;padding:14px;display:grid;gap:8px}',
-  '#pl-fallback .pl-fh,#pl-upcoming .pl-fh{font-size:15px;font-weight:800}',
-  '#pl-fallback .pl-fm,#pl-upcoming .pl-fm{margin:6px 0 0;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#7fd0ff}',
+  '#pl-fallback{margin:12px 0 0;padding:14px;display:grid;gap:8px}',
+  '#pl-fallback .pl-fh{font-size:15px;font-weight:800}',
   '#pl-ask{width:min(420px,calc(100vw - 16px));margin:auto auto 8px;padding:18px;border:1px solid rgba(178,232,207,.25);border-radius:22px;background:linear-gradient(180deg,#0d2620,#081713);color:#eef7f2;font:14px/1.4 system-ui,sans-serif}',
   '#pl-ask::backdrop{background:rgba(2,9,7,.7);backdrop-filter:blur(6px)}',
   '#pl-ask .pl-ak-t{font-size:18px;font-weight:800;margin-bottom:4px}',
@@ -78,7 +79,7 @@ st.textContent = [
 ].join('\n');
 document.head.appendChild(st);
 
-function cleanOld() { document.querySelectorAll('.pl-mode, #plan-block, #pl-sheet').forEach(x => x.remove()); }
+function cleanOld() { document.querySelectorAll('.pl-mode, #plan-block, #pl-sheet, #pl-upcoming').forEach(x => x.remove()); }
 
 const dlgEl = () => document.getElementById('food-add-dialog');
 function relabel(dlg, plan) {
@@ -127,6 +128,7 @@ function addPlan(it, meal, D) {
   const a = load();
   a.push(Object.assign({ id: 'pl' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: D, meal, done: false }, it));
   save(a);
+  if (D > todayIso()) { futDay = D; try { day = D; } catch (e) {} }
   say('Запланировано: ' + it.name + ' · ' + meal + ' · ' + shortD(D));
   [30, 200, 600, 1200].forEach(ms => setTimeout(sched, ms));
 }
@@ -163,6 +165,7 @@ window.addEventListener('click', e => {
   const t = e.target.closest && e.target.closest('[data-act="quick"], .fam-primary');
   if (!t || !dlg.contains(t)) return;
   if (t.matches('.fam-primary') && !/^\s*(Добавить|Запланировать)/.test(t.textContent)) return;
+  adoptFuture();
   const D = curDay(), td = todayIso();
   const meal = mealOfDialog(dlg);
   const catalog = t.matches('[data-act="quick"]') || !!dlg.querySelector('.fam-pname');
@@ -223,6 +226,7 @@ try {
   render = function () {
     try {
       if (!inDiary()) futDay = null;
+      else adoptFuture();
       if (futDay) day = futDay;
       else if (tab !== 'diary' && tab !== 'sport' && typeof day === 'string' && day > todayIso() && window.SetupCalendar) day = window.SetupCalendar.get();
     } catch (e) {}
@@ -238,9 +242,9 @@ try {
 function itemsFor(D) {
   return load().filter(i => i.date === D).sort((a, b) => MEALS.indexOf(a.meal) - MEALS.indexOf(b.meal));
 }
-function rowHtml(i, withDate) {
+function rowHtml(i) {
   const td = todayIso();
-  return '<div class="plan-ent' + (i.done ? ' done' : '') + '" data-plan-id="' + E(i.id) + '" role="button" tabindex="0"><div class="pe-main"><b>' + E(i.name) + '</b><small><span class="pe-st">' + (i.done ? 'Съедено' : 'Запланировано') + '</span> · ' + E(i.meal) + ' · ' + (i.g || 0) + ' г</small></div><div class="pe-kcal"><b>' + (i.k || 0) + '</b><small>ккал</small></div><button type="button" class="pe-chk" data-pec="' + E(i.id) + '" aria-pressed="' + !!i.done + '" aria-label="' + (i.done ? 'Съедено' : 'Отметить съеденным') + '"' + (!i.done && i.date > td ? ' data-wait="1"' : '') + '>✓</button></div>';
+  return '<div class="plan-ent' + (i.done ? ' done' : '') + '" data-plan-id="' + E(i.id) + '" role="button" tabindex="0"><div class="pe-main"><b>' + E(i.name) + '</b><small><span class="pe-st">' + (i.done ? 'Съедено' : 'Запланировано') + '</span> · ' + (i.g || 0) + ' г</small></div><div class="pe-kcal"><b>' + (i.k || 0) + '</b><small>ккал</small></div><button type="button" class="pe-chk" data-pec="' + E(i.id) + '" aria-pressed="' + !!i.done + '" aria-label="' + (i.done ? 'Съедено' : 'Отметить съеденным') + '"' + (!i.done && i.date > td ? ' data-wait="1"' : '') + '>✓</button></div>';
 }
 const sigOf = i => i.id + (i.done ? '1' : '0') + i.k + i.g + (i.date > todayIso() ? 'w' : '');
 const visible = el => !!(el && el.isConnected && el.getClientRects().length && el.offsetHeight > 0);
@@ -248,8 +252,9 @@ function renderRows() {
   const picker = document.getElementById('meal-picker');
   const fb = document.getElementById('pl-fallback');
   if (!inDiary()) { document.querySelectorAll('.plan-ent, #pl-fallback').forEach(x => x.remove()); return; }
+  adoptFuture();
   const items = itemsFor(curDay());
-  window.__planDbg = { day: curDay(), futDay, globalDay: (() => { try { return day; } catch (e) { return null; } })(), total: load().length, shown: items.length, picker: !!picker };
+  window.__planDbg = { day: curDay(), futDay, globalDay: globalDay(), total: load().length, shown: items.length, picker: !!picker };
   if (picker) {
     MEALS.forEach((m, idx) => {
       let list = picker.querySelector('[data-record-meal="' + idx + '"]');
@@ -290,27 +295,6 @@ function renderRows() {
     box.innerHTML = h;
   }
   if (!box.isConnected) { if (picker) picker.after(box); else host.prepend(box); }
-}
-
-/* постоянный блок «Ближайшие планы»: все невыполненные дни начиная с завтра */
-function renderUpcoming() {
-  let box = document.getElementById('pl-upcoming');
-  const app = document.getElementById('app');
-  const td = todayIso();
-  const list = load().filter(i => i.date > td && !i.done).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : MEALS.indexOf(a.meal) - MEALS.indexOf(b.meal));
-  if (!inDiary() || !app || !list.length) { if (box) box.remove(); return; }
-  const sig = list.map(sigOf).join(',');
-  const anchor = document.getElementById('unified-meals') || document.getElementById('meal-picker');
-  const placed = !!box && box.isConnected && box.dataset.sig === sig && (!anchor || box.nextElementSibling === anchor || box.parentNode === anchor.parentNode);
-  if (placed) return;
-  if (!box) { box = document.createElement('section'); box.id = 'pl-upcoming'; box.className = 'card'; }
-  if (box.dataset.sig !== sig) {
-    box.dataset.sig = sig;
-    let h = '<div class="pl-fh">Ближайшие планы</div>', last = '';
-    list.forEach(i => { if (i.date !== last) { last = i.date; h += '<div class="pl-fm">' + E(label(i.date)) + ' · ' + E(shortD(i.date)) + '</div>'; } h += rowHtml(i); });
-    box.innerHTML = h;
-  }
-  if (!box.isConnected) { if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor); else app.prepend(box); }
 }
 
 function eat(id) {
@@ -405,8 +389,8 @@ document.addEventListener('keydown', e => {
 
 /* ---------- перерисовка ---------- */
 let tmr = 0;
-function sched() { if (tmr) return; tmr = setTimeout(() => { tmr = 0; try { cleanOld(); } catch (e) {} try { syncDialog(); } catch (e) {} try { renderRows(); } catch (e) {} try { renderUpcoming(); } catch (e) {} try { patchCalendar(); } catch (e) {} }, 140); }
-const OWN = '.plan-ent, #pl-ask, #pl-fallback, #pl-upcoming';
+function sched() { if (tmr) return; tmr = setTimeout(() => { tmr = 0; try { cleanOld(); } catch (e) {} try { syncDialog(); } catch (e) {} try { renderRows(); } catch (e) {} try { patchCalendar(); } catch (e) {} }, 140); }
+const OWN = '.plan-ent, #pl-ask, #pl-fallback';
 const ownNode = n => !!(n && n.nodeType === 1 && (n.matches(OWN) || (n.closest && n.closest(OWN))));
 new MutationObserver(ms => {
   const own = ms.every(m => ownNode(m.target) || (m.addedNodes.length + m.removedNodes.length > 0 && Array.from(m.addedNodes).concat(Array.from(m.removedNodes)).every(ownNode)));
