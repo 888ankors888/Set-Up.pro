@@ -4,10 +4,11 @@
    • прошедшая дата → спрашиваем «съел или планируете»;
    • сегодня → если приём пищи совпадает со временем суток (или это Перекус) — записываем сразу, иначе спрашиваем.
    План хранится в localStorage setup_meal_plan (синхронизируется с аккаунтом через food-persist.js).
-   В дневнике строки плана стоят только в списке своего приёма пищи для выбранного дня. Важно: design/neutral-food-diary.js прячет блок .meal-eaten, если в списке
-   нет элемента .ent, поэтому внутри каждой строки плана стоит скрытый маркер .ent (без него блок приёма пищи не раскрывается), а заголовок
-   «Скушали сегодня» меняется на «Запланировано», когда в списке только план. Если список всё равно не виден —
-   запасной блок #pl-fallback только для этого же дня. Галочка создаёт запись дневника (как в diary-entry-ui.js) и меняет статус на «Съедено».
+   В дневнике невыполненные строки плана стоят в списке своего приёма пищи. Галочка создаёт запись дневника (как в diary-entry-ui.js; нужно для подсчёта
+   калорий), а сама плановая строка скрывается: её место занимает обычная запись с зелёным оформлением (food-eaten-style.js)
+   и кнопкой удаления. Если запись удалили, плановая строка тоже удаляется.
+   design/neutral-food-diary.js прячет блок .meal-eaten, если в списке нет элемента .ent, поэтому внутри каждой строки плана
+   стоит скрытый маркер .ent; заголовок «Скушали сегодня» меняется на «Запланировано», когда в списке только план.
    Нажатие на строку открывает окно рецепта (food-recipe-ui.js, window.__frOpenRecipe экспортируется из food-add-meals.js).
    Календарь дневника: будущие даты разблокированы (до +366 дней). Будущий день хранится в futDay. */
 (() => {
@@ -52,19 +53,15 @@ st.id = 'food-meal-plan-style';
 st.textContent = [
   '#food-add-dialog.plan-on .fam-primary{background:#7fd0ff!important;color:#06202c!important;box-shadow:0 8px 22px -6px rgba(127,208,255,.5)!important}',
   '.plan-ent{display:grid;grid-template-columns:minmax(0,1fr) auto 38px;gap:10px;align-items:center;width:100%;min-width:0;box-sizing:border-box;padding:12px;border-radius:16px;border:1px dashed rgba(127,208,255,.55);background:rgba(127,208,255,.07);cursor:pointer;-webkit-tap-highlight-color:transparent}',
-  '.plan-ent.done{border:1px solid rgba(198,248,92,.45);background:rgba(198,248,92,.07)}',
   '.plan-ent .pe-main{min-width:0}',
   '.plan-ent .pe-main b{display:block;font-size:15px;line-height:1.3;overflow-wrap:anywhere}',
-  '.plan-ent.done .pe-main b{opacity:.75}',
   '.plan-ent .pe-main small{display:block;margin-top:2px;font-size:11px;color:#98b5aa}',
   '.plan-ent .pe-st{font-weight:800;color:#7fd0ff}',
-  '.plan-ent.done .pe-st{color:#c6f85c}',
   '.plan-ent .pe-kcal{text-align:right}',
   '.plan-ent .pe-kcal b{display:block;font-size:20px;line-height:1.1}',
   '.plan-ent .pe-kcal small{font-size:11px;color:#98b5aa}',
   '.plan-ent .pe-chk{width:38px;height:38px;border-radius:50%;border:2px solid rgba(127,208,255,.75);background:transparent;color:transparent;font-size:18px;font-weight:900;line-height:1;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}',
   '.plan-ent .pe-chk[data-wait]{opacity:.45}',
-  '.plan-ent.done .pe-chk{background:#c6f85c;border-color:#c6f85c;color:#0a1914}',
   '@media(max-width:480px){.plan-ent{grid-template-columns:minmax(0,1fr) 38px;gap:6px 10px;padding:10px}.plan-ent .pe-kcal{grid-column:1;grid-row:2;text-align:left}.plan-ent .pe-kcal b{display:inline;font-size:18px}.plan-ent .pe-kcal small{margin-left:4px}.plan-ent .pe-chk{grid-column:2;grid-row:1 / span 2}}',
   '#pl-fallback{margin:12px 0 0;padding:14px;display:grid;gap:8px}',
   '#pl-fallback .pl-fh{font-size:15px;font-weight:800}',
@@ -241,15 +238,25 @@ try {
 } catch (e) {}
 
 /* ---------- строки плана в дневнике ---------- */
+/* если запись дневника, созданную галочкой, удалили — удаляем и плановую строку */
+function reconcile() {
+  try {
+    if (!inDiary() || !S || !S.profile || !Array.isArray(S.entries)) return;
+    const ids = new Set(S.entries.map(e => String(e.id)));
+    const a = load();
+    const out = a.filter(i => !(i.done && i.eid && !ids.has(String(i.eid))));
+    if (out.length !== a.length) save(out);
+  } catch (e) {}
+}
 function itemsFor(D) {
-  return load().filter(i => i.date === D).sort((a, b) => MEALS.indexOf(a.meal) - MEALS.indexOf(b.meal));
+  return load().filter(i => i.date === D && !i.done).sort((a, b) => MEALS.indexOf(a.meal) - MEALS.indexOf(b.meal));
 }
 /* скрытый маркер .ent нужен, чтобы design/neutral-food-diary.js не прятал блок приёма пищи (он показывает его только если внутри есть .ent) */
 function rowHtml(i) {
   const td = todayIso();
-  return '<div class="plan-ent' + (i.done ? ' done' : '') + '" data-plan-id="' + E(i.id) + '" role="button" tabindex="0"><i class="ent" aria-hidden="true" style="display:none!important"></i><div class="pe-main"><b>' + E(i.name) + '</b><small><span class="pe-st">' + (i.done ? 'Съедено' : 'Запланировано') + '</span> · ' + (i.g || 0) + ' г</small></div><div class="pe-kcal"><b>' + (i.k || 0) + '</b><small>ккал</small></div><button type="button" class="pe-chk" data-pec="' + E(i.id) + '" aria-pressed="' + !!i.done + '" aria-label="' + (i.done ? 'Съедено' : 'Отметить съеденным') + '"' + (!i.done && i.date > td ? ' data-wait="1"' : '') + '>✓</button></div>';
+  return '<div class="plan-ent" data-plan-id="' + E(i.id) + '" role="button" tabindex="0"><i class="ent" aria-hidden="true" style="display:none!important"></i><div class="pe-main"><b>' + E(i.name) + '</b><small><span class="pe-st">Запланировано</span> · ' + (i.g || 0) + ' г</small></div><div class="pe-kcal"><b>' + (i.k || 0) + '</b><small>ккал</small></div><button type="button" class="pe-chk" data-pec="' + E(i.id) + '" aria-pressed="false" aria-label="Отметить съеденным"' + (i.date > td ? ' data-wait="1"' : '') + '>✓</button></div>';
 }
-const sigOf = i => i.id + (i.done ? '1' : '0') + i.k + i.g + (i.date > todayIso() ? 'w' : '');
+const sigOf = i => i.id + i.k + i.g + (i.date > todayIso() ? 'w' : '');
 const visible = el => !!(el && el.isConnected && el.getClientRects().length && el.offsetHeight > 0);
 function syncHeading(list) {
   const eaten = list.closest('.meal-eaten');
@@ -266,6 +273,7 @@ function renderRows() {
   const fb = document.getElementById('pl-fallback');
   if (!inDiary()) { document.querySelectorAll('.plan-ent, #pl-fallback').forEach(x => x.remove()); return; }
   adoptFuture();
+  reconcile();
   const items = itemsFor(curDay());
   if (picker) {
     MEALS.forEach((m, idx) => {
@@ -329,27 +337,11 @@ function eat(id) {
   say('Съедено: ' + it.name + ' · +' + (it.k || 0) + ' ккал');
   sched();
 }
-function uneat(id) {
-  const a = load(), it = a.find(x => x.id === id);
-  if (!it || !it.done) return;
-  try {
-    if (it.eid) {
-      const next = Object.assign({}, S, { entries: S.entries.filter(e => e.id !== it.eid) });
-      localStorage.setItem('nt1', JSON.stringify(next));
-      S = next;
-    }
-  } catch (e) { say('Не удалось снять отметку'); return; }
-  it.done = false; delete it.eid;
-  save(a);
-  try { render(); } catch (e) {}
-  say('Отметка снята, запись удалена из дневника');
-  sched();
-}
 function del(id) { save(load().filter(x => x.id !== id)); }
 function toggleItem(id) {
   const it = load().find(x => x.id === id);
-  if (!it) return;
-  if (it.done) uneat(id); else eat(id);
+  if (!it || it.done) return;
+  eat(id);
 }
 
 /* ---------- рецепт из строки плана ---------- */
@@ -365,10 +357,10 @@ async function openPlanRecipe(it) {
   if (add) {
     add.removeAttribute('data-fr');
     add.dataset.plr = 'toggle';
-    add.textContent = it.done ? '↩ Снять отметку «съедено»' : '✓ Отметить съеденным';
+    add.textContent = '✓ Отметить съеденным';
   }
   const foot = rd.querySelector('.fr-foot');
-  if (foot && !it.done) {
+  if (foot) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'fr-btn wide'; b.dataset.plr = 'del'; b.textContent = '🗑 Убрать из плана';
     foot.appendChild(b);
@@ -411,5 +403,5 @@ new MutationObserver(ms => {
   if (!own) sched();
 }).observe(document.body, { childList: true, subtree: true });
 sched();
-window.FoodMealPlan = { load, eat, uneat };
+window.FoodMealPlan = { load, eat };
 })();
