@@ -10,6 +10,8 @@
    design/neutral-food-diary.js прячет блок .meal-eaten, если в списке нет элемента .ent, поэтому внутри каждой строки плана
    стоит скрытый маркер .ent. Заголовок .meal-eaten-heading («Скушали сегодня») скрыт стилями (разделительная линия остаётся).
    Нажатие на строку открывает окно рецепта (food-recipe-ui.js, window.__frOpenRecipe экспортируется из food-add-meals.js), которое перестраивается в openPlanRecipe.
+   Окно рецепта (#fr-recipe) раскрывается на весь экран с отступами 5 px; кнопки плана делаются с классом .plb
+   (не .fr-btn, чтобы не попадать под глобальные стили food-ui-polish.js, которые подставляют иконку и текст по data-fr).
    Календарь дневника: будущие даты разблокированы (до +366 дней). Будущий день хранится в futDay. */
 (() => {
 'use strict';
@@ -58,6 +60,19 @@ function toggleFavName(n) {
   } catch (e) { return false; }
 }
 
+/* ---------- SVG-иконки для кнопок окна рецепта ---------- */
+const sv = (body, fill) => '<svg viewBox="0 0 24 24" fill="' + (fill ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
+const IC = {
+  cart: sv('<path d="M3 4h2l2.4 11h10.2l2-8H6.2"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/>'),
+  play: sv('<path d="M8 5v14l11-7z"/>', true),
+  bag: sv('<path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'),
+  heart: sv('<path d="M12 20.5s-7-4.4-9.2-8.6C1.1 8.6 3.2 5 6.8 5c2.1 0 3.8 1.1 5.2 2.8C13.4 6.1 15.1 5 17.2 5c3.6 0 5.7 3.6 4 6.9-2.2 4.2-9.2 8.6-9.2 8.6Z"/>'),
+  heartOn: sv('<path d="M12 20.5s-7-4.4-9.2-8.6C1.1 8.6 3.2 5 6.8 5c2.1 0 3.8 1.1 5.2 2.8C13.4 6.1 15.1 5 17.2 5c3.6 0 5.7 3.6 4 6.9-2.2 4.2-9.2 8.6-9.2 8.6Z"/>', true),
+  check: sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  trash: sv('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'),
+  chev: sv('<path d="m9 6 6 6-6 6"/>')
+};
+
 /* ---------- стили ---------- */
 const st = document.createElement('style');
 st.id = 'food-meal-plan-style';
@@ -75,11 +90,30 @@ st.textContent = [
   '.plan-ent .pe-chk{width:38px;height:38px;border-radius:50%;border:2px solid rgba(127,208,255,.75);background:transparent;color:transparent;font-size:18px;font-weight:900;line-height:1;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}',
   '.plan-ent .pe-chk[data-wait]{opacity:.45}',
   '@media(max-width:480px){.plan-ent{grid-template-columns:minmax(0,1fr) 38px;gap:6px 10px;padding:10px}.plan-ent .pe-kcal{grid-column:1;grid-row:2;text-align:left}.plan-ent .pe-kcal b{display:inline;font-size:18px}.plan-ent .pe-kcal small{margin-left:4px}.plan-ent .pe-chk{grid-column:2;grid-row:1 / span 2}}',
-  '#fr-recipe .plr-row{display:flex;gap:8px;margin-top:10px}',
-  '#fr-recipe .plr-row .fr-btn:first-child{flex:1}',
-  '#fr-recipe .plr-sq{flex:none;width:54px;padding:0;font-size:20px}',
-  '#fr-recipe .plr-main{flex:1;flex-direction:column;gap:2px;min-height:54px;line-height:1.2}',
-  '#fr-recipe .plr-main small{font-size:11.5px;font-weight:600;opacity:.8}',
+  /* окно рецепта на весь экран, отступы 5px (шапка и меню не учитываются) */
+  'html:root:root body #fr-recipe[open]{position:fixed!important;left:5px!important;right:5px!important;top:max(5px,env(safe-area-inset-top,0px))!important;bottom:max(5px,env(safe-area-inset-bottom,0px))!important;width:auto!important;max-width:none!important;height:auto!important;max-height:none!important;margin:0!important}',
+  /* новые кнопки окна рецепта */
+  '#fr-recipe .plb{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:0 16px;box-sizing:border-box;border-radius:18px;border:1px solid rgba(178,232,207,.2);background:linear-gradient(160deg,#16403a,#0e2822);color:#eef7f2;font:700 15px/1.2 system-ui,-apple-system,sans-serif;text-align:left;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 10px 22px -14px rgba(0,0,0,.8);-webkit-tap-highlight-color:transparent;transition:transform .16s cubic-bezier(.22,1.15,.36,1),border-color .18s,background .18s}',
+  '#fr-recipe .plb:active{transform:scale(.97)}',
+  '#fr-recipe .plb svg{width:23px;height:23px;flex:none;color:#c6f85c}',
+  '#fr-recipe .plb .t{flex:1;min-width:0;display:block}',
+  '#fr-recipe .plb .t b{display:block;font-weight:700;font-size:15px}',
+  '#fr-recipe .plb .t small{display:block;margin-top:2px;font-size:12px;font-weight:500;color:#98b5aa}',
+  '#fr-recipe .plb .chev{width:18px;height:18px;color:#98b5aa;opacity:.8}',
+  '#fr-recipe .plb.video svg:first-child{color:#ff6b6b}',
+  '#fr-recipe .plb.sq{flex:none;width:58px;padding:0;justify-content:center}',
+  '#fr-recipe .plb.sq svg{width:25px;height:25px}',
+  '#fr-recipe .plb.sq.on{background:linear-gradient(160deg,rgba(198,248,92,.28),rgba(198,248,92,.1));border-color:rgba(198,248,92,.7)}',
+  '#fr-recipe .plb.sq.on svg{color:#eaffb3}',
+  '#fr-recipe .plb.danger svg{color:#ff8a96}',
+  '#fr-recipe .plb.danger{border-color:rgba(255,107,122,.35);background:linear-gradient(160deg,rgba(255,107,122,.14),rgba(255,107,122,.04))}',
+  '#fr-recipe .plb.pri{border:0;background:linear-gradient(135deg,#dcff85 0%,#b5ec3f 100%);color:#0a1914;min-height:62px;box-shadow:0 14px 30px -10px rgba(198,248,92,.65),inset 0 1px 0 rgba(255,255,255,.55)}',
+  '#fr-recipe .plb.pri svg{color:#0a1914;width:26px;height:26px;stroke-width:2.6}',
+  '#fr-recipe .plb.pri .t b{font-size:16px;font-weight:800}',
+  '#fr-recipe .plb.pri .t small{color:#2c4a07;font-weight:700;font-size:12.5px}',
+  '#fr-recipe .plr-gap{margin-top:12px}',
+  '#fr-recipe .plr-row{display:flex;gap:10px;margin-top:12px}',
+  '#fr-recipe .plr-foot{display:flex!important;gap:10px;align-items:stretch}',
   '#pl-fallback{margin:12px 0 0;padding:14px;display:grid;gap:8px}',
   '#pl-fallback .pl-fh{font-size:15px;font-weight:800}',
   '#pl-ask{width:min(420px,calc(100vw - 16px));margin:auto auto 8px;padding:18px;border:1px solid rgba(178,232,207,.25);border-radius:22px;background:linear-gradient(180deg,#0d2620,#081713);color:#eef7f2;font:14px/1.4 system-ui,sans-serif}',
@@ -349,12 +383,12 @@ function toggleItem(id) {
 }
 
 /* ---------- рецепт из строки плана ---------- */
-function mkBtn(cls, data, html) {
+function plb(cls, data, icon, title, sub, chev) {
   const b = document.createElement('button');
   b.type = 'button';
-  b.className = cls;
+  b.className = 'plb ' + cls;
   Object.keys(data).forEach(k => { b.dataset[k] = data[k]; });
-  b.innerHTML = html;
+  b.innerHTML = icon + (title ? '<span class="t"><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' : '') + (chev ? IC.chev.replace('<svg', '<svg class="chev"') : '');
   return b;
 }
 async function openPlanRecipe(it) {
@@ -367,30 +401,34 @@ async function openPlanRecipe(it) {
   if (meta) { const s = document.createElement('span'); s.textContent = '🔥 ' + (it.k || 0) + ' ккал · ' + (it.g || 0) + ' г · ' + it.meal; meta.appendChild(s); }
   rd.querySelectorAll('.fr-note').forEach(n => { if (/Состав подобран/.test(n.textContent)) n.remove(); });
 
-  const buy = mkBtn('fr-btn', { fr: 'buy' }, '🛒 Заказать продукты домой');
-  buy.style.cssText = 'width:100%;margin-top:10px';
+  const buy = plb('', { fr: 'buy' }, IC.cart, 'Заказать продукты домой', 'Собрать список и открыть Яндекс Лавку', true);
+  buy.classList.add('plr-gap');
   const ul = rd.querySelector('.fr-ing');
   if (ul) ul.after(buy);
   else { const h = rd.querySelectorAll('.fr-h')[1]; if (h) h.before(buy); }
 
-  const yt = mkBtn('fr-btn', { fr: 'yt' }, '▶ Видео на YouTube');
-  yt.style.cssText = 'width:100%;margin-top:10px';
+  const yt = plb('video', { fr: 'yt' }, IC.play, 'Видео рецепта', 'YouTube и RuTube', true);
+  yt.classList.add('plr-gap');
   const ol = rd.querySelector('.fr-steps');
-  if (ol) ol.after(yt); else rd.querySelector('.fr-body') && rd.querySelector('.fr-body').appendChild(yt);
+  if (ol) ol.after(yt); else { const bd = rd.querySelector('.fr-body'); if (bd) bd.appendChild(yt); }
 
   const fav = isFavName(it.name);
   const row = document.createElement('div');
   row.className = 'plr-row';
-  row.appendChild(mkBtn('fr-btn', { fr: 'eda2' }, '🛵 Заказать блюдо домой'));
-  row.appendChild(mkBtn('fr-btn plr-sq' + (fav ? ' on' : ''), { plr: 'fav' }, fav ? '♥' : '♡'));
+  row.appendChild(plb('', { fr: 'eda2' }, IC.bag, 'Заказать блюдо домой', 'Доставка готового блюда', false));
+  const fb = plb('sq' + (fav ? ' on' : ''), { plr: 'fav' }, fav ? IC.heartOn : IC.heart, '', '', false);
+  fb.setAttribute('aria-label', 'Избранное');
+  row.appendChild(fb);
   yt.after(row);
 
   const foot = rd.querySelector('.fr-foot');
   if (foot) {
     foot.innerHTML = '';
-    foot.style.gridTemplateColumns = '1fr auto';
-    foot.appendChild(mkBtn('fr-btn pri plr-main', { plr: 'toggle' }, '<span>✓ Отметить съеденным</span><small>' + E(it.meal) + ' · ' + E(shortD(it.date)) + '</small>'));
-    foot.appendChild(mkBtn('fr-btn plr-sq', { plr: 'del' }, '🗑'));
+    foot.classList.add('plr-foot');
+    foot.appendChild(plb('pri', { plr: 'toggle' }, IC.check, 'Отметить съеденным', E(it.meal) + ' · ' + E(shortD(it.date)), false));
+    const tr = plb('sq danger', { plr: 'del' }, IC.trash, '', '', false);
+    tr.setAttribute('aria-label', 'Убрать из плана');
+    foot.appendChild(tr);
   }
 }
 window.addEventListener('click', e => {
@@ -407,7 +445,7 @@ window.addEventListener('click', e => {
     if (!toggleFavName(it.name)) { say('Не удалось изменить избранное'); return; }
     const on = isFavName(it.name);
     b.classList.toggle('on', on);
-    b.textContent = on ? '♥' : '♡';
+    b.innerHTML = on ? IC.heartOn : IC.heart;
     say(on ? 'Добавлено в избранное' : 'Убрано из избранного');
     return;
   }
