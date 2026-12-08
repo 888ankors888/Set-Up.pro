@@ -1,7 +1,8 @@
 /* Оформление записей дневника питания в списках приёмов пищи.
    • Съеденные записи (.ent.food-fit в .meal-record-list) получают такую же карточку, как план (строка «Съедено»), только зелёную.
    Правая кнопка — прежняя кнопка удаления (delEntry).
-   • Рядом с ккал показываются Б/Ж/У цветами шкал дня (CSS-переменные --p, --f, --c) — и у съеденных, и у плановых блюд. */
+   • Рядом с ккал показываются Б/Ж/У цветами шкал дня (CSS-переменные --p, --f, --c) — и у съеденных, и у плановых блюд.
+   • Окно рецепта (#fr-recipe): надёжное закрытие по ✕ (запасной обработчик), шапка всегда над прокруткой. */
 (() => {
 'use strict';
 if (window.__foodEatenStyle) return;
@@ -36,9 +37,24 @@ css.textContent = [
     P + ' .ec-kcal .ec-mac{justify-content:flex-start}' +
     P + '>button{grid-column:2!important;grid-row:1 / span 2!important}' +
     '.plan-ent .pe-kcal .ec-mac{justify-content:flex-start}' +
-  '}'
+  '}',
+  /* шапка рецепта всегда видна, ✕ крупнее и над остальным */
+  'html:root:root body #fr-recipe .fr-head{position:relative;z-index:5;flex:none!important}',
+  'html:root:root body #fr-recipe .fr-x{position:relative;z-index:6;width:44px!important;height:44px!important;font-size:18px!important;display:flex!important;align-items:center;justify-content:center;touch-action:manipulation;pointer-events:auto!important}'
 ].join('\n');
 document.head.appendChild(css);
+
+/* запасное закрытие окна рецепта по ✕ */
+window.addEventListener('click', e => {
+  const x = e.target && e.target.closest && e.target.closest('#fr-recipe .fr-x, #fr-recipe [data-fr="close"]');
+  if (!x) return;
+  const rd = document.getElementById('fr-recipe');
+  if (!rd) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  try { rd.close(); } catch (er) {}
+  if (rd.open) rd.removeAttribute('open');
+}, true);
 
 const entryById = id => { try { return S.entries.find(e => String(e.id) === String(id)); } catch (e) { return null; } };
 const macHtml = (p, f, c) => '<div class="ec-mac"><i class="p">Б ' + n1(p) + '</i><i class="f">Ж ' + n1(f) + '</i><i class="c">У ' + n1(c) + '</i></div>';
