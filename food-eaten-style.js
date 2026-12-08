@@ -2,7 +2,8 @@
    • Съеденные записи (.ent.food-fit в .meal-record-list) получают такую же карточку, как план (строка «Съедено»), только зелёную.
    Правая кнопка — прежняя кнопка удаления (delEntry).
    • Рядом с ккал показываются Б/Ж/У цветами шкал дня (CSS-переменные --p, --f, --c) — и у съеденных, и у плановых блюд.
-   • Окно рецепта (#fr-recipe): надёжное закрытие по ✕ (запасной обработчик), шапка всегда над прокруткой. */
+   • Окно рецепта (#fr-recipe): надёжное закрытие по ✕ (запасной обработчик), шапка всегда над прокруткой;
+     кнопка «Отметить съеденным» (.plb.pri) — без иконки, текст по центру, подпись капсом с разрядкой. */
 (() => {
 'use strict';
 if (window.__foodEatenStyle) return;
@@ -10,6 +11,7 @@ window.__foodEatenStyle = true;
 const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const n1 = v => { const n = Math.round((Number(v) || 0) * 10) / 10; return String(n); };
 const P = 'html:root:root:root:root:root:root body #app #meal-picker .meal-record-list>.ent[data-ec]';
+const B = 'html:root:root body #fr-recipe .plb.pri';
 const css = document.createElement('style');
 css.id = 'food-eaten-style';
 css.textContent = [
@@ -38,13 +40,17 @@ css.textContent = [
     P + '>button{grid-column:2!important;grid-row:1 / span 2!important}' +
     '.plan-ent .pe-kcal .ec-mac{justify-content:flex-start}' +
   '}',
-  /* шапка рецепта всегда видна, ✕ крупнее и над остальным */
   'html:root:root body #fr-recipe .fr-head{position:relative;z-index:5;flex:none!important}',
-  'html:root:root body #fr-recipe .fr-x{position:relative;z-index:6;width:44px!important;height:44px!important;font-size:18px!important;display:flex!important;align-items:center;justify-content:center;touch-action:manipulation;pointer-events:auto!important}'
+  'html:root:root body #fr-recipe .fr-x{position:relative;z-index:6;width:44px!important;height:44px!important;font-size:18px!important;display:flex!important;align-items:center;justify-content:center;touch-action:manipulation;pointer-events:auto!important}',
+  /* «Отметить съеденным»: без иконки, по центру */
+  B + '{justify-content:center!important;text-align:center!important;padding:0 20px!important;min-height:66px!important;border-radius:20px!important}',
+  B + '>svg{display:none!important}',
+  B + ' .t{flex:none!important;text-align:center!important}',
+  B + ' .t b{font-size:17px!important;font-weight:800!important;letter-spacing:-.01em!important;line-height:1.15!important;color:#0a1914!important}',
+  B + ' .t small{margin-top:6px!important;font-size:10.5px!important;font-weight:800!important;letter-spacing:.14em!important;text-transform:uppercase!important;color:rgba(10,25,20,.58)!important;line-height:1!important}'
 ].join('\n');
 document.head.appendChild(css);
 
-/* запасное закрытие окна рецепта по ✕ */
 window.addEventListener('click', e => {
   const x = e.target && e.target.closest && e.target.closest('#fr-recipe .fr-x, #fr-recipe [data-fr="close"]');
   if (!x) return;
