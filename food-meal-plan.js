@@ -7,9 +7,7 @@
    В дневнике строки плана стоят только в списке своего приёма пищи для выбранного дня (если список не виден — запасной блок #pl-fallback
    только для этого же дня). Галочка создаёт запись дневника (как в diary-entry-ui.js) и меняет статус на «Съедено».
    Нажатие на строку открывает окно рецепта (food-recipe-ui.js, window.__frOpenRecipe экспортируется из food-add-meals.js).
-   Календарь дневника: будущие даты разблокированы (до +366 дней). Будущий день хранится в futDay: он устанавливается при клике по дате,
-   при любом обнаружении day > сегодня в дневнике и при добавлении в план; сбрасывается явным кликом по другой
-   дате/«Сегодня» или уходом из дневника. Диагностика: window.__planDbg. */
+   Календарь дневника: будущие даты разблокированы (до +366 дней). Будущий день хранится в futDay. Диагностика: сообщение через ~2 с после добавления в план. */
 (() => {
 'use strict';
 if (window.__foodMealPlan) return;
@@ -32,6 +30,7 @@ const globalDay = () => { try { return typeof day === 'string' && /^\d{4}-\d{2}-
 const curDay = () => { if (futDay && inDiary()) return futDay; return globalDay() || todayIso(); };
 const autoMeal = () => { const h = new Date().getHours(); return h < 11 ? MEALS[0] : h < 16 ? MEALS[1] : h < 21 ? MEALS[2] : MEALS[3]; };
 function inDiary() { try { return tab === 'diary'; } catch (e) { return false; } }
+function tabName() { try { return String(tab); } catch (e) { return '?'; } }
 function adoptFuture() { const g = globalDay(); if (inDiary() && g && g > todayIso() && g <= addDays(366)) futDay = g; }
 
 function load() { try { const a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a.filter(x => x && x.id && x.date && x.name) : []; } catch (e) { return []; } }
@@ -124,13 +123,22 @@ function grab(dlg, trig) {
 }
 const mealOfDialog = dlg => { const ttl = (dlg.querySelector('#fam-title') || {}).textContent || ''; const m = (ttl.split('·')[1] || '').trim(); return MEALS.includes(m) ? m : autoMeal(); };
 const closeAdd = () => { const d = dlgEl(); if (d && d.open) { try { d.close(); } catch (e) {} } };
+function dbgToast() {
+  try {
+    const rows = Array.from(document.querySelectorAll('.plan-ent'));
+    say('диагн.: tab=' + tabName() + ' день=' + curDay() + ' fut=' + futDay + ' glob=' + globalDay() + ' на день=' + itemsFor(curDay()).length + ' строк=' + rows.length + ' видно=' + rows.filter(visible).length + ' списков=' + document.querySelectorAll('.meal-record-list').length + ' picker=' + !!document.getElementById('meal-picker'));
+  } catch (e) { say('диагн. ошибка: ' + e.message); }
+}
 function addPlan(it, meal, D) {
   const a = load();
   a.push(Object.assign({ id: 'pl' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: D, meal, done: false }, it));
   save(a);
   if (D > todayIso()) { futDay = D; try { day = D; } catch (e) {} }
   say('Запланировано: ' + it.name + ' · ' + meal + ' · ' + shortD(D));
-  [30, 200, 600, 1200].forEach(ms => setTimeout(sched, ms));
+  closeAdd();
+  setTimeout(() => { try { render(); } catch (e) {} }, 60);
+  [200, 600, 1200].forEach(ms => setTimeout(sched, ms));
+  setTimeout(dbgToast, 2600);
 }
 
 let bypass = false, pend = null;
@@ -154,7 +162,7 @@ document.addEventListener('click', e => {
   pend = null;
   if (a && a.open) a.close();
   if (!p || b.dataset.plk === 'cancel') return;
-  if (b.dataset.plk === 'plan') { addPlan(p.it, p.meal, p.D); closeAdd(); return; }
+  if (b.dataset.plk === 'plan') { addPlan(p.it, p.meal, p.D); return; }
   bypass = true;
   try { if (p.trig && p.trig.isConnected) p.trig.click(); } finally { bypass = false; }
 });
@@ -182,7 +190,7 @@ window.addEventListener('click', e => {
   e.stopImmediatePropagation();
   const it = grab(dlg, t);
   if (!it) { say('Не удалось прочитать блюдо. Выберите его из списка'); return; }
-  if (mode === 'plan') { addPlan(it, meal, D); closeAdd(); return; }
+  if (mode === 'plan') { addPlan(it, meal, D); return; }
   askUser(it, meal, D, t);
 }, true);
 
@@ -254,7 +262,6 @@ function renderRows() {
   if (!inDiary()) { document.querySelectorAll('.plan-ent, #pl-fallback').forEach(x => x.remove()); return; }
   adoptFuture();
   const items = itemsFor(curDay());
-  window.__planDbg = { day: curDay(), futDay, globalDay: globalDay(), total: load().length, shown: items.length, picker: !!picker };
   if (picker) {
     MEALS.forEach((m, idx) => {
       let list = picker.querySelector('[data-record-meal="' + idx + '"]');
