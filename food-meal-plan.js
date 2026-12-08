@@ -123,10 +123,25 @@ function grab(dlg, trig) {
 }
 const mealOfDialog = dlg => { const ttl = (dlg.querySelector('#fam-title') || {}).textContent || ''; const m = (ttl.split('·')[1] || '').trim(); return MEALS.includes(m) ? m : autoMeal(); };
 const closeAdd = () => { const d = dlgEl(); if (d && d.open) { try { d.close(); } catch (e) {} } };
+function hiddenWhy(el) {
+  let n = el, out = '';
+  while (n && n.nodeType === 1) {
+    const cs = getComputedStyle(n);
+    const nm = n.tagName.toLowerCase() + (n.id ? '#' + n.id : '') + (n.classList.length ? '.' + Array.from(n.classList).slice(0, 2).join('.') : '');
+    if (cs.display === 'none') return nm + ' display:none';
+    if (cs.visibility === 'hidden') return nm + ' visibility:hidden';
+    if (n.offsetHeight === 0 && !out) out = nm + ' h=0';
+    n = n.parentElement;
+  }
+  return out || 'нет';
+}
 function dbgToast() {
   try {
     const rows = Array.from(document.querySelectorAll('.plan-ent'));
-    say('диагн.: tab=' + tabName() + ' день=' + curDay() + ' fut=' + futDay + ' glob=' + globalDay() + ' на день=' + itemsFor(curDay()).length + ' строк=' + rows.length + ' видно=' + rows.filter(visible).length + ' списков=' + document.querySelectorAll('.meal-record-list').length + ' picker=' + !!document.getElementById('meal-picker'));
+    const hid = rows.filter(r => !visible(r));
+    const inL = rows.filter(r => r.parentElement && r.parentElement.classList.contains('meal-record-list'));
+    const inF = rows.filter(r => r.closest('#pl-fallback'));
+    say('диагн.: день=' + curDay() + ' на день=' + itemsFor(curDay()).length + ' строк=' + rows.length + ' в списках=' + inL.length + ' в запасном=' + inF.length + ' видно=' + (rows.length - hid.length) + (hid[0] ? ' скрыто из-за: ' + hiddenWhy(hid[0]) : ''));
   } catch (e) { say('диагн. ошибка: ' + e.message); }
 }
 function addPlan(it, meal, D) {
