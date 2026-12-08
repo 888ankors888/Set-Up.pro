@@ -1,6 +1,7 @@
-/* Поиск по альтернативным словам для окна «Добавить еду». Если прямых совпадений нет (например, голос выдал «Солянку.» или «рамен с курицей»),
-   подбирается запрос, который находит блюдо: чистка знаков и лишних слов, основа слова без окончания, общий словарь food-synonyms.js.
-   Работает и в поиске, и при открытом каталоге. Найденный вариант подставляется в строку поиска. Также добавляет в каталог солянки и рамен, если их там нет. */
+/* Поиск по альтернативным словам для окна «Добавить еду». Если прямых совпадений нет (например, голос выдал «Солянку.» или «куриный суп»):
+   1) для запроса из нескольких слов находится блюдо, в названии которого есть ВСЕ слова (с учётом окончаний и синонимов), и в строку поиска подставляется его полное название;
+   2) если такого нет или слово одно, берётся короткий вариант: основа слова, синоним из food-synonyms.js.
+   Также добавляет в каталог солянки и рамен, если их там нет. */
 (() => {
 'use strict';
 if (window.__foodAlt) return;
@@ -8,7 +9,7 @@ window.__foodAlt = true;
 if (!window.FoodSyn && !document.getElementById('food-synonyms-js')) { const s = document.createElement('script'); s.id = 'food-synonyms-js'; s.src = 'food-synonyms.js?v=1'; document.head.appendChild(s); }
 const lc = t => String(t || '').toLowerCase().replace(/ё/g, 'е');
 const norm = t => lc(t).replace(/[^a-zа-я0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
-const FILL = new Set(['пожалуйста', 'мне', 'я', 'съел', 'съела', 'ел', 'ела', 'поел', 'поела', 'на', 'в', 'за', 'и', 'с', 'со', 'завтрак', 'обед', 'ужин', 'перекус', 'запиши', 'записать', 'добавь', 'добавить', 'порцию', 'порция', 'тарелку', 'тарелка', 'кусок', 'кусочек', 'штуку', 'штуки', 'стакан', 'чашку', 'немного', 'еще', 'ещё', 'сегодня', 'сейчас', 'блюдо', 'еду', 'еда']);
+const FILL = new Set(['пожалуйста', 'мне', 'я', 'съел', 'съела', 'ел', 'ела', 'поел', 'поела', 'на', 'в', 'за', 'и', 'с', 'со', 'из', 'без', 'для', 'по', 'от', 'завтрак', 'обед', 'ужин', 'перекус', 'запиши', 'записать', 'добавь', 'добавить', 'порцию', 'порция', 'тарелку', 'тарелка', 'кусок', 'кусочек', 'штуку', 'штуки', 'стакан', 'чашку', 'немного', 'еще', 'ещё', 'сегодня', 'сейчас', 'блюдо', 'еду', 'еда']);
 const END = /(иями|ями|ами|ого|его|ому|ему|ыми|ими|ой|ей|ою|ею|ом|ем|ах|ях|ов|ев|ую|юю|ая|яя|ое|ее|ые|ие|ых|их|ам|ям|ы|и|а|я|у|ю|е|о|ь)$/;
 const stem = w => { let s = w; for (let i = 0; i < 2; i++) { const m = s.replace(END, ''); if (m.length >= 4 && m !== s) s = m; else break; } return s; };
 const syn = w => { try { return (window.FoodSyn && window.FoodSyn.lookup(w)) || null; } catch (e) { return null; } };
@@ -17,6 +18,36 @@ function foods() {
   try { if (typeof FD !== 'undefined' && Array.isArray(FD)) a = a.concat(FD); } catch (e) {}
   ['setup_ai_foods', 'setup_fav_foods'].forEach(k => { try { a = a.concat(JSON.parse(localStorage.getItem(k) || '[]')); } catch (e) {} });
   return a.filter(f => f && f.n);
+}
+function wordOpts(w) {
+  const o = [];
+  const add = (t, sc) => { if (t && t.length >= 3 && !o.some(x => x.t === t)) o.push({ t, sc }); };
+  add(w, 2);
+  const s = stem(w);
+  add(s, 2);
+  (syn(w) || []).forEach(t => add(t, 1.5));
+  for (let l = s.length - 1; l >= Math.max(4, s.length - 2); l--) add(s.slice(0, l), 1);
+  return o;
+}
+function bestFood(q) {
+  const words = norm(q).split(' ').filter(w => w && !FILL.has(w));
+  if (words.length < 2) return null;
+  const opts = words.map(wordOpts);
+  let best = null;
+  for (const f of foods()) {
+    const n = lc(f.n);
+    let sum = 0, ok = true;
+    for (const o of opts) {
+      let m = 0;
+      for (const x of o) if (n.includes(x.t) && x.sc > m) m = x.sc;
+      if (!m) { ok = false; break; }
+      sum += m;
+    }
+    if (!ok) continue;
+    const s = sum - n.length * 0.01;
+    if (!best || s > best.s) best = { s, n: f.n };
+  }
+  return best ? best.n : null;
 }
 function candidates(q) {
   const words = norm(q).split(' ').filter(w => w && !FILL.has(w));
@@ -37,9 +68,12 @@ function candidates(q) {
   return out;
 }
 function resolve(q) {
-  const names = foods().map(f => lc(f.n));
+  const list = foods();
+  const names = list.map(f => lc(f.n));
   const direct = lc(q.trim());
   if (names.some(n => n.includes(direct))) return null;
+  const bf = bestFood(q);
+  if (bf) return bf;
   for (const c of candidates(q)) if (names.some(n => n.includes(c))) return c;
   return null;
 }
@@ -52,7 +86,7 @@ function run() {
   const q = input.value.trim();
   if (q.length < 3) return;
   const c = resolve(q);
-  if (!c || c === lc(q)) return;
+  if (!c || lc(c) === lc(q)) return;
   busy = true;
   input.value = c;
   input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -81,12 +115,10 @@ function inject() {
   const have = k => arr.some(f => f && lc(f.n).includes(k) && !f.__extra);
   const added = new Set();
   EXTRA.forEach(e => {
-    if (added.has(e.key) || !have(e.key)) {
-      if (arr.some(f => f && lc(f.n) === lc(e.n))) return;
-      if (!added.has(e.key) && have(e.key)) return;
-      const item = Object.assign({}, e); delete item.key; item.__extra = true;
-      arr.push(item); added.add(e.key);
-    }
+    if (!added.has(e.key) && have(e.key)) return;
+    if (arr.some(f => f && lc(f.n) === lc(e.n))) return;
+    const item = Object.assign({}, e); delete item.key; item.__extra = true;
+    arr.push(item); added.add(e.key);
   });
   return true;
 }
