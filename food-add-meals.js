@@ -225,13 +225,22 @@ document.addEventListener('touchstart', e => {
   const t = e.target;
   if (t && t.closest && t.closest('#food-add-dialog .fam-work,#food-add-dialog .fam-cats')) a.blur();
 }, { passive: true, capture: true });
-/* Ряд первого уровня не двигается при выборе категории: после перерисовки возвращаем прежнюю прокрутку, автоцентрирование из food-categories-ui.js гасим */
-let keep = null;
+/* Ряд первого уровня не двигается при любом нажатии на кнопку каталога (категория, кухня, группа): в течение 1,2 с после нажатия держим прежнюю прокрутку, автоцентрирование из food-categories-ui.js гасим */
+let keep = null, keepT = 0;
+const mainBar = () => document.querySelector('#food-add-dialog .fam-cats:not(.fs-row)');
+function keepBar() {
+  if (!keep || Date.now() > keep.until) return;
+  const bar = mainBar();
+  if (bar && Math.abs(bar.scrollLeft - keep.left) > 1) bar.scrollLeft = keep.left;
+}
 document.addEventListener('click', e => {
-  const c = e.target && e.target.closest ? e.target.closest('#food-add-dialog .fam-cats:not(.fs-row) .fam-chip') : null;
+  const c = e.target && e.target.closest ? e.target.closest('#food-add-dialog .fam-chip') : null;
   if (!c) return;
-  const b = c.closest('.fam-cats');
-  keep = { left: b.scrollLeft, until: Date.now() + 900 };
+  const b = mainBar();
+  if (!b) return;
+  keep = { left: b.scrollLeft, until: Date.now() + 1200 };
+  clearInterval(keepT);
+  keepT = setInterval(() => { if (!keep || Date.now() > keep.until) { clearInterval(keepT); return; } keepBar(); }, 40);
 }, true);
 const origScrollTo = Element.prototype.scrollTo;
 Element.prototype.scrollTo = function () {
@@ -240,11 +249,6 @@ Element.prototype.scrollTo = function () {
   }
   return origScrollTo.apply(this, arguments);
 };
-function keepBar() {
-  if (!keep || Date.now() > keep.until) return;
-  const bar = document.querySelector('#food-add-dialog .fam-cats:not(.fs-row)');
-  if (bar && !bar.__famKept) { bar.__famKept = true; bar.scrollLeft = keep.left; }
-}
 /* Ряд кухонь («Любая кухня» …) скрыт, пока выбрано «Все»; появляется после выбора категории первого уровня */
 function gateSecond() {
   const dlg = document.getElementById('food-add-dialog');
