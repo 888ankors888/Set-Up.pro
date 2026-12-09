@@ -12,21 +12,32 @@ const ICONS = {
   'Жиры': '🥑', 'Лёгкое': '🥒', 'Другое': '📦', 'Мясо': '🥩', 'Рыба': '🐟', 'Молочные': '🥛', 'Овощи': '🥕',
   'Фрукты': '🍌', 'Крупы': '🌾', 'Сладкое': '🍬', 'Орехи': '🥜'
 };
-/* Порядок: приёмы пищи (завтрак, обед, ужин, перекус) -> типы блюд -> кухни -> выпечка/сладкое/напитки -> продукты -> остальное */
+/* Порядок: Продукты, Напитки, затем блюда по приёмам пищи и типам до Десертов, далее кухни и подгруппы продуктов */
 const ORDER = [
   'Все',
-  'Завтраки',
-  'Супы', 'Горячее', 'Гарниры', 'Паста', 'Боулы', 'Салаты',
-  'Бутерброды', 'Закуски', 'Перекусы',
+  'Продукты', 'Напитки', 'Завтраки', 'Супы', 'Горячее', 'Гарниры', 'Паста', 'Боулы', 'Салаты',
+  'Бутерброды', 'Закуски', 'Перекусы', 'Выпечка', 'Десерты',
   'Русская', 'Европейская', 'Азербайджанская', 'Грузинская', 'Узбекская', 'Эстонская',
   'Азия', 'Индийская', 'Мексиканская', 'Греческая', 'Ближний Восток', 'Фастфуд',
-  'Выпечка', 'Десерты', 'Напитки',
-  'Продукты', 'Мясо', 'Рыба', 'Молочные', 'Овощи', 'Фрукты', 'Крупы', 'Орехи', 'Сладкое',
-  'Белок', 'Углеводы', 'Жиры', 'Лёгкое', 'Другое'
+  'Мясо', 'Рыба', 'Молочные', 'Овощи', 'Фрукты', 'Крупы', 'Орехи', 'Сладкое',
+  'Жиры', 'Другое'
 ];
+/* Эти группы убраны: их записи переносятся в «Продукты» (еда) или «Другое» (блюда) */
+const DROP = { 'белок': 1, 'углеводы': 1, 'легкое': 1 };
 const RANK = {};
 ORDER.forEach((n, i) => { RANK[n] = i; });
 const norm = s => String(s || '').toLowerCase().replace(/ё/g, 'е').trim();
+
+function regroup() {
+  let arr = [];
+  try { arr = typeof FD !== 'undefined' && Array.isArray(FD) ? FD : []; } catch (e) { arr = []; }
+  for (const f of arr) {
+    if (!f) continue;
+    const c = f.cat;
+    if (typeof c === 'string' && DROP[norm(c)]) f.cat = f.kd === 'dish' ? 'Другое' : 'Продукты';
+  }
+}
+document.addEventListener('food-catalog-ready', () => { try { regroup(); } catch (e) {} });
 
 const css = document.createElement('style');
 css.id = 'food-categories-ui-style';
@@ -78,11 +89,12 @@ function decorate() {
   if (!dlg) return;
   const bar = dlg.querySelector('.fam-cats');
   if (!bar) return;
+  regroup();
   const cnt = counts();
   let active = null;
   bar.querySelectorAll('.fam-chip').forEach((ch, idx) => {
     const name = ch.textContent.trim();
-    if (name === 'Избранное') { ch.setAttribute('data-hide', '1'); return; }
+    if (name === 'Избранное' || DROP[norm(name)]) { ch.setAttribute('data-hide', '1'); return; }
     ch.setAttribute('data-ic', ICONS[name] || '🍽️');
     ch.style.order = String(name in RANK ? RANK[name] : 100 + idx);
     const n = cnt[norm(name)];
