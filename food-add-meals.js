@@ -178,9 +178,9 @@ function hideOldGroups() {
     else el.style.display = 'none';
   });
 }
-/* Кнопки «Все» (первая строка), «Все группы» (вторая) и все кухни («Любая кухня», Русская, Европейская и т.д.) — только иконкой */
-const CUIS = ['Любая кухня', 'Русская', 'Европейская', 'Азербайджанская', 'Грузинская', 'Узбекская', 'Эстонская', 'Азия', 'Индийская', 'Мексиканская', 'Греческая', 'Ближний Восток', 'Фастфуд'];
-const CIC = { 'Любая кухня': '🌍', 'Русская': '🥟', 'Европейская': '🍕', 'Азербайджанская': '🥘', 'Грузинская': '🫓', 'Узбекская': '🍚', 'Эстонская': '🥔', 'Азия': '🍣', 'Индийская': '🍛', 'Мексиканская': '🌮', 'Греческая': '🫒', 'Ближний Восток': '🧆', 'Фастфуд': '🍔' };
+/* Кнопки «Все» (первая строка), «Все группы» (вторая) и «Все кухни» / «Любая кухня» (🌍) — только иконкой; названия остальных кухонь не трогаем */
+const CUIS = ['Любая кухня', 'Все кухни'];
+const CIC = { 'Любая кухня': '🌍', 'Все кухни': '🌍' };
 function iconAll() {
   const dlg = document.getElementById('food-add-dialog');
   if (!dlg) return;
@@ -199,10 +199,10 @@ function iconAll() {
     const t = ownText(el);
     if (!CUIS.includes(t)) return;
     el.classList.add('fs-ico');
-    if (!el.getAttribute('data-ic')) el.setAttribute('data-ic', CIC[t]);
+    el.setAttribute('data-ic', CIC[t]);
     el.setAttribute('aria-label', t);
     el.title = t;
-    if (t === 'Любая кухня' && el.parentElement && el.parentElement.id !== 'food-add-dialog') el.parentElement.classList.add('fs-compact');
+    if (el.parentElement && el.parentElement.id !== 'food-add-dialog') el.parentElement.classList.add('fs-compact');
   });
 }
 /* На сенсорных экранах поле поиска в открытом окне не должно держать фокус (экранная клавиатура перехватывает прокрутку): снимаем фокус при открытии и при касании списка или рядов категорий */
