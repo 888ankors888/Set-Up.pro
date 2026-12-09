@@ -79,14 +79,24 @@ style.textContent = `
 #food-add-dialog .fs-count{margin:0 4px 6px;font-size:12px;font-weight:600;color:#98b5aa;font-variant-numeric:tabular-nums;text-align:right}
 #food-add-dialog .fam-work{padding-left:8px!important;padding-right:8px!important}
 #food-add-dialog .fam-work .fam-cats{margin-left:-8px;margin-right:-8px;padding-left:8px;padding-right:8px}
+#food-add-dialog .fam-cats:not(.fs-row){gap:6px}
+#food-add-dialog .fam-cats:not(.fs-row) .fam-chip{min-height:30px;padding:0 10px 0 9px;gap:4px;font-size:11.5px;border-radius:11px}
+#food-add-dialog .fam-cats:not(.fs-row) .fam-chip[data-ic]::before{font-size:14px}
+#food-add-dialog .fam-cats:not(.fs-row) .fam-chip[data-n]::after{min-width:17px;height:16px;padding:0 5px;font-size:9.5px;line-height:16px}
 #food-add-dialog .fam-cats.fs-row{gap:6px;padding-top:2px;padding-bottom:8px}
 #food-add-dialog .fam-cats.fs-row .fam-chip{min-height:28px;padding:0 9px 0 8px;gap:4px;font-size:11.5px;border-radius:10px}
 #food-add-dialog .fam-cats.fs-row .fam-chip[data-ic]::before{font-size:13px}
 #food-add-dialog .fam-cats.fs-row .fam-chip[data-n]::after{min-width:17px;height:16px;padding:0 5px;font-size:9.5px;line-height:16px}
-#food-add-dialog .fam-cats .fam-chip.fs-ico{font-size:0!important;gap:0!important;padding:0 10px!important;min-width:36px;justify-content:center}
+#food-add-dialog .fam-cats .fam-chip.fs-ico{font-size:0!important;gap:0!important;padding:0 10px!important;min-width:34px;justify-content:center}
 #food-add-dialog .fam-cats .fam-chip.fs-ico::before{font-size:16px!important}
 #food-add-dialog .fam-cats .fam-chip.fs-ico::after{display:none!important}
 #food-add-dialog .fam-cats.fs-row .fam-chip.fs-ico{min-width:32px;padding:0 8px!important}
+#food-add-dialog .fs-ico{font-size:0!important;gap:0!important;padding:0 9px!important;min-width:32px;justify-content:center;align-items:center}
+#food-add-dialog .fs-ico[data-ic]::before{content:attr(data-ic);font-size:16px!important;line-height:1}
+#food-add-dialog .fs-ico::after{display:none!important}
+#food-add-dialog .fs-compact{gap:6px}
+#food-add-dialog .fs-compact>*{min-height:28px!important;padding-top:0!important;padding-bottom:0!important;font-size:11.5px;border-radius:10px}
+#food-add-dialog .fs-compact>.fs-ico{font-size:0!important}
 #food-add-dialog .fam-work.fs-cat{display:flex;flex-direction:column;overflow:hidden!important}
 #food-add-dialog .fam-work.fs-cat>*{flex:none}
 #food-add-dialog .fam-work.fs-cat>.fam-list{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
@@ -94,7 +104,7 @@ style.textContent = `
 #food-add-dialog[open]{animation:famIn2 .16s ease-out!important}
 #food-add-dialog .fam-in{animation:none!important}
 #food-add-dialog .fam-work,#food-add-dialog .fam-list{touch-action:pan-y}
-#food-add-dialog .fam-cats{touch-action:pan-x pan-y;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+html body #food-add-dialog .fam-cats,html body #food-add-dialog .fam-cats.fs-row{touch-action:pan-x pan-y;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
 `;
 document.head.appendChild(style);
 
@@ -168,7 +178,7 @@ function hideOldGroups() {
     else el.style.display = 'none';
   });
 }
-/* Кнопки «Все» (первая строка) и «Все группы» (вторая) — только иконкой */
+/* Кнопки «Все» (первая строка), «Все группы» (вторая) и «Любая кухня» — только иконкой */
 function iconAll() {
   const dlg = document.getElementById('food-add-dialog');
   if (!dlg) return;
@@ -180,6 +190,16 @@ function iconAll() {
       ch.setAttribute('aria-label', ch.classList.contains('fs-all') ? 'Все группы' : 'Все');
       ch.title = ch.getAttribute('aria-label');
     }
+  });
+  dlg.querySelectorAll('button,[role="button"],.fam-chip,[data-act],[data-cuisine]').forEach(el => {
+    if (el.classList.contains('fs-ico')) return;
+    const t = ownText(el);
+    if (!/^Любая кухня$/i.test(t)) return;
+    el.classList.add('fs-ico');
+    el.setAttribute('data-ic', '🌍');
+    el.setAttribute('aria-label', t);
+    el.title = t;
+    if (el.parentElement && el.parentElement.id !== 'food-add-dialog') el.parentElement.classList.add('fs-compact');
   });
 }
 /* Каталог: убираем кнопку «Назад» (вместе со старой строкой с количеством) и показываем количество позиций справа, непосредственно над списком (под всеми рядами кнопок). В каталоге кнопки закреплены, прокручивается только список (класс fs-cat на .fam-work). */
