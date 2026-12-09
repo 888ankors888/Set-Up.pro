@@ -1,0 +1,28 @@
+name: Apply catalog filters
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Apply
+        run: |
+          mkdir -p tools/out
+          node tools/apply_filters.js > tools/out/filters_log.txt 2>&1 || echo "FILTERS FAILED, exit code $?" >> tools/out/filters_log.txt
+      - name: Commit result
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -u
+          git add -f tools/out
+          git commit -m "Каталог: фильтры тип и кухня, загрузка из catalog.json" || echo "nothing to commit"
+          git push
