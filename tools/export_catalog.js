@@ -23,9 +23,28 @@ function extractArray(src, re) {
   return null;
 }
 
+// Диагностика: где в проекте встречается FD
+function diagnose() {
+  const out = [];
+  const re = /(^|[^A-Za-z0-9_$.])FD\s*(=[^=]|\.push|\.length|\[)|\b(?:const|let|var)\s+FD\b/;
+  const files = fs.readdirSync(root).filter(f => /\.(html|js)$/.test(f));
+  for (const f of files) {
+    read(f).split('\n').forEach((line, i) => {
+      const m = re.exec(line);
+      if (m) out.push(f + ':' + (i + 1) + ': ' + line.slice(Math.max(0, m.index - 60), m.index + 220));
+    });
+  }
+  console.log('Диагностика: строк с FD — ' + out.length);
+  out.slice(0, 80).forEach(l => console.log(l));
+}
+
 const html = read('index.html');
 const lit = extractArray(html, /(?:const|let|var)\s+FD\s*=\s*\[/);
-if (!lit) { console.error('Не нашёл массив FD в index.html (ожидаю "const FD = [" / "let FD = [" / "var FD = [").'); process.exit(1); }
+if (!lit) {
+  console.error('Не нашёл массив FD в index.html (ожидаю "const FD = [" / "let FD = [" / "var FD = [").');
+  diagnose();
+  process.exit(1);
+}
 const base = vm.runInNewContext('(' + lit + ')', {});
 base.forEach(e => { e.src = 'base'; });
 
