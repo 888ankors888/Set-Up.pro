@@ -1,2 +1,0 @@
-Records with recipe in catalog.json: 415
-OK: files removed
