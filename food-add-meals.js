@@ -77,6 +77,8 @@ style.textContent = `
 #food-add-dialog .fam-mealmenu button.is-now{background:rgba(198,248,92,.12)!important;border-color:#c6f85c!important;color:#c6f85c}
 #food-add-dialog .fam-mealmenu button.is-active{background:#c6f85c!important;border-color:#c6f85c!important;color:#000!important;font-weight:800}
 #food-add-dialog .fs-count{margin:0 2px 8px;font-size:12px;font-weight:600;color:#98b5aa;font-variant-numeric:tabular-nums}
+#food-add-dialog .fam-work{padding-left:8px!important;padding-right:8px!important}
+#food-add-dialog .fam-work .fam-cats{margin-left:-8px;margin-right:-8px;padding-left:8px;padding-right:8px}
 `;
 document.head.appendChild(style);
 
