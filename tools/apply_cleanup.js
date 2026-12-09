@@ -15,6 +15,26 @@ const EXTRA_DROP = ['Борщ с говядиной', 'Щи из свежей к
 const CUIS_DROP = ['Греческий салат', 'Куриный суп с лапшой домашней', 'Котлеты домашние говяжьи'];
 const HIDE_ING = ['chb', 'beef', 'liver', 'saus', 'cod', 'pol', 'broc', 'beet', 'pep', 'oil', 'oj'];
 const HIDE_NAMES = ['Куриная грудка отварная', 'Говядина тушёная', 'Куриная печень тушёная', 'Сосиски варёные', 'Треска запечённая', 'Минтай запечённый', 'Брокколи отварная', 'Свёкла отварная', 'Болгарский перец', 'Масло оливковое', 'Апельсиновый сок'];
+// Ручные блюда, похожие по имени на генерируемые: остаются в каталоге
+const KEEP_HAND = new Set(['Тост с авокадо и яйцом пашот']);
+
+// 0. Где в проекте используется FD (для перехода на id); пишется всегда, даже если проверка ниже не пройдёт
+const hits = [];
+for (const dir of ['.', 'design']) {
+  const dirPath = path.join(root, dir);
+  if (!fs.existsSync(dirPath)) continue;
+  for (const f of fs.readdirSync(dirPath)) {
+    if (!/\.(js|html)$/.test(f)) continue;
+    const rel = dir === '.' ? f : dir + '/' + f;
+    fs.readFileSync(path.join(root, rel), 'utf8').split('\n').forEach((line, i) => {
+      const m = /\bFD\b/.exec(line);
+      if (m && !/^\s*(\/\/|\/\*)/.test(line)) hits.push(rel + ':' + (i + 1) + ': ' + line.slice(Math.max(0, m.index - 80), m.index + 200));
+    });
+  }
+}
+fs.mkdirSync(path.join(root, 'tools', 'out'), { recursive: true });
+wr('tools/out/fd_usage.txt', 'Строк с FD: ' + hits.length + '\n' + hits.slice(0, 300).join('\n') + '\n');
+console.log('fd_usage.txt: ' + hits.length + ' строк');
 
 // 1. food-catalog-extra.js
 let ex = rd('food-catalog-extra.js');
@@ -88,7 +108,7 @@ const genPats = [
 ];
 const dropNames = new Set([...EXTRA_DROP, ...CUIS_DROP, ...HIDE_NAMES]);
 if (dropNames.size !== 30) fail('список из 30 имён: получилось ' + dropNames.size);
-const expected = old.filter(e => !(e.src === 'extra' && e.kd === 'dish' && genPats.some(p => p.test(e.n))) && !dropNames.has(e.n)).map(e => e.n);
+const expected = old.filter(e => !(e.src === 'extra' && e.kd === 'dish' && !KEEP_HAND.has(e.n) && genPats.some(p => p.test(e.n))) && !dropNames.has(e.n)).map(e => e.n);
 const got = FD.map(e => e.n);
 const expSet = new Set(expected), gotSet = new Set(got);
 const missing = expected.filter(n => !gotSet.has(n)), extra = got.filter(n => !expSet.has(n));
@@ -107,21 +127,3 @@ wr('food-catalog-cuisines.js', cu);
 const kd = {};
 FD.forEach(e => { const k = e.kd || 'base'; kd[k] = (kd[k] || 0) + 1; });
 console.log('OK. Записей: ' + FD.length, JSON.stringify(kd));
-
-// 5. Где в проекте ещё используется FD (для следующего шага — переход на id)
-const hits = [];
-for (const dir of ['.', 'design']) {
-  const base = path.join(root, dir);
-  if (!fs.existsSync(base)) continue;
-  for (const f of fs.readdirSync(base)) {
-    if (!/\.(js|html)$/.test(f)) continue;
-    const rel = dir === '.' ? f : dir + '/' + f;
-    fs.readFileSync(path.join(root, rel), 'utf8').split('\n').forEach((line, i) => {
-      const m = /\bFD\b/.exec(line);
-      if (m && !/^\s*(\/\/|\/\*)/.test(line) && rel !== 'tools/export_catalog.js') hits.push(rel + ':' + (i + 1) + ': ' + line.slice(Math.max(0, m.index - 80), m.index + 200));
-    });
-  }
-}
-fs.mkdirSync(path.join(root, 'tools', 'out'), { recursive: true });
-wr('tools/out/fd_usage.txt', 'Строк с FD: ' + hits.length + '\n' + hits.slice(0, 300).join('\n') + '\n');
-console.log('fd_usage.txt: ' + hits.length + ' строк');
