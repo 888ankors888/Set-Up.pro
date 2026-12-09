@@ -1,8 +1,8 @@
-/* Поля приёма пищи (#meal-picker .meal-pick, разметку строит meal-picker.js):
-   • текст «Ориентир: …» (.meal-pick-hint) скрыт, блоки сжаты по высоте (280 → 200 px, на телефоне 156 px);
-   • справа от названия (Завтрак, Обед, Ужин, Перекус) добавляется иконка i; по нажатию открывается окно: ориентир на приём
-     (доля 25/35/30/10% от дневных целей из анкеты, как в meal-picker.js) и 3 блюда, лучше всего попадающие в калории и Б/Ж/У приёма
-     при средней порции (FD[].pc.g, иначе 250 г). Нажатие на блюдо открывает его в каталоге для добавления. */
+/* Иконка i справа от названия приёма пищи (#meal-picker .meal-pick-title; разметку строит meal-picker.js; высота и расположение полей — food-meals-clean.js).
+   По нажатию открывается окно на весь экран (отступы 5 px со всех сторон): ориентир на приём (доля 25/35/30/10% от дневных целей из анкеты, как в meal-picker.js)
+   и 3 блюда, лучше всего попадающие в калории и Б/Ж/У приёма при средней порции (FD[].pc.g, иначе 250 г).
+   Кнопки блюд (.mi-d) оформлены как строка запланированной еды (.plan-ent из food-meal-plan.js): пунктирная голубая рамка, название + «Подходит · N г»,
+   ккал и БЖУ в одной строке, справа круглая кнопка +. Нажатие на блюдо открывает его в каталоге для добавления. */
 (() => {
 'use strict';
 if (window.__foodMealInfo) return;
@@ -15,14 +15,11 @@ const r1 = v => Math.round((Number(v) || 0) * 10) / 10;
 const css = document.createElement('style');
 css.id = 'food-meal-info-style';
 css.textContent = [
-  'html:root:root:root:root body #meal-picker .meal-pick-hint{display:none!important}',
-  'html:root:root:root:root body #meal-picker .meal-pick{min-height:200px!important}',
-  '@media(max-width:650px){html:root:root:root:root body #meal-picker .meal-pick{min-height:156px!important}html:root:root:root:root body #meal-picker .meal-pick-copy{padding-bottom:6px!important}}',
   '#meal-picker .meal-pick-title{display:flex;align-items:center;gap:10px}',
   '#meal-picker .mp-i{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;border:1.5px solid #d5f65a;background:rgba(213,246,90,.1);color:#d5f65a;font:italic 700 15px/1 Georgia,"Times New Roman",serif;letter-spacing:0;cursor:pointer;-webkit-tap-highlight-color:transparent}',
   '#meal-picker .mp-i:active{transform:scale(.92)}',
-  '#mp-info{width:min(440px,100vw);max-height:86dvh;margin:auto auto 0;padding:0;border:1px solid rgba(178,232,207,.22);border-bottom:0;border-radius:28px 28px 0 0;background:radial-gradient(120% 40% at 50% -6%,rgba(198,248,92,.14),transparent 62%),linear-gradient(180deg,#0d2620,#081713);color:#eef7f2;font:14px/1.4 system-ui,-apple-system,sans-serif;overflow:hidden;box-shadow:0 -24px 70px -14px rgba(0,0,0,.9)}',
-  '#mp-info[open]{display:flex;flex-direction:column}',
+  'html:root:root body #mp-info[open]{position:fixed!important;left:5px!important;right:5px!important;top:max(5px,env(safe-area-inset-top,0px))!important;bottom:max(5px,env(safe-area-inset-bottom,0px))!important;width:auto!important;max-width:none!important;height:auto!important;max-height:none!important;margin:0!important;display:flex!important;flex-direction:column;border:1px solid rgba(178,232,207,.22)!important;border-radius:28px!important}',
+  '#mp-info{padding:0;background:radial-gradient(120% 40% at 50% -6%,rgba(198,248,92,.14),transparent 62%),linear-gradient(180deg,#0d2620,#081713);color:#eef7f2;font:14px/1.4 system-ui,-apple-system,sans-serif;overflow:hidden;box-shadow:0 0 70px -14px rgba(0,0,0,.9)}',
   '#mp-info::backdrop{background:rgba(2,9,7,.72);backdrop-filter:blur(7px)}',
   '#mp-info *{box-sizing:border-box}',
   '#mp-info .mi-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:20px 18px 6px 22px;flex:none}',
@@ -35,9 +32,17 @@ css.textContent = [
   '#mp-info .mi-tg small{display:block;color:#98b5aa;font-size:11.5px}',
   '#mp-info .mi-sub{margin:8px 2px 0;color:#98b5aa;font-size:12.5px}',
   '#mp-info .mi-lab{margin:16px 2px 8px;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#7f9d92}',
-  '#mp-info .mi-d{display:block;width:100%;margin:0 0 8px;padding:12px 14px;border-radius:16px;border:1px solid rgba(178,232,207,.16);background:linear-gradient(160deg,#16403a,#0e2822);color:inherit;font:inherit;text-align:left;cursor:pointer}',
-  '#mp-info .mi-d b{display:block;font-size:15px;font-weight:500;overflow-wrap:anywhere}',
-  '#mp-info .mi-d small{display:block;margin-top:3px;color:#98b5aa;font-size:12.5px}',
+  '#mp-info .mi-d{display:grid;grid-template-columns:minmax(0,1fr) auto 38px;gap:10px;align-items:center;width:100%;min-width:0;margin:0 0 8px;padding:12px;border-radius:16px;border:1px dashed rgba(127,208,255,.55);background:rgba(127,208,255,.07);color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}',
+  '#mp-info .mi-m{min-width:0}',
+  '#mp-info .mi-m b{display:block;font-size:15px;line-height:1.3;font-weight:700;overflow-wrap:anywhere}',
+  '#mp-info .mi-m small{display:block;margin-top:2px;font-size:11px;color:#98b5aa}',
+  '#mp-info .mi-st{font-weight:800;color:#7fd0ff}',
+  '#mp-info .mi-k{min-width:0;text-align:right}',
+  '#mp-info .mi-k>b{display:inline;font-size:20px;line-height:1.1;font-weight:700}',
+  '#mp-info .mi-k>small{display:inline;margin-left:4px;font-size:11px;color:#98b5aa}',
+  '#mp-info .mi-k .ec-mac{display:inline-flex;margin:0 0 0 10px;vertical-align:baseline;justify-content:flex-end}',
+  '#mp-info .mi-go{width:38px;height:38px;border-radius:50%;border:2px solid rgba(127,208,255,.75);color:#7fd0ff;font-size:22px;font-weight:600;line-height:1;display:flex;align-items:center;justify-content:center}',
+  '@media(max-width:480px){#mp-info .mi-d{grid-template-columns:minmax(0,1fr) 38px;gap:6px 10px;padding:10px}#mp-info .mi-k{grid-column:1;grid-row:2;text-align:left}#mp-info .mi-k>b{font-size:18px}#mp-info .mi-k .ec-mac{justify-content:flex-start}#mp-info .mi-go{grid-column:2;grid-row:1 / span 2}}',
   '#mp-info .mi-note{margin:10px 2px 0;color:#7f9d92;font-size:11.5px;line-height:1.4}'
 ].join('\n');
 document.head.appendChild(css);
@@ -130,7 +135,7 @@ function openInfo(idx) {
     body = '<div class="mi-tg"><div><b>' + r0(tg.k) + '</b><small>ккал</small></div><div><b style="color:#56ccf2">' + r0(tg.p) + '</b><small>Б, г</small></div><div><b style="color:#f2c94c">' + r0(tg.f) + '</b><small>Ж, г</small></div><div><b style="color:#bb6bd9">' + r0(tg.c) + '</b><small>У, г</small></div></div>' +
       '<div class="mi-sub">Это ' + Math.round(share * 100) + '% дневного ориентира из анкеты.</div>' +
       '<div class="mi-lab">Подходящие блюда · средняя порция</div>' +
-      (list.length ? list.map(x => '<button type="button" class="mi-d" data-n="' + E(x.f.n) + '" data-m="' + meal + '" data-g="' + r0(x.g) + '"><b>' + E(x.f.n) + '</b><small>' + r0(x.g) + ' г · ' + r0(x.k) + ' ккал · Б ' + r1(x.p) + ' · Ж ' + r1(x.fa) + ' · У ' + r1(x.c) + '</small></button>').join('') : '<div class="mi-sub">Подходящих блюд в каталоге не нашлось.</div>') +
+      (list.length ? list.map(x => '<button type="button" class="mi-d" data-n="' + E(x.f.n) + '" data-m="' + meal + '" data-g="' + r0(x.g) + '"><span class="mi-m"><b>' + E(x.f.n) + '</b><small><span class="mi-st">Подходит</span> · ' + r0(x.g) + ' г</small></span><span class="mi-k"><b>' + r0(x.k) + '</b><small>ккал</small><span class="ec-mac"><i class="p">Б ' + r1(x.p) + '</i><i class="f">Ж ' + r1(x.fa) + '</i><i class="c">У ' + r1(x.c) + '</i></span></span><span class="mi-go" aria-hidden="true">+</span></button>').join('') : '<div class="mi-sub">Подходящих блюд в каталоге не нашлось.</div>') +
       '<div class="mi-note">Условное распределение дневного ориентира, не обязательная норма и не медицинская рекомендация. КБЖУ блюд ориентировочные. Учитывайте ограничения из анкеты.</div>';
   }
   d.innerHTML = '<div class="mi-hd"><h3>Ориентир · ' + meal + '</h3><button type="button" class="mi-x" aria-label="Закрыть">✕</button></div><div class="mi-bd">' + body + '</div>';
