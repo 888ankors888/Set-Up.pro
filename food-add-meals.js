@@ -242,10 +242,30 @@ document.addEventListener('click', e => {
   clearInterval(keepT);
   keepT = setInterval(() => { if (!keep || Date.now() > keep.until) { clearInterval(keepT); return; } keepBar(); }, 40);
 }, true);
+/* Вторая строка (группы продуктов): при выборе подгруппы («Ветчина») ряд остаётся на месте; при выборе группы поведение прежнее (группа закрепляется слева) */
+let keep2 = null, keep2T = 0;
+const subRow = () => document.querySelector('#food-add-dialog .fs-row');
+function keepSub() {
+  if (!keep2 || Date.now() > keep2.until) return;
+  const r = subRow();
+  if (r && Math.abs(r.scrollLeft - keep2.left) > 1) r.scrollLeft = keep2.left;
+}
+document.addEventListener('click', e => {
+  const c = e.target && e.target.closest ? e.target.closest('#food-add-dialog .fs-row .fs-sub') : null;
+  if (!c) return;
+  const r = subRow();
+  if (!r) return;
+  keep2 = { left: r.scrollLeft, until: Date.now() + 1000 };
+  clearInterval(keep2T);
+  keep2T = setInterval(() => { if (!keep2 || Date.now() > keep2.until) { clearInterval(keep2T); return; } keepSub(); }, 30);
+}, true);
 const origScrollTo = Element.prototype.scrollTo;
 Element.prototype.scrollTo = function () {
   if (keep && Date.now() < keep.until && this.classList && this.classList.contains('fam-cats') && !this.classList.contains('fs-row') && this.closest && this.closest('#food-add-dialog')) {
     return origScrollTo.call(this, { left: keep.left, top: 0, behavior: 'auto' });
+  }
+  if (keep2 && Date.now() < keep2.until && this.classList && this.classList.contains('fs-row') && this.closest && this.closest('#food-add-dialog')) {
+    return origScrollTo.call(this, { left: keep2.left, top: 0, behavior: 'auto' });
   }
   return origScrollTo.apply(this, arguments);
 };
@@ -295,7 +315,7 @@ function catalogTweaks() {
   cnt.style.display = '';
 }
 let rafT = 0;
-const schedT = () => { if (rafT) return; rafT = requestAnimationFrame(() => { rafT = 0; try { keepBar(); decorateTitle(); hideOldGroups(); iconAll(); gateSecond(); catalogTweaks(); } catch (e) {} }); };
+const schedT = () => { if (rafT) return; rafT = requestAnimationFrame(() => { rafT = 0; try { keepBar(); keepSub(); decorateTitle(); hideOldGroups(); iconAll(); gateSecond(); catalogTweaks(); } catch (e) {} }); };
 new MutationObserver(schedT).observe(document.body, { childList: true, subtree: true });
 
 function closeMenu() { document.querySelectorAll('#food-add-dialog .fam-mealmenu').forEach(x => x.remove()); }
