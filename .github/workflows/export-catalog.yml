@@ -15,13 +15,13 @@ jobs:
         with:
           node-version: 20
       - name: Run export
-        run: node tools/export_catalog.js | tee tools/out_summary.txt
-      - name: Commit result
         run: |
           mkdir -p tools/out
-          mv tools/out_summary.txt tools/out/summary.txt
+          node tools/export_catalog.js > tools/out/summary.txt 2>&1 || echo "EXPORT FAILED, exit code $?" >> tools/out/summary.txt
+      - name: Commit result
+        run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add tools/out/old_fd.json tools/out/summary.txt
-          git commit -m "Каталог: выгрузка old_fd.json" || echo "nothing to commit"
+          git add -f tools/out
+          git commit -m "Каталог: результат выгрузки" || echo "nothing to commit"
           git push
