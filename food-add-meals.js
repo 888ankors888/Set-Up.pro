@@ -225,6 +225,38 @@ document.addEventListener('touchstart', e => {
   const t = e.target;
   if (t && t.closest && t.closest('#food-add-dialog .fam-work,#food-add-dialog .fam-cats')) a.blur();
 }, { passive: true, capture: true });
+/* Ряд первого уровня не двигается при выборе категории: после перерисовки возвращаем прежнюю прокрутку, автоцентрирование из food-categories-ui.js гасим */
+let keep = null;
+document.addEventListener('click', e => {
+  const c = e.target && e.target.closest ? e.target.closest('#food-add-dialog .fam-cats:not(.fs-row) .fam-chip') : null;
+  if (!c) return;
+  const b = c.closest('.fam-cats');
+  keep = { left: b.scrollLeft, until: Date.now() + 900 };
+}, true);
+const origScrollTo = Element.prototype.scrollTo;
+Element.prototype.scrollTo = function () {
+  if (keep && Date.now() < keep.until && this.classList && this.classList.contains('fam-cats') && !this.classList.contains('fs-row') && this.closest && this.closest('#food-add-dialog')) {
+    return origScrollTo.call(this, { left: keep.left, top: 0, behavior: 'auto' });
+  }
+  return origScrollTo.apply(this, arguments);
+};
+function keepBar() {
+  if (!keep || Date.now() > keep.until) return;
+  const bar = document.querySelector('#food-add-dialog .fam-cats:not(.fs-row)');
+  if (bar && !bar.__famKept) { bar.__famKept = true; bar.scrollLeft = keep.left; }
+}
+/* Ряд кухонь («Любая кухня» …) скрыт, пока выбрано «Все»; появляется после выбора категории первого уровня */
+function gateSecond() {
+  const dlg = document.getElementById('food-add-dialog');
+  if (!dlg) return;
+  const bar = dlg.querySelector('.fam-cats:not(.fs-row)');
+  const act = bar && bar.querySelector('.fam-chip.on');
+  const isAll = !!bar && (!act || ownText(act) === 'Все');
+  dlg.querySelectorAll('.fs-compact').forEach(r => {
+    if (r === bar || r.contains(bar) || r.classList.contains('fs-row')) return;
+    r.style.display = isAll ? 'none' : '';
+  });
+}
 /* Каталог: убираем кнопку «Назад» (вместе со старой строкой с количеством) и показываем количество позиций справа, непосредственно над списком (под всеми рядами кнопок). В каталоге кнопки закреплены, прокручивается только список (класс fs-cat на .fam-work). */
 const plural = n => { const a = n % 100, b = n % 10; return (a > 10 && a < 15) ? 'позиций' : b === 1 ? 'позиция' : (b > 1 && b < 5) ? 'позиции' : 'позиций'; };
 function catalogTweaks() {
@@ -259,7 +291,7 @@ function catalogTweaks() {
   cnt.style.display = '';
 }
 let rafT = 0;
-const schedT = () => { if (rafT) return; rafT = requestAnimationFrame(() => { rafT = 0; try { decorateTitle(); hideOldGroups(); iconAll(); catalogTweaks(); } catch (e) {} }); };
+const schedT = () => { if (rafT) return; rafT = requestAnimationFrame(() => { rafT = 0; try { keepBar(); decorateTitle(); hideOldGroups(); iconAll(); gateSecond(); catalogTweaks(); } catch (e) {} }); };
 new MutationObserver(schedT).observe(document.body, { childList: true, subtree: true });
 
 function closeMenu() { document.querySelectorAll('#food-add-dialog .fam-mealmenu').forEach(x => x.remove()); }
