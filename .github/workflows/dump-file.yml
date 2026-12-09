@@ -1,0 +1,27 @@
+name: Dump file section
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Dump
+        run: |
+          mkdir -p tools/out
+          node tools/dump_file.js > tools/out/dump_log.txt 2>&1 || echo "DUMP FAILED" >> tools/out/dump_log.txt
+      - name: Commit result
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -f tools/out
+          git commit -m "Выписка хвоста food-add-modal.js" || echo "nothing to commit"
+          git push
