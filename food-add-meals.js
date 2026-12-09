@@ -178,7 +178,9 @@ function hideOldGroups() {
     else el.style.display = 'none';
   });
 }
-/* Кнопки «Все» (первая строка), «Все группы» (вторая) и «Любая кухня» — только иконкой */
+/* Кнопки «Все» (первая строка), «Все группы» (вторая) и все кухни («Любая кухня», Русская, Европейская и т.д.) — только иконкой */
+const CUIS = ['Любая кухня', 'Русская', 'Европейская', 'Азербайджанская', 'Грузинская', 'Узбекская', 'Эстонская', 'Азия', 'Индийская', 'Мексиканская', 'Греческая', 'Ближний Восток', 'Фастфуд'];
+const CIC = { 'Любая кухня': '🌍', 'Русская': '🥟', 'Европейская': '🍕', 'Азербайджанская': '🥘', 'Грузинская': '🫓', 'Узбекская': '🍚', 'Эстонская': '🥔', 'Азия': '🍣', 'Индийская': '🍛', 'Мексиканская': '🌮', 'Греческая': '🫒', 'Ближний Восток': '🧆', 'Фастфуд': '🍔' };
 function iconAll() {
   const dlg = document.getElementById('food-add-dialog');
   if (!dlg) return;
@@ -193,15 +195,36 @@ function iconAll() {
   });
   dlg.querySelectorAll('button,[role="button"],.fam-chip,[data-act],[data-cuisine]').forEach(el => {
     if (el.classList.contains('fs-ico')) return;
+    if (el.closest('.fam-dock') || el.closest('.fam-mealmenu')) return;
     const t = ownText(el);
-    if (!/^Любая кухня$/i.test(t)) return;
+    if (!CUIS.includes(t)) return;
     el.classList.add('fs-ico');
-    el.setAttribute('data-ic', '🌍');
+    if (!el.getAttribute('data-ic')) el.setAttribute('data-ic', CIC[t]);
     el.setAttribute('aria-label', t);
     el.title = t;
-    if (el.parentElement && el.parentElement.id !== 'food-add-dialog') el.parentElement.classList.add('fs-compact');
+    if (t === 'Любая кухня' && el.parentElement && el.parentElement.id !== 'food-add-dialog') el.parentElement.classList.add('fs-compact');
   });
 }
+/* На сенсорных экранах поле поиска в открытом окне не должно держать фокус (экранная клавиатура перехватывает прокрутку): снимаем фокус при открытии и при касании списка или рядов категорий */
+const coarse = () => !!(window.matchMedia && window.matchMedia('(pointer:coarse)').matches);
+new MutationObserver(() => {
+  const d = document.getElementById('food-add-dialog');
+  if (!d) return;
+  if (!d.open) { d.__famBl = false; return; }
+  if (d.__famBl) return;
+  d.__famBl = true;
+  if (!coarse()) return;
+  [60, 350, 900].forEach(ms => setTimeout(() => {
+    const i = d.querySelector('#fam-input');
+    if (d.open && i && document.activeElement === i && !i.value) i.blur();
+  }, ms));
+}).observe(document.body, { attributes: true, attributeFilter: ['open'], subtree: true, childList: true });
+document.addEventListener('touchstart', e => {
+  const a = document.activeElement;
+  if (!a || a.id !== 'fam-input') return;
+  const t = e.target;
+  if (t && t.closest && t.closest('#food-add-dialog .fam-work,#food-add-dialog .fam-cats')) a.blur();
+}, { passive: true, capture: true });
 /* Каталог: убираем кнопку «Назад» (вместе со старой строкой с количеством) и показываем количество позиций справа, непосредственно над списком (под всеми рядами кнопок). В каталоге кнопки закреплены, прокручивается только список (класс fs-cat на .fam-work). */
 const plural = n => { const a = n % 100, b = n % 10; return (a > 10 && a < 15) ? 'позиций' : b === 1 ? 'позиция' : (b > 1 && b < 5) ? 'позиции' : 'позиций'; };
 function catalogTweaks() {
