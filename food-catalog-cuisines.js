@@ -66,7 +66,7 @@ jam 250 0.4 0 62
 cond 320 7 8.5 56
 zeph 300 1 0 78
 chocd 540 6 35 50
-cocoa 230 20 14 58
+cocoa 289 24.3 15 10.2
 cab 28 1.8 0.1 6
 kraut 19 0.9 0.1 4.3
 carr 41 0.9 0.2 10
@@ -158,7 +158,6 @@ const DATA = `Борщ красный с говядиной и сметаной|
 Окрошка на кефире с курицей|Русская|kef200 cuc60 rad30 boilp60 egg50 chb50 herb10
 Свекольник холодный|Русская|beet100 kef200 cuc40 egg40 herb10 boilp40
 Суп гороховый с копчёностями|Русская|peas80 saus30 carr25 onion20 boilp50 broth200
-Куриный суп с лапшой домашней|Русская|chb60 pasta50 carr25 onion20 boilp40 broth250
 Суп с фрикадельками|Русская|mc70 boilp60 carr25 onion20 broth250 herb5
 Суп грибной с перловкой|Русская|mush100 bulg40 boilp50 carr20 onion20 broth200 sour15
 Пельмени сибирские со сметаной|Русская|pelm200 sour30
@@ -173,7 +172,6 @@ const DATA = `Борщ красный с говядиной и сметаной|
 Драники с мясной подливкой|Русская|boilp140 egg25 flour15 oil15 beef40
 Котлеты пожарские|Русская|chb120 bread20 butter15 milk15
 Котлеты по-киевски|Русская|chb120 butter25 bread20 egg15 oil10
-Котлеты домашние говяжьи|Русская|mb130 mp40 onion20 bread20 egg10
 Тефтели в сметанном соусе|Русская|mb100 rice20 sour60 onion20
 Бефстроганов с картофельным пюре|Русская|beef120 mush50 onion25 sour40 mash150
 Гуляш говяжий с гречкой|Русская|beef120 onion30 pep30 tpaste15 broth60 buck150
@@ -313,7 +311,6 @@ const DATA = `Борщ красный с говядиной и сметаной|
 Зауэрбратен|Европейская|beef150 wine40 carr20 onion20 vin10 boilp100
 Захер торт|Европейская|flour40 chocd40 egg40 sugar40 butter30 jam20
 Мусака|Европейская|eggp120 mb80 tsauce70 cream40 chee20 boilp60
-Греческий салат|Европейская|tom100 cuc70 pep40 onion15 oliv30 feta50 oil12
 Сувлаки куриные в пите|Европейская|chb140 pita60 yog30 tom30 onion15
 Гирос со свининой|Европейская|pork110 pita70 yog30 tom30 onion15 fryp20
 Спанакопита|Европейская|spin100 feta60 puff60 egg20

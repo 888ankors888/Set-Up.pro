@@ -116,7 +116,7 @@ sugar|Сахар|400,0,0,100
 honey|Мёд|330,0.8,0,82
 jam|Джем|250,0.4,0,62
 dchoc|Шоколад горький|540,6,35,50
-cocoa|Какао-порошок|230,20,14,58
+cocoa|Какао-порошок|289,24.3,15,10.2
 maple|Кленовый сироп|260,0,0,67
 wal|Грецкие орехи|654,15,65,7
 alm|Миндаль|575,21,50,22
@@ -206,63 +206,10 @@ function add(name, cat, kind, v, port) {
   OUT.push(e);
 }
 const dish = (name, cat, tok, port) => { const r = sumRec(tok); add(name, cat, 'dish', r, port || Math.round(r.w / 10) * 10); };
-for (const id in ING) add(ING[id].n, 'Продукты', 'food', { k: ING[id].k, p: ING[id].p, f: ING[id].f, c: ING[id].c });
+const HIDE = new Set(["chb","beef","liver","saus","cod","pol","broc","beet","pep","oil","oj"]);
+for (const id in ING) if (!HIDE.has(id)) add(ING[id].n, 'Продукты', 'food', { k: ING[id].k, p: ING[id].p, f: ING[id].f, c: ING[id].c });
 
-const PR = [['Куриная грудка', 'f', 'chb'], ['Куриные бёдра', 'p', 'cht'], ['Индейка', 'f', 'tur'], ['Говядина', 'f', 'beef'], ['Свинина', 'f', 'pork'], ['Баранина', 'f', 'lamb'], ['Лосось', 'm', 'sal'], ['Треска', 'f', 'cod'], ['Форель', 'f', 'tro'], ['Креветки', 'p', 'shr'], ['Минтай', 'm', 'pol'], ['Тофу', 'm', 'tofu'], ['Телятина', 'f', 'veal'], ['Кролик', 'm', 'rabbit'], ['Скумбрия', 'f', 'mack'], ['Хек', 'm', 'hake']];
-const SD = [['рисом', 'rice'], ['гречкой', 'buck'], ['картофельным пюре', 'mash'], ['булгуром', 'bulg'], ['киноа', 'quin'], ['тушёными овощами', 'veg'], ['макаронами', 'pasta'], ['чечевицей', 'lent'], ['кускусом', 'cous'], ['печёным картофелем', 'bakp'], ['брокколи', 'broc'], ['стручковой фасолью', 'gbean'], ['цветной капустой', 'caul'], ['шпинатом', 'spin'], ['бурым рисом', 'rrice'], ['полентой', 'polenta'], ['нутом', 'chick'], ['запечённым бататом', 'sweetp']];
-const MT = [['запечённ', 'oil5'], ['тушён', 'oil5'], ['жарен', 'oil10'], ['отварн', ''], ['на гриле', 'oil3'], ['на пару', '']];
-const suf = { m: 'ый', f: 'ая', p: 'ые' };
-PR.forEach((p, pi) => MT.forEach((m, mi) => {
-  if (p[2] === 'tofu' && m[0] === 'отварн') return;
-  for (let j = 0; j < 6; j++) {
-    const s = SD[(pi * 3 + mi * 5 + j * 3) % SD.length];
-    const mn = m[0] === 'на гриле' || m[0] === 'на пару' ? m[0] : m[0] + suf[p[1]];
-    dish(p[0] + ' ' + mn + ' с ' + s[0], 'Горячее', p[2] + '150 ' + s[1] + '150' + (m[1] ? ' ' + m[1] : ''), 300);
-  }
-}));
-
-const TOP = [['куриной грудкой', 'chb80'], ['тунцом', 'tun80'], ['яйцом', 'egg60'], ['креветками', 'shr80'], ['фетой', 'feta40'], ['тофу', 'tofu80'], ['лососем', 'sal80'], ['индейкой', 'tur80'], ['авокадо', 'avo60'], ['нутом', 'chick70'], ['моцареллой', 'moz50'], ['крабовыми палочками', 'crab70']];
-const DR = [['оливковым маслом', 'oil10'], ['греческим йогуртом', 'yog30'], ['лимонным соком', 'lem10 oil4'], ['соевым соусом', 'soy10 oil4']];
-const SB = [['свежих овощей', 'tom80 cuc80 pep40 onion15 herb10'], ['листьев салата', 'let80 tom70 cuc70 rad30'], ['рукколы', 'arug60 tom80 cuc50 parm10'], ['капусты', 'cab120 carr40 herb10 cel20']];
-SB.forEach((b, bi) => TOP.forEach((t, ti) => DR.forEach((d, di) => {
-  if ((bi + ti + di) % 3 !== 0) return;
-  dish('Салат из ' + b[0] + ' с ' + t[0] + ' и ' + d[0], 'Салаты', b[1] + ' ' + t[1] + ' ' + d[1], 250);
-})));
-
-const BB = [['рисом', 'rice150'], ['киноа', 'quin150'], ['булгуром', 'bulg150'], ['гречкой', 'buck150'], ['лапшой соба', 'soba150'], ['бурым рисом', 'rrice150'], ['кускусом', 'cous150']];
-const BP = [['курицей', 'chb100'], ['индейкой', 'tur100'], ['говядиной', 'beef90'], ['лососем', 'sal90'], ['тунцом', 'tun90'], ['креветками', 'shr90'], ['тофу', 'tofu100'], ['нутом', 'chick100'], ['яйцом', 'egg80'], ['свининой', 'pork90']];
-const BT = [['авокадо', 'avo60 cuc50 tom50 oil5'], ['овощами гриль', 'zuc60 pep50 eggp50 oil8'], ['горошком и морковью', 'peas60 carr50 sriracha5 soy8'], ['кимчи и огурцом', 'kim50 cuc50 ses5 soy8'], ['хумусом и зеленью', 'hum50 herb10 cuc50 tom40']];
-BB.forEach((b, bi) => BP.forEach((p, pi) => BT.forEach((t, ti) => {
-  if ((bi + pi * 2 + ti) % 4 !== 0) return;
-  dish('Боул с ' + b[0] + ', ' + p[0] + ' и ' + t[0], 'Боулы', b[1] + ' ' + p[1] + ' ' + t[1], 380);
-})));
-
-const GR = [['Овсяная', 'oat'], ['Гречневая', 'buck'], ['Рисовая', 'rice'], ['Пшённая', 'millet'], ['Кукурузная', 'polenta'], ['Перловая', 'bulg'], ['Киноа', 'quin']];
-const PT = [['бананом', 'ban80'], ['яблоком', 'app80'], ['ягодами', 'ber70'], ['мёдом и орехами', 'honey10 wal15'], ['курагой', 'apr30'], ['тыквой', 'pump80 honey5'], ['арахисовой пастой', 'pb15 ban50'], ['корицей и яблоком', 'app80 sugar3'], ['изюмом и миндалём', 'rais20 alm15'], ['черникой и йогуртом', 'blue60 yog50'], ['клубникой', 'straw80'], ['семенами чиа и манго', 'chia10 mang70']];
-GR.forEach((g, gi) => PT.forEach((t, ti) => {
-  if ((gi + ti) % 2) return;
-  dish(g[0] + ' каша на воде с ' + t[0], 'Завтраки', g[1] + '200 ' + t[1], 280);
-  dish(g[0] + ' каша на молоке с ' + t[0], 'Завтраки', g[1] + '150 milk100 butter5 ' + t[1], 300);
-}));
-
-const EF = [['сыром', 'chee30'], ['ветчиной', 'ham50'], ['помидорами', 'tom80'], ['шпинатом', 'spin60'], ['грибами', 'mush80 oil4'], ['болгарским перцем', 'pep70'], ['зеленью', 'herb15'], ['беконом', 'bacon30'], ['лососем', 'sal50'], ['брокколи', 'broc80'], ['авокадо', 'avo60'], ['фетой и оливками', 'feta30 oliv20'], ['кабачком', 'zuc90 oil4'], ['креветками', 'shr60'], ['творожным сыром', 'cch30']];
-[['Омлет', 'egg120 milk40 butter5'], ['Яичница', 'egg120 oil6'], ['Скрэмбл', 'egg120 butter8 cream20'], ['Омлет в духовке', 'egg120 sour20 oil3']].forEach(b => EF.forEach(f => dish(b[0] + ' с ' + f[0], 'Завтраки', b[1] + ' ' + f[1], 220)));
-
-const BR = [['Тост', 'bread60'], ['Ролл-лаваш', 'pita80'], ['Сэндвич на чиабатте', 'bag90'], ['Сэндвич на ржаном хлебе', 'rye70'], ['Тортилья-ролл', 'tort70'], ['Бутерброд', 'bread50']];
-const SF = [['курицей и овощами', 'chb70 let20 tom40 cuc30 mayo10'], ['индейкой и сыром', 'tur60 chee25 let20 tom30'], ['тунцом и огурцом', 'tun70 cuc40 let20 mayo10'], ['лососем и творожным сыром', 'sal50 cch30 cuc30'], ['ветчиной и сыром', 'ham50 chee25 tom30 let15'], ['яйцом и авокадо', 'egg60 avo50 tom30'], ['моцареллой и томатами', 'moz50 tom60 pesto10'], ['хумусом и овощами', 'hum50 cuc40 tom40 let20'], ['говядиной и горчицей', 'beef70 mus_8 let20 pick20'], ['творогом и зеленью', 'curd80 herb10 cuc30']];
-BR.forEach(b => SF.forEach(f => dish(b[0] + ' с ' + f[0], 'Бутерброды', b[1] + ' ' + f[1], 200)));
-
-const PA = [['Спагетти', 'pasta200'], ['Пенне', 'pasta200'], ['Фузилли', 'pasta200'], ['Феттучине', 'pasta200'], ['Ригатони', 'pasta200'], ['Фарфалле', 'pasta200'], ['Спагетти цельнозерновые', 'wpasta200']];
-const PS = [['с томатным соусом', 'tsauce80 oil6 garl3 herb5'], ['болоньезе', 'mb80 tsauce80 onion20 oil5'], ['карбонара', 'bacon40 egg50 parm20 cream30'], ['с песто', 'pesto30 parm10'], ['со сливочно-грибным соусом', 'mush80 cream60 parm10 oil4'], ['с курицей и брокколи', 'chb80 broc70 cream40 oil5'], ['с креветками и чесноком', 'shr90 garl5 oil10 herb5'], ['с тунцом и томатами', 'tun70 tom80 oil6 oliv15'], ['арабьята', 'tsauce90 garl4 oil8 parm8'], ['с лососем в сливках', 'sal80 cream60 herb5'], ['с индейкой и шпинатом', 'tur80 spin60 oil6 parm10'], ['«Четыре сыра»', 'moz30 parm20 feta25 chee25 cream30'], ['с баклажанами и моцареллой', 'eggp80 tsauce60 moz40 oil6'], ['с цукини и лимоном', 'zuc90 lem10 oil8 parm10'], ['с фаршем и сыром', 'mc80 tsauce60 chee20']];
-PA.forEach((a, ai) => PS.forEach((s, si) => { if ((ai + si) % 2 === 0) dish(a[0] + ' ' + s[0], 'Паста', a[1] + ' ' + s[1], 350); }));
-
-const CS = [['тыквы', 'pump200 cream40 oil5 broth150'], ['брокколи', 'broc200 cream40 broth150'], ['цветной капусты', 'caul200 cream40 broth150'], ['шампиньонов', 'mush200 cream50 onion30 broth150'], ['моркови', 'carr200 cream30 broth150 oil5'], ['томатов', 'tom200 cream30 onion30 broth150 oil5'], ['шпината', 'spin150 cream40 boilp60 broth150'], ['сельдерея', 'cel150 cream40 boilp60 broth150'], ['батата', 'sweetp200 coco50 broth150'], ['цукини', 'zuc220 cream40 broth150'], ['спаржи', 'asp180 cream40 boilp50 broth150'], ['чечевицы', 'lent120 carr40 onion30 broth200'], ['зелёного горошка', 'peas150 cream40 broth150 herb10'], ['лука-порея', 'leek180 boilp70 cream40 broth120'], ['свёклы', 'beet180 cream30 broth150 sour15']];
-CS.forEach(s => { dish('Крем-суп из ' + s[0], 'Супы', s[1], 300); dish('Крем-суп из ' + s[0] + ' с курицей', 'Супы', s[1] + ' chb50', 330); dish('Крем-суп из ' + s[0] + ' с сухариками', 'Супы', s[1] + ' bread20', 320); });
-
-const D = `Борщ с говядиной|Супы|beef60 beet50 cab50 boilp50 carr20 onion20 tpaste10 broth200 sour15
-Щи из свежей капусты|Супы|cab90 carr20 onion20 boilp50 beef40 broth200
-Куриный суп с лапшой|Супы|chb60 pasta50 carr25 onion20 boilp40 broth250
-Уха из лосося|Супы|sal80 boilp70 carr25 onion20 broth250 herb5
+const D = `Куриный суп с лапшой|Супы|chb60 pasta50 carr25 onion20 boilp40 broth250
 Том ям с креветками|Супы|shr80 mush50 tom40 coco60 broth200 lem10
 Мисо-суп с тофу|Супы|tofu60 nori3 broth250 soy10
 Рамен с курицей и яйцом|Супы|chb70 egg60 udon150 broth300 soy12 herb5
@@ -270,11 +217,7 @@ const D = `Борщ с говядиной|Супы|beef60 beet50 cab50 boilp50 c
 Плов с курицей|Горячее|chb70 rice180 carr50 onion30 oil12
 Плов с бараниной|Горячее|lamb70 rice180 carr50 onion30 oil12 garl3
 Шашлык из свинины|Горячее|pork200 onion30 tom50
-Голубцы с мясом и рисом|Горячее|cab120 mb70 rice40 tsauce40 sour20
-Фаршированные перцы|Горячее|pep130 mb70 rice40 tsauce40 sour15
-Котлеты куриные паровые|Горячее|mc120 egg15 bread15 onion15
 Тефтели в томатном соусе|Горячее|mb100 rice20 tsauce100 onion20
-Бефстроганов с говядиной|Горячее|beef120 mush50 onion25 sour40
 Гуляш говяжий|Горячее|beef120 onion30 pep30 tpaste15 broth60
 Драники со сметаной|Горячее|boilp140 egg25 flour15 oil15 sour30
 Кесадилья с курицей и сыром|Мексиканская|tort70 chb70 chee40 pep30
@@ -287,10 +230,7 @@ const D = `Борщ с говядиной|Супы|beef60 beet50 cab50 boilp50 c
 Фалафель в лаваше|Ближний Восток|pita70 chick100 flour15 oil15 tahini15 tom40 cuc30
 Шакшука|Ближний Восток|egg120 tsauce120 pep50 onion30 oil8
 Табуле|Ближний Восток|bulg100 tom80 herb40 cuc40 oil10 lem10
-Цезарь с курицей|Салаты|let80 chb90 parm15 bread25 mayo25 egg30
 Оливье|Салаты|boilp60 carr30 egg50 ham50 pick40 peas30 mayo40
-Винегрет|Салаты|beet80 boilp60 carr30 kraut30 pick30 oil10
-Салат Нисуаз|Салаты|tun60 egg50 tom60 gbean40 oliv15 boilp40 oil10
 Суши-ролл Филадельфия|Азия|sushir90 sal40 cch30 nori5 cuc20
 Поке с лососем|Азия|sushir150 sal90 avo50 cuc40 soy10 ses3 nori2
 Курица терияки с рисом|Азия|chb110 teriy30 rice160 broc50 ses3
@@ -304,9 +244,7 @@ const D = `Борщ с говядиной|Супы|beef60 beet50 cab50 boilp50 c
 Чана масала|Индийская|chick150 tom60 onion30 oil8
 Дал из чечевицы|Индийская|lent150 tom50 onion25 garl3 oil8
 Бирьяни с курицей|Индийская|rice180 cht90 onion25 oil10 yog30
-Сувлаки куриные|Греческая|chb140 pita60 tzat30 tom30 onion15
 Киш с лососем и шпинатом|Выпечка|puff70 sal50 spin30 egg60 cream40
-Луковый суп с сыром|Супы|onion120 broth250 chee30 bread25 butter8
 Эстонский картофельный суп с беконом|Эстонская|boilp120 bacon20 carr25 onion20 broth200
 Мульги-пуддинг с беконом|Эстонская|rice150 bean60 bacon30 onion20
 Кама с кефиром|Эстонская|kama30 kef200
@@ -315,8 +253,6 @@ const D = `Борщ с говядиной|Супы|beef60 beet50 cab50 boilp50 c
 Копчёная салака с чёрным хлебом|Эстонская|herr80 rye60 butter8
 Блины с творогом|Выпечка|flour40 egg30 milk100 curd80 sugar10 oil6
 Блины с красной рыбой и сметаной|Выпечка|flour40 egg30 milk100 sal40 sour20 oil6
-Сырники из творога|Завтраки|curd140 egg20 flour25 sugar10 oil10
-Творожная запеканка|Завтраки|curd160 egg30 flour15 sugar12 sour20
 Гранола с йогуртом и ягодами|Завтраки|gran50 yog150 ber60
 Овсянка overnight с чиа и ягодами|Завтраки|flakes40 milk100 chia10 ber60 honey8
 Тост с авокадо и яйцом пашот|Завтраки|bread60 avo70 egg55 lem3
@@ -327,11 +263,9 @@ const D = `Борщ с говядиной|Супы|beef60 beet50 cab50 boilp50 c
 Тунец татаки с овощами|Горячее|tun130 cuc50 rad30 soy10 ses5
 Креветки в чесночном масле|Горячее|shr150 garl8 butter15 herb5
 Мидии в томатном соусе|Горячее|mus150 tsauce80 garl4 oil6
-Гречка с грибами и луком|Гарниры|buck180 mush70 onion30 oil8
 Запечённые овощи с розмарином|Гарниры|zuc60 pep50 eggp50 carr40 oil10
 Брокколи с чесноком и пармезаном|Гарниры|broc200 garl4 parm10 oil8
 Хумус с овощной нарезкой|Закуски|cuc60 carr50 pep50 cel40 hum60
-Брускетта с томатами|Закуски|bag50 tom80 garl3 oil8 herb3
 Фруктовая тарелка|Закуски|app80 org80 kiwi60 grape60 ban60
 Яблоко с арахисовой пастой|Перекусы|app180 pb20
 Банан с миндалём|Перекусы|ban110 alm15

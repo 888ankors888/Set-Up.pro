@@ -1,0 +1,21 @@
+Строк с FD: 20
+ai-input.js:20:  return FD.map((food,i)=>({food,i,score:words.reduce((v,w)=>v+(norm(food.n).includes(w.slice(0,Math.min(w.length,5)))?1:0),0)})).sort((a,b)=>b.score-a.score||a.food.n.localeCompare(b.food.n,'ru'));
+ai-input.js:41:   const food=r.food==null?null:FD[r.food],valid=food&&Number.isFinite(r.grams)&&r.grams>0&&r.grams<=100000;
+ai-input.js:73:  const valid=aiRows.every(r=>r.food!=null&&FD[r.food]&&Number.isFinite(r.grams)&&r.grams>0&&r.grams<=100000);
+ai-input.js:76:  const added=aiRows.map(r=>{const f=FD[r.food],m=r.grams/100;return {id:crypto.randomUUID(),date:aiDate,time,meal:aiMeal,name:f.n,g:round(r.grams),k:round(f.k*m),p:round(f.p*m),f:round(f.f*m),c:round(f.u*m),thumb:''}});
+food-add-modal.js:25: function foods() { try { return typeof FD !== 'undefined' && Array.isArray(FD) ? FD : []; } catch (e) { return []; } }
+food-alt-search.js:24:   try { if (typeof FD !== 'undefined' && Array.isArray(FD)) a = a.concat(FD); } catch (e) {}
+food-alt-search.js:233:   try { arr = typeof FD !== 'undefined' && Array.isArray(FD) ? FD : null; } catch (e) { arr = null; }
+food-catalog-cuisines.js:445:   try { arr = typeof FD !== 'undefined' && Array.isArray(FD) ? FD : null; } catch (e) { arr = null; }
+food-catalog-extra.js:360:   try { arr = typeof FD !== 'undefined' && Array.isArray(FD) ? FD : null; } catch (e) { arr = null; }
+food-catalog-uzbek.js:148:   try { arr = typeof FD !== 'undefined' && Array.isArray(FD) ? FD : null; } catch (e) { arr = null; }
+food-categories-ui.js:54:   try { arr = typeof FD !== 'undefined' && Array.isArray(FD) ? FD : []; } catch (e) { arr = []; }
+food-fuzzy.js:32:   try { if (typeof FD !== 'undefined' && Array.isArray(FD)) a = a.concat(FD); } catch (e) {}
+food-meal-info.js:4: ются под ОСТАТОК (при остатке < 40 ккал блюда не предлагаются). Средняя порция: FD[].pc.g, иначе 250 г.
+food-meal-info.js:71:   try { if (typeof FD !== 'undefined' && Array.isArray(FD)) a = a.concat(FD); } catch (e) {}
+food-meal-plan.js:45:   try { if (typeof FD !== 'undefined' && Array.isArray(FD)) a = a.concat(FD); } catch (e) {}
+food-share.js:78:   try { if (typeof FD !== 'undefined' && Array.isArray(FD)) a = a.concat(FD); } catch (e) {}
+index.html:278: const FD=`0|Куриная грудка варёная|137|29.8|1.8|0
+index.html:379:   const l=FD.map((x,i)=>({...x,i})).filter(x=>(jc<0||x.c===jc)&&(!q||x.n.toLowerCase().includes(q))&&(!jhp||x.p>=15)&&(!jlk||x.k<=100));
+index.html:385: i,v){const g=parseFloat(v)||0;jg[i]=g;const e=$('#jr'+i);if(e)e.innerHTML=jNums(FD[i],g)}
+index.html:387: function jAdd(i){const x=FD[i],g=jg[i]==null?100:jg[i];if(!(g>0)){toast('Укажите вес');return}const m=g/100;jPut({n:x.n,g,k:x.k*m,p:x.p*m,f:x.f*m,c:x.u*m})}
