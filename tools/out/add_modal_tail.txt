@@ -1,0 +1,478 @@
+function paint() {
+  if (!dlg) return;
+  const v = st.view, work = $('#fam-work');
+  $('#fam-title').textContent = 'Добавить · ' + st.meal;
+  const dateEl = $('#fam-date');
+  if (st.date && st.date !== todayStr()) {
+    let label = st.date; try { if (typeof fmt === 'function') label = fmt(st.date); } catch (e) {}
+    dateEl.textContent = label; dateEl.hidden = false;
+  } else dateEl.hidden = true;
+  dlg.querySelectorAll('.fam-ib').forEach(b => { const on = b.dataset.mode === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  $('#fam-clear').classList.toggle('on', st.q.length > 0);
+  let html = '';
+  if (v === 'search') {
+    const q = st.q.trim(), list = matches();
+    if (q) {
+      html = (list.length ? '<div class="fam-list">' + list.map(f => row(f, { q })).join('') + '</div>' : '') +
+        '<button type="button" class="fam-aifb" data-act="aifrom"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.8L18.6 9.6l-4.8 1.8L12 16.2l-1.8-4.8-4.8-1.8 4.8-1.8L12 3Z"/></svg><span>Рассчитать «' + E(q) + '» через ИИ</span></button>';
+    }
+  } else if (v === 'portion') html = portionHtml();
+  else if (v === 'ai') html = aiHtml();
+  else if (v === 'fav') html = '<div class="fam-sub"><button type="button" class="fam-back" data-act="back">← Назад</button><span class="fam-label">Избранное · ' + favs.length + '</span></div>' +
+    (favs.length ? '<div class="fam-list">' + favs.map(f => row(f, { plus: true })).join('') + '</div>' : '<div class="fam-empty">Здесь появятся ваши любимые блюда и продукты.<br>Нажмите ♥ рядом с любой позицией.</div>');
+  else if (v === 'photo') html = photoHtml();
+  else if (v === 'barcode') html = barcodeHtml();
+  else if (v === 'catalog') html = catalogHtml();
+  work.innerHTML = html ? '<div class="fam-in">' + html + '</div>' : '';
+  syncHearts();
+  if (v === 'portion') updatePortion();
+  if (v === 'photo') startCamera(false);
+  if (v === 'barcode') startCamera(true);
+}
+
+/* ----- portion card ----- */
+function openPortion(name, from) {
+  const f = findFood(name);
+  if (!f) return;
+  stopCamera();
+  const p = FP.profile(f);
+  st.sel = { name, from: from || 'search', p, unit: p.def.u, qty: p.def.q, grams: FP.grams(p, p.def.u, p.def.q) };
+  st.view = 'portion';
+  paint();
+}
+const setQty = (sel, q) => {
+  const x = FP.unitOf(sel.p, sel.unit);
+  q = Math.max(0, Math.min(x.max, FP.round(Number(q) || 0, 2)));
+  sel.qty = q; sel.grams = FP.grams(sel.p, sel.unit, q);
+};
+function portionHtml() {
+  const s = st.sel, f = s && findFood(s.name);
+  if (!f) return '';
+  const kind = kindOf(f), fav = isFav(f.n), p = s.p, x = FP.unitOf(p, s.unit), per = p.drink ? '100 мл' : '100 г';
+  return '<div class="fam-sub"><button type="button" class="fam-back" data-act="back">← Назад</button>' +
+    '<button type="button" class="fam-heart' + (fav ? ' on' : '') + '" data-act="fav" data-key="' + E(f.n) + '" aria-label="Избранное">' + heartSvg(fav) + '</button></div>' +
+    '<div class="fam-card"><span class="fam-tag' + (kind === 'Блюдо' ? ' dish' : '') + '">' + kind + '</span><h3 class="fam-pname">' + E(f.n) + '</h3>' +
+    '<div class="fam-per">на ' + per + ': ' + Math.round(f.k) + ' ккал · Б ' + n1(f.p) + ' · Ж ' + n1(f.f) + ' · У ' + n1(f.u) + '</div>' +
+    '<div class="fam-kcal"><b id="fam-pk">0</b><span>ккал</span></div>' +
+    '<div class="fam-mgrid"><div><small>Белки</small><b id="fam-pp">0</b></div><div><small>Жиры</small><b id="fam-pf">0</b></div><div><small>Углеводы</small><b id="fam-pu">0</b></div></div>' +
+    '<div class="fam-step"><button type="button" class="fam-sb" data-act="gstep" data-d="-1" aria-label="Меньше">−</button><label class="fam-gwrap"><input class="fam-g" id="fam-g" type="number" inputmode="decimal" min="0" step="any" value="' + s.qty + '" aria-label="Количество"><span id="fam-gu" style="white-space:nowrap"></span></label><button type="button" class="fam-sb" data-act="gstep" data-d="1" aria-label="Больше">+</button></div>' +
+    '<div class="fam-ghint" id="fam-ghint" style="text-align:center;color:var(--mu);font-size:12px;margin-top:6px;min-height:16px"></div>' +
+    (p.units.length > 1 ? '<div class="fam-chips" id="fam-units" style="margin-bottom:0"></div>' : '') +
+    '<div class="fam-chips" id="fam-presets"></div>' +
+    '<button type="button" class="fam-primary" data-act="add">Добавить в ' + E(st.meal) + '</button></div>';
+}
+function updatePortion(skipInput) {
+  const s = st.sel, f = s && findFood(s.name);
+  if (!f || !dlg) return;
+  const p = s.p, x = FP.unitOf(p, s.unit), m = macros(f, s.grams);
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  set('#fam-pk', Math.round(m.k)); set('#fam-pp', n1(m.p) + ' г'); set('#fam-pf', n1(m.f) + ' г'); set('#fam-pu', n1(m.u) + ' г');
+  set('#fam-gu', FP.labelUnit(p, s.unit, s.qty));
+  const inp = $('#fam-g'); if (inp && !skipInput && Number(inp.value) !== s.qty) inp.value = s.qty;
+  const base = p.units.find(y => y.base), baseTxt = p.drink ? ' мл' : ' г';
+  set('#fam-ghint', x.base ? '' : '≈ ' + Math.round(s.grams / base.g) + baseTxt + (p.drink ? '' : ''));
+  const un = $('#fam-units');
+  if (un) un.innerHTML = p.units.map(y => '<button type="button" class="fam-chip' + (y.id === s.unit ? ' on' : '') + '" data-act="gunit" data-u="' + y.id + '">' + E(y.f[0]) + '</button>').join('');
+  const pr = $('#fam-presets');
+  if (pr) pr.innerHTML = (x.pres || []).map(q => '<button type="button" class="fam-chip' + (q === s.qty ? ' on' : '') + '" data-act="gset" data-q="' + q + '">' + E(x.base ? q + ' ' + x.f[0] : FP.label(p, x.id, q)) + '</button>').join('');
+  const add = dlg.querySelector('[data-act="add"]');
+  if (add) add.disabled = !(s.qty > 0 && s.grams > 0 && s.grams <= 20000);
+}
+
+/* ----- AI ----- */
+const EXAMPLES = ['Овсянка на молоке с бананом и 2 варёных яйца', 'Гречка 200 г, куриная грудка 150 г, салат', 'Творог 5% 180 г и йогурт'];
+function aiHtml() {
+  const a = st.ai;
+  const rows = a.rows.map((r, i) => {
+    const f = r.name ? findFood(r.name) : null;
+    const m = f ? macros(f, r.grams) : null;
+    return '<div class="fam-airow' + (r.on && f ? '' : ' off') + '"><button type="button" class="fam-chk" data-act="aichk" data-i="' + i + '" aria-label="Выбрать"' + (f ? '' : ' disabled') + '><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></button>' +
+      '<div style="flex:1;min-width:0"><div class="fam-name">' + E(f ? f.n : r.label) + '</div><div class="fam-macros">' + (f ? Math.round(m.k) + ' ккал · Б ' + n1(m.p) + ' · Ж ' + n1(m.f) + ' · У ' + n1(m.u) + ' · ' + Math.round(r.grams) + (r.p.drink ? ' мл' : ' г') + (r.ai ? ' · расчёт ИИ' : '') : 'не удалось рассчитать — уточните описание') + '</div></div>' +
+      (f ? '<div class="fam-mini"><button type="button" data-act="aistep" data-i="' + i + '" data-d="-1" aria-label="Меньше">−</button><span class="fam-gi"><input type="number" inputmode="decimal" min="1" step="any" data-gi="' + i + '" value="' + Math.round(r.grams) + '" aria-label="Количество"><em>' + (r.p.drink ? 'мл' : 'г') + '</em></span><button type="button" data-act="aistep" data-i="' + i + '" data-d="1" aria-label="Больше">+</button></div>' : '') + '</div>';
+  }).join('');
+  let tk = 0, tp = 0, tf = 0, tu = 0, n = 0;
+  a.rows.forEach(r => { const f = r.name && findFood(r.name); if (f && r.on) { const m = macros(f, r.grams); tk += m.k; tp += m.p; tf += m.f; tu += m.u; n++; } });
+  const sel = a.rows.filter(r => r.on && r.name && findFood(r.name)), allFav = sel.length > 0 && sel.every(r => isFav(r.name));
+  return '<div class="fam-sub"><button type="button" class="fam-back" data-act="back">← Назад</button><span class="fam-label">Поиск через ИИ</span></div>' +
+    
+    '<textarea class="fam-ta" id="fam-ai-text" maxlength="2000" placeholder="Опишите, что вы съели: например, овсянка с бананом и 2 яйца">' + E(a.text) + '</textarea>' +
+    '<div class="fam-pchips">' + EXAMPLES.map((t, i) => '<button type="button" class="fam-pchip" data-act="aiex" data-i="' + i + '">' + E(t) + '</button>').join('') + '</div>' +
+    '<button type="button" class="fam-primary" data-act="airun"' + (a.busy ? ' disabled' : '') + '>' + (a.busy ? 'Анализирую…' : 'Распознать') + '</button>' +
+    (a.busy ? '<div class="fam-load"><span class="fam-ring"></span>' + E(a.stage || 'ИИ разбирает описание…') + '</div>' : '') +
+    (a.err ? '<div class="fam-err">' + E(a.err) + '</div>' : '') +
+    (a.choices.length ? a.choices.map((c, ci) => '<div class="fam-note"><div style="margin-bottom:6px;font-weight:600">' + E(c.question) + '</div><div class="fam-chips" style="margin:0">' + c.options.map((o, oi) => '<button type="button" class="fam-chip" data-act="aichoice" data-c="' + ci + '" data-o="' + oi + '">' + E(o) + '</button>').join('') + '</div></div>').join('') : a.questions.length ? '<div class="fam-note">' + a.questions.map(E).join('<br>') + '</div>' : '') +
+    (a.rows.length ? '<div style="margin-top:12px">' + rows + '<div class="fam-total"><span>Итого</span><span><b>' + Math.round(tk) + ' ккал</b> · Б ' + n1(tp) + ' · Ж ' + n1(tf) + ' · У ' + n1(tu) + '</span></div>' +
+      '<div class="fam-dual"><button type="button" class="fam-primary" data-act="aiadd"' + (n ? '' : ' disabled') + '>Добавить приём пищи</button><button type="button" class="fam-favbtn' + (allFav ? ' on' : '') + '" data-act="aifavall"' + (n ? '' : ' disabled') + ' aria-label="Добавить в избранное">' + heartSvg(allFav) + '</button></div></div>' : '');
+}
+const STOP = new Set(['и', 'с', 'со', 'на', 'без', 'в', 'из', 'по']);
+function stem(w) {
+  w = norm(w);
+  for (let i = 0; i < 2; i++) if (w.length > 4) w = w.replace(/(ами|ями|ов|ев|ом|ем|ах|ях|ой|ый|ий|ая|ое|ые|ие|ую|ы|и|а|я|у|ю|е|о|ь)$/, '');
+  return w.slice(0, 5);
+}
+const tokKey = s => norm(s).replace(/\([^)]*\)/g, ' ').split(/[^а-яa-z0-9%]+/).filter(w => w && !STOP.has(w)).map(stem).sort().join(' ');
+/* Точный поиск: название (или название + приготовление) совпадает с позицией базы слово в слово. */
+function exactFind(label, prep) {
+  const keys = [tokKey(label)];
+  if (prep) keys.push(tokKey(label + ' ' + prep));
+  const all = allFoods();
+  for (const k of keys) { if (!k) continue; const hit = all.find(f => tokKey(f.n) === k); if (hit) return hit; }
+  return null;
+}
+const cap = t => { t = String(t || '').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
+function makeAiFood(it) {
+  const k0 = Number(it.kcal), p = Number(it.protein), f = Number(it.fat), u = Number(it.carbs);
+  if (![k0, p, f, u].every(Number.isFinite) || p + f + u > 101) return null;
+  const calc = 4 * p + 9 * f + 4 * u;
+  const k = calc > 0 && Math.abs(k0 - calc) > 0.35 * calc + 15 ? calc : k0;
+  const food = { n: cap(it.name), k: Math.round(k * 10) / 10, p: Math.round(p * 10) / 10, f: Math.round(f * 10) / 10, u: Math.round(u * 10) / 10, ai: 1 };
+  if (it.kind === 'drink' || it.kind === 'dish') food.kd = it.kind;
+  if (it.piece_g > 0 && it.piece_name) food.pc = { n: String(it.piece_name), g: Number(it.piece_g) };
+  return food;
+}
+async function apiPost(path, text, ctl, access) {
+  const api = typeof FOOD_API !== 'undefined' ? FOOD_API : 'https://food-pro-api.onrender.com';
+  const res = await fetch(api + path, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, access ? { Authorization: 'Bearer ' + access } : {}), body: JSON.stringify({ text }), signal: ctl.signal, credentials: 'omit', cache: 'no-store' });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error({ 401: 'Сервер требует пароль доступа.', 429: 'Слишком много запросов к ИИ. Подождите минуту.', 503: 'Сервер ещё не настроен.', 422: 'Сервер отклонил описание.', 502: 'ИИ не смог обработать запрос. Попробуйте позже.' }[res.status] || 'Ошибка сервера ' + res.status);
+  return data;
+}
+function setRowPortion(r, item) {
+  const food = findFood(r.name);
+  if (!food) return;
+  r.p = FP.profile(food);
+  const d = item ? FP.fromParsed(r.p, item) : { u: r.p.def.u, q: r.p.def.q };
+  r.unit = r.p.units.some(x => x.id === d.u) ? d.u : r.p.def.u; r.qty = d.q > 0 ? d.q : r.p.def.q;
+  r.grams = FP.grams(r.p, r.unit, r.qty);
+}
+async function runAi(keep) {
+  const a = st.ai;
+  const ta = $('#fam-ai-text'); if (ta) a.text = ta.value;
+  const tok = $('#fam-token'); if (tok && tok.value) { try { aiAccess = tok.value; } catch (e) {} }
+  if (a.text.trim().length < 2) { a.err = 'Опишите еду: минимум два символа.'; paint(); return; }
+  let access = ''; try { access = aiAccess; } catch (e) {}
+  if (keep !== true) { a.base = a.text.trim(); a.clar = []; }
+  const sendText = a.base + (a.clar.length ? '. Уточнение: ' + a.clar.join('; ') : '');
+  a.busy = true; a.stage = 'ИИ разбирает описание…'; a.err = ''; a.rows = []; a.questions = []; a.choices = []; paint();
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 120000);
+  try {
+    /* 1. разбор текста на позиции */
+    const data = await apiPost('/api/food/parse', sendText, ctl, access);
+    if (!data || !Array.isArray(data.items)) throw new Error('Сервер вернул неизвестный формат ответа.');
+    const items = data.items;
+    a.questions = Array.isArray(data.questions) ? data.questions : [];
+    a.choices = (Array.isArray(data.choices) ? data.choices : []).filter(c => c && c.question && Array.isArray(c.options) && c.options.length).map(c => ({ question: String(c.question), options: c.options.map(String).slice(0, 6) })).slice(0, 3);
+    /* 2. точный поиск по базе */
+    a.rows = items.map(it => {
+      const food = exactFind(it.name, it.preparation);
+      const r = { label: it.name, prep: it.preparation || '', it, name: food ? food.n : null, on: !!food, ai: false, grams: 100, qty: 100, unit: 'g', p: FP.profile({ n: it.name }) };
+      if (food) setRowPortion(r, it);
+      return r;
+    });
+    if (!a.rows.length) a.err = 'Продукты не найдены. Уточните описание.';
+    /* 3. нет в базе: считаем КБЖУ через ИИ и сохраняем как новое блюдо */
+    const missing = a.rows.filter(r => !r.name);
+    if (missing.length) {
+      a.stage = 'Нет в базе: ИИ рассчитывает КБЖУ…'; paint();
+      try {
+        const out = await apiPost('/api/food/lookup', missing.map(r => r.label + (r.prep ? '; ' + r.prep : '')).join('\n'), ctl, access);
+        const list = out && Array.isArray(out.items) ? out.items : [];
+        missing.forEach((r, i) => {
+          let it = list.length === missing.length ? list[i] : list.find(x => tokKey(x.name) === tokKey(r.label));
+          if (!it) return;
+          let food = makeAiFood(it);
+          if (!food) return;
+          const dup = exactFind(food.n, '') || exactFind(r.label, r.prep);
+          if (dup) food = dup;
+          else { aiFoods.push(food); saveAiFoods(); }
+          r.name = food.n; r.on = true; r.ai = !!food.ai;
+          setRowPortion(r, r.it);
+        });
+        if (missing.some(r => !r.name)) a.err = 'Не удалось рассчитать: ' + missing.filter(r => !r.name).map(r => r.label).join(', ') + '.';
+      } catch (e) {
+        a.err = e.name === 'AbortError' ? 'ИИ не ответил вовремя.' : 'Не удалось рассчитать КБЖУ через ИИ: ' + (e instanceof TypeError ? 'нет соединения с сервером.' : e.message);
+      }
+    }
+  } catch (e) {
+    a.err = e.name === 'AbortError' ? 'Сервер не ответил за 2 минуты.' : e instanceof TypeError ? 'Нет соединения с сервером.' : e.message;
+  } finally { clearTimeout(timer); a.busy = false; paint(); }
+}
+
+/* ----- photo / barcode ----- */
+function photoHtml() {
+  return '<div class="fam-sub"><button type="button" class="fam-back" data-act="back">← Назад</button><span class="fam-label">Сфотографируйте тарелку</span></div>' +
+    '<div class="fam-vf"><video id="fam-video" playsinline muted hidden></video><i></i><i></i><i></i><i></i><div class="fam-vf-msg" id="fam-vf-msg"><b>Наведите камеру на тарелку</b>Или загрузите фото из галереи</div></div>' +
+    '<div class="fam-two"><button type="button" class="fam-primary" data-act="snap">Сделать снимок</button><button type="button" class="fam-ghost" data-act="gallery">Из галереи</button></div>' +
+    '<input type="file" id="fam-file" accept="image/*" hidden>';
+}
+function barcodeHtml() {
+  return '<div class="fam-sub"><button type="button" class="fam-back" data-act="back">← Назад</button><span class="fam-label">Штрихкод</span></div>' +
+    '<div class="fam-vf"><video id="fam-video" playsinline muted hidden></video><i></i><i></i><i></i><i></i><div class="laser"></div><div class="fam-vf-msg" id="fam-vf-msg"><b>Наведите на штрихкод</b>EAN-13 · EAN-8 · UPC</div></div>' +
+    '<div class="fam-two" style="margin-bottom:10px"><button type="button" class="fam-ghost" data-act="bcphoto">Фото штрихкода</button><button type="button" class="fam-ghost" data-act="bctorch" id="fam-torch" hidden>Фонарик</button></div><input type="file" id="fam-bc-file" accept="image/*" hidden>' +
+    '<label class="fam-label" for="fam-bc-manual">Или введите цифры вручную</label><div class="fam-two" style="grid-template-columns:1fr auto;margin-top:6px"><input class="fam-text" style="margin:0" id="fam-bc-manual" type="text" inputmode="numeric" maxlength="14" placeholder="4607148900000"><button type="button" class="fam-primary" style="width:auto;padding:0 18px" data-act="bcfind"' + (st.bc.busy ? ' disabled' : '') + '>' + (st.bc.busy ? '…' : 'Найти') + '</button></div>' +
+    (st.bc.msg ? '<div class="fam-note">' + E(st.bc.msg) + '</div>' : '');
+}
+function stopCamera() {
+  clearInterval(st.timer); st.timer = null;
+  if (st.stream) { st.stream.getTracks().forEach(t => t.stop()); st.stream = null; }
+}
+let zxLoading = null;
+function loadZxing() {
+  if (window.ZXing) return Promise.resolve(window.ZXing);
+  if (zxLoading) return zxLoading;
+  zxLoading = new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = 'vendor/zxing-library.min.js?v=1';
+    sc.onload = () => window.ZXing ? res(window.ZXing) : rej(new Error('zx')); sc.onerror = () => { zxLoading = null; rej(new Error('zx')); };
+    document.head.appendChild(sc);
+  });
+  return zxLoading;
+}
+function zxReader(Z) {
+  const hints = new Map();
+  hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E, Z.BarcodeFormat.CODE_128]);
+  hints.set(Z.DecodeHintType.TRY_HARDER, true);
+  const r = new Z.MultiFormatReader(); r.setHints(hints);
+  return r;
+}
+function zxDecode(Z, reader, canvas) {
+  try {
+    const src = new Z.HTMLCanvasElementLuminanceSource(canvas), bmp = new Z.BinaryBitmap(new Z.HybridBinarizer(src));
+    return reader.decodeWithState(bmp).getText();
+  } catch (e) { return null; }
+}
+const bcOk = c => /^\d{8}$|^\d{12,14}$/.test(c);
+async function startCamera(scan) {
+  stopCamera();
+  const v = $('#fam-video'), msg = $('#fam-vf-msg');
+  if (!v || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (msg) msg.innerHTML = '<b>Камера недоступна</b>' + (scan ? 'Сфотографируйте штрихкод или введите цифры вручную' : 'Загрузите фото из галереи');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: scan ? { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } : { facingMode: { ideal: 'environment' } }, audio: false });
+    if (!dlg.open || (st.view !== 'photo' && st.view !== 'barcode')) { stream.getTracks().forEach(t => t.stop()); return; }
+    st.stream = stream; v.srcObject = stream; v.hidden = false; await v.play().catch(() => {});
+    if (msg) msg.style.display = 'none';
+    if (!scan) return;
+    const track = stream.getVideoTracks()[0];
+    try { const caps = track.getCapabilities ? track.getCapabilities() : {}; if (caps.focusMode && caps.focusMode.includes('continuous')) await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}); const tb = $('#fam-torch'); if (tb && caps.torch) tb.hidden = false; } catch (e) {}
+    let detector = null;
+    if ('BarcodeDetector' in window) {
+      try { const fm = await BarcodeDetector.getSupportedFormats(); if (fm.includes('ean_13')) detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] }); } catch (e) {}
+    }
+    const found = code => { if (!bcOk(code)) return false; clearInterval(st.timer); st.timer = null; try { navigator.vibrate && navigator.vibrate(60); } catch (e) {} lookupBarcode(code); return true; };
+    if (detector) {
+      st.timer = setInterval(async () => {
+        if (!v.videoWidth || st.busyScan) return; st.busyScan = true;
+        try { const r = await detector.detect(v); if (r[0] && r[0].rawValue) found(r[0].rawValue); } catch (e) {} finally { st.busyScan = false; }
+      }, 300);
+    } else {
+      const Z = await loadZxing();
+      if (!dlg.open || st.view !== 'barcode' || st.stream !== stream) return;
+      const reader = zxReader(Z), cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true });
+      st.timer = setInterval(() => {
+        if (!v.videoWidth || st.busyScan) return; st.busyScan = true;
+        try {
+          const vw = v.videoWidth, vh = v.videoHeight, cw = Math.round(vw * 0.9), ch = Math.round(vh * 0.5), sx = Math.round((vw - cw) / 2), sy = Math.round((vh - ch) / 2), k = Math.min(1, 960 / cw);
+          cv.width = Math.round(cw * k); cv.height = Math.round(ch * k);
+          ctx.drawImage(v, sx, sy, cw, ch, 0, 0, cv.width, cv.height);
+          const code = zxDecode(Z, reader, cv); if (code) found(code);
+        } finally { st.busyScan = false; }
+      }, 140);
+    }
+  } catch (e) {
+    if (msg) { msg.style.display = ''; msg.innerHTML = e && e.message === 'zx' ? '<b>Сканер не загрузился</b>Сфотографируйте штрихкод или введите цифры вручную' : '<b>Нет доступа к камере</b>' + (scan ? 'Сфотографируйте штрихкод или введите цифры вручную' : 'Загрузите фото из галереи'); }
+  }
+}
+async function scanBarcodeFile(file) {
+  st.bc.busy = true; st.bc.msg = 'Читаю штрихкод…'; paint();
+  try {
+    const Z = await loadZxing(), url = URL.createObjectURL(file), img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    const reader = zxReader(Z); let code = null;
+    for (const k of [1, 0.6, 0.4]) {
+      const sc = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)) * k, cv = document.createElement('canvas');
+      cv.width = Math.max(40, Math.round(img.naturalWidth * sc)); cv.height = Math.max(40, Math.round(img.naturalHeight * sc));
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      code = zxDecode(Z, reader, cv); if (code && bcOk(code)) break; code = null;
+    }
+    URL.revokeObjectURL(url);
+    st.bc.busy = false;
+    if (code) { lookupBarcode(code); return; }
+    st.bc.msg = 'Штрихкод на фото не распознан. Снимите крупнее и ровнее или введите цифры вручную.';
+  } catch (e) { st.bc.busy = false; st.bc.msg = 'Не удалось прочитать фото. Введите цифры вручную.'; }
+  if (st.view === 'barcode') paint();
+}
+function snap() {
+  const v = $('#fam-video');
+  if (!v || !v.videoWidth) { const f = $('#fam-file'); if (f) { f.onchange = () => { if (f.files && f.files[0]) sendPhoto(f.files[0]); }; f.click(); } return; }
+  const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);
+  c.toBlob(b => { if (b) sendPhoto(new File([b], 'meal.jpg', { type: 'image/jpeg' })); }, 'image/jpeg', 0.9);
+}
+async function sendPhoto(file) {
+  if (typeof onPhoto !== 'function' || typeof openEstimate !== 'function') { say('Распознавание по фото сейчас недоступно'); return; }
+  if (typeof ME !== 'undefined' && ME.busy) { say('Дождитесь завершения текущего расчёта'); return; }
+  const input = document.createElement('input'); input.type = 'file';
+  try { const dt = new DataTransfer(); dt.items.add(file); input.files = dt.files; } catch (e) { say('Не удалось передать фото'); return; }
+  const meal = st.meal, date = st.date;
+  stopCamera(); dlg.close();
+  try { Object.assign(ME, { date, meal, text: '', sourceText: '', dishes: [], questions: [], error: '', demo: false, confirmed: false }); } catch (e) {}
+  openEstimate(meal);
+  try { await onPhoto(input); } catch (e) { say('Не удалось распознать фото'); }
+}
+function parseNum(v) { const n = Number(v); return Number.isFinite(n) ? n : null; }
+function packOf(q) {
+  const m = /([\d.,]+)\s*(кг|kg|гр|г|g|мл|ml|л|l)(?![а-яa-z])/i.exec(String(q || ''));
+  if (!m) return null;
+  const n = parseFloat(m[1].replace(',', '.')), u = m[2].toLowerCase();
+  if (!(n > 0)) return null;
+  const liquid = /^(мл|ml|л|l)$/.test(u), mult = /^(кг|kg|л|l)$/.test(u) ? 1000 : 1;
+  return { g: n * mult, liquid };
+}
+function offToFood(code, p) {
+  const nu = p.nutriments || {};
+  let k = parseNum(nu['energy-kcal_100g']);
+  if (k == null) { const kj = parseNum(nu['energy-kj_100g']) != null ? parseNum(nu['energy-kj_100g']) : parseNum(nu['energy_100g']); if (kj != null) k = kj / 4.184; }
+  const pr = parseNum(nu.proteins_100g), f = parseNum(nu.fat_100g), u = parseNum(nu.carbohydrates_100g);
+  const name = String(p.product_name_ru || p.product_name || p.generic_name_ru || p.generic_name || '').trim();
+  if (!name || k == null || (pr == null && f == null && u == null)) return null;
+  const brand = String(p.brands || '').split(',')[0].trim();
+  const food = { n: name, k: Math.round(k * 10) / 10, p: pr || 0, f: f || 0, u: u || 0, bc: code, ext: 1, brand };
+  const pk = packOf(p.quantity), sv = parseNum(p.serving_quantity);
+  if (pk) { food.pk = pk.g; if (pk.liquid) food.kd = 'drink'; }
+  if (sv > 0) food.pc = { n: 'порция', g: sv };
+  return food;
+}
+function rememberExt(food) {
+  const same = allFoods().find(x => String(x.bc || '') === food.bc);
+  if (same) return same;
+  let n = food.n;
+  if (allFoods().some(x => x.n === n)) n = food.n + ' (' + (food.brand || food.bc.slice(-4)) + ')';
+  const saved = Object.assign({}, food, { n });
+  delete saved.brand;
+  aiFoods.push(saved); saveAiFoods();
+  return saved;
+}
+async function lookupBarcode(raw) {
+  const code = String(raw || '').replace(/\D/g, '');
+  if (code.length < 8 || code.length > 14) { st.bc.msg = 'Штрихкод — от 8 до 14 цифр.'; paint(); return; }
+  stopCamera(); st.bc.busy = true; st.bc.msg = 'Ищу продукт…'; paint();
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 10000);
+  try {
+    const norm13 = c => c.replace(/^0+/, '');
+    const found = allFoods().find(f => f.bc && norm13(String(f.bc)) === norm13(code)) || foods().find(f => String(f.barcode || '') === code);
+    if (found) { st.bc.busy = false; st.bc.msg = ''; openPortion(found.n, 'barcode'); return; }
+    const res = await fetch('https://world.openfoodfacts.org/api/v2/product/' + code + '.json?fields=product_name,product_name_ru,generic_name,generic_name_ru,brands,quantity,serving_quantity,nutriments', { signal: ctl.signal });
+    const data = await res.json();
+    const food = data && data.status !== 0 && data.product ? offToFood(code, data.product) : null;
+    if (!food) throw new Error('nf');
+    const saved = rememberExt(food);
+    st.bc.busy = false; st.bc.msg = '';
+    openPortion(saved.n, 'barcode');
+  } catch (e) {
+    st.bc.busy = false; st.bc.msg = e.message === 'nf' ? 'Продукта ' + code + ' нет в базе или в ней нет КБЖУ. Введите название в поиске: ИИ рассчитает КБЖУ.' : 'Не удалось выполнить поиск. Проверьте соединение.';
+    if (st.view === 'barcode') { paint(); }
+  } finally { clearTimeout(timer); }
+}
+
+/* ----- catalog ----- */
+function catalogHtml() {
+  const all = allFoods(), q = norm(st.q.trim());
+  const counts = {}; all.forEach(f => { const c = catOf(f); counts[c] = (counts[c] || 0) + 1; });
+  const cats = ['Все', 'Избранное'].concat(Object.keys(counts).sort((a, b) => counts[b] - counts[a]));
+  let list = all;
+  if (st.cat === 'Избранное') list = favs; else if (st.cat !== 'Все') list = all.filter(f => catOf(f) === st.cat);
+  if (q) list = list.filter(f => norm(f.n).includes(q));
+  const shown = list.slice(0, 120);
+  return '<div class="fam-sub"><button type="button" class="fam-back" data-act="back">← Назад</button><span class="fam-label">' + list.length + ' позиций</span></div>' +
+    '<div class="fam-cats">' + cats.map(c => '<button type="button" class="fam-chip' + (c === st.cat ? ' on' : '') + '" data-act="cat" data-cat="' + E(c) + '">' + E(c) + '</button>').join('') + '</div>' +
+    (shown.length ? '<div class="fam-list">' + shown.map(f => row(f, { plus: true, q: st.q.trim() })).join('') + '</div>' : '<div class="fam-empty">Ничего не найдено.</div>');
+}
+
+/* ----- saving ----- */
+function commit(items, keepOpen, message) {
+  const list = items.filter(i => i.food && i.grams > 0);
+  if (!list.length) return false;
+  const time = new Date().toTimeString().slice(0, 5), r = n => Math.round(n * 10) / 10;
+  const added = list.map(({ food, grams }) => { const m = grams / 100; return { id: crypto.randomUUID(), date: st.date, time, meal: st.meal, name: food.n, g: r(grams), k: r(food.k * m), p: r(food.p * m), f: r(food.f * m), c: r(food.u * m), thumb: '' }; });
+  const next = { ...S, entries: [...S.entries, ...added] };
+  try { localStorage.setItem('nt1', JSON.stringify(next)); } catch (e) { say('Не удалось сохранить. Освободите память браузера.'); return false; }
+  S = next;
+  if (!keepOpen) { stopCamera(); dlg.close(); }
+  day = st.date; tab = 'diary';
+  try { render(); } catch (e) {}
+  say(message || (added.length > 1 ? 'Записано позиций: ' + added.length : added[0].name + ' · ' + (list[0].label ? list[0].label + ' (' + added[0].g + ' г)' : added[0].g + ' г') + ' → ' + st.meal));
+  return true;
+}
+
+/* ----- events ----- */
+function setView(v) {
+  if (st.view === 'photo' || st.view === 'barcode') stopCamera();
+  st.view = v; paint();
+}
+function onInput(e) {
+  const t = e.target;
+  if (t.id === 'fam-input') {
+    st.q = t.value;
+    if (st.view !== 'search' && st.view !== 'catalog') { stopCamera(); st.view = 'search'; }
+    paint();
+  } else if (t.id === 'fam-g' && st.sel) {
+    const q = Number(String(t.value).replace(',', '.'));
+    setQty(st.sel, Number.isFinite(q) ? q : 0); updatePortion(true);
+  } else if (t.id === 'fam-ai-text') st.ai.text = t.value;
+}
+function onClick(e) {
+  if (e.target === dlg) { dlg.close(); return; }
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.dataset.act, key = el.dataset.key;
+  if (act === 'close') dlg.close();
+  else if (act === 'clear') { st.q = ''; $('#fam-input').value = ''; if (st.view === 'portion') st.view = 'search'; paint(); $('#fam-input').focus(); }
+  else if (act === 'mode') {
+    const m = el.dataset.mode;
+    if (st.view === m) setView('search');
+    else { if (st.view === 'photo' || st.view === 'barcode') stopCamera(); st.view = m; if (m === 'barcode') st.bc.msg = ''; paint(); }
+  }
+  else if (act === 'back') { const from = st.view === 'portion' ? (st.sel && st.sel.from) || 'search' : 'search'; setView(from); }
+  else if (act === 'fav') { e.stopPropagation(); toggleFav(key); }
+  else if (act === 'quick') { e.stopPropagation(); const f = findFood(key); if (f) { const p = FP.profile(f); commit([{ food: f, grams: FP.grams(p, p.def.u, p.def.q), label: FP.label(p, p.def.u, p.def.q) }], true); } }
+  else if (act === 'pick') openPortion(key, st.view === 'portion' ? 'search' : st.view);
+  else if (act === 'gstep' && st.sel) { const x = FP.unitOf(st.sel.p, st.sel.unit); setQty(st.sel, Math.max(x.min, st.sel.qty + Number(el.dataset.d) * x.step)); updatePortion(); }
+  else if (act === 'gset' && st.sel) { setQty(st.sel, Number(el.dataset.q)); updatePortion(); }
+  else if (act === 'gunit' && st.sel) {
+    const x = FP.unitOf(st.sel.p, el.dataset.u), g = st.sel.grams;
+    st.sel.unit = x.id;
+    setQty(st.sel, x.base ? FP.round(g / x.g, 0) : Math.max(x.min, FP.round(g / x.g / x.step, 0) * x.step));
+    updatePortion();
+  }
+  else if (act === 'add' && st.sel) { const f = findFood(st.sel.name); if (f) commit([{ food: f, grams: st.sel.grams, label: FP.label(st.sel.p, st.sel.unit, st.sel.qty) }], false); }
+  else if (act === 'aifrom') { st.ai.text = st.q.trim(); st.ai.rows = []; st.ai.err = ''; st.ai.questions = []; st.ai.choices = []; setView('ai'); setTimeout(runAi, 0); }
+  else if (act === 'aiex') { st.ai.text = EXAMPLES[Number(el.dataset.i)]; const ta = $('#fam-ai-text'); if (ta) ta.value = st.ai.text; }
+  else if (act === 'airun') runAi();
+  else if (act === 'aichoice') { const c = st.ai.choices[Number(el.dataset.c)], o = c && c.options[Number(el.dataset.o)]; if (c && o) { st.ai.clar.push(c.question.replace(/\?$/, '') + ': ' + o); runAi(true); } }
+  else if (act === 'aichk') { const r = st.ai.rows[Number(el.dataset.i)]; if (r && r.name) { r.on = !r.on; const ta = $('#fam-ai-text'); if (ta) st.ai.text = ta.value; paint(); } }
+  else if (act === 'aistep') { const r = st.ai.rows[Number(el.dataset.i)]; if (r && r.p) { const st0 = r.grams < 50 ? 5 : r.grams < 300 ? 10 : 25; r.grams = Math.max(5, Math.min(5000, Math.round((r.grams + Number(el.dataset.d) * st0) / 5) * 5)); const ta = $('#fam-ai-text'); if (ta) st.ai.text = ta.value; paint(); } }
+  else if (act === 'aifavall') { const sel = st.ai.rows.filter(r => r.on && r.name && findFood(r.name)); if (sel.length) { const all = sel.every(r => isFav(r.name)); sel.forEach(r => { if (all === isFav(r.name)) toggleFav(r.name); }); const ta = $('#fam-ai-text'); if (ta) st.ai.text = ta.value; paint(); } }
+  else if (act === 'aiadd') { if (commit(st.ai.rows.filter(r => r.on && r.name).map(r => ({ food: findFood(r.name), grams: r.grams, label: Math.round(r.grams) + (r.p.drink ? ' мл' : ' г') })), false)) { st.ai.rows = []; st.ai.text = ''; } }
+  else if (act === 'snap') snap();
+  else if (act === 'gallery') { const f = $('#fam-file'); if (f) { f.onchange = () => { if (f.files && f.files[0]) sendPhoto(f.files[0]); }; f.click(); } }
+  else if (act === 'bcphoto') { const f = $('#fam-bc-file'); if (f) { f.onchange = () => { if (f.files && f.files[0]) scanBarcodeFile(f.files[0]); f.value = ''; }; f.click(); } }
+  else if (act === 'bctorch') { const tr = st.stream && st.stream.getVideoTracks()[0]; if (tr) { st.torch = !st.torch; tr.applyConstraints({ advanced: [{ torch: st.torch }] }).catch(() => {}); el.classList.toggle('on', st.torch); } }
+  else if (act === 'bcfind') lookupBarcode(($('#fam-bc-manual') || {}).value);
+  else if (act === 'cat') { st.cat = el.dataset.cat; paint(); }
+}
+
+window.foodOpenMealWindow = function (meal) {
+  if (!MEALS.includes(meal)) return;
+  ensure();
+  st.meal = meal;
+  try { st.date = (typeof tab !== 'undefined' && tab === 'diary' && day) ? day : todayStr(); } catch (e) { st.date = todayStr(); }
+  st.q = ''; st.view = 'search'; st.sel = null; st.bc = { busy: false, msg: '' };
+  $('#fam-input').value = '';
+  paint();
+  if (!dlg.open) dlg.showModal();
+  requestAnimationFrame(() => { try { $('#fam-input').focus({ preventScroll: true }); } catch (e) {} });
+};
+window.foodOpenEstimateWindow = openEstimate;
+})();
