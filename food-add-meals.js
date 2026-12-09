@@ -259,6 +259,37 @@ document.addEventListener('click', e => {
   clearInterval(keep2T);
   keep2T = setInterval(() => { if (!keep2 || Date.now() > keep2.until) { clearInterval(keep2T); return; } keepSub(); }, 30);
 }, true);
+/* Ряд кухонь и любые другие горизонтальные ряды кнопок (кроме первого ряда и ряда групп продуктов): при нажатии на кнопку («Европейская») запоминаем прокрутку и 1,2 с её держим */
+let keep3 = null, keep3T = 0;
+function scrollers() {
+  const d = document.getElementById('food-add-dialog');
+  if (!d) return [];
+  const mb = mainBar();
+  const set = new Set();
+  d.querySelectorAll('button').forEach(b => {
+    if (b.closest('.fam-list') || b.closest('.fam-dock') || b.closest('.fam-head') || b.closest('.fam-mealmenu')) return;
+    const p = b.parentElement;
+    if (p && p !== d) set.add(p);
+  });
+  return Array.from(set).filter(el => {
+    if (el === mb || el.classList.contains('fs-row') || el.classList.contains('fam-work') || el.classList.contains('fam-list')) return false;
+    const ox = getComputedStyle(el).overflowX;
+    return ox === 'auto' || ox === 'scroll';
+  });
+}
+function keepAll() {
+  if (!keep3 || Date.now() > keep3.until) return;
+  const cur = scrollers();
+  if (cur.length !== keep3.vals.length) return;
+  cur.forEach((el, i) => { if (Math.abs(el.scrollLeft - keep3.vals[i]) > 1) el.scrollLeft = keep3.vals[i]; });
+}
+document.addEventListener('click', e => {
+  const b = e.target && e.target.closest ? e.target.closest('#food-add-dialog button') : null;
+  if (!b || b.closest('.fam-list') || b.closest('.fam-dock') || b.closest('.fam-head') || b.closest('.fam-mealmenu')) return;
+  keep3 = { vals: scrollers().map(el => el.scrollLeft), until: Date.now() + 1200 };
+  clearInterval(keep3T);
+  keep3T = setInterval(() => { if (!keep3 || Date.now() > keep3.until) { clearInterval(keep3T); return; } keepAll(); }, 40);
+}, true);
 const origScrollTo = Element.prototype.scrollTo;
 Element.prototype.scrollTo = function () {
   if (keep && Date.now() < keep.until && this.classList && this.classList.contains('fam-cats') && !this.classList.contains('fs-row') && this.closest && this.closest('#food-add-dialog')) {
@@ -267,7 +298,16 @@ Element.prototype.scrollTo = function () {
   if (keep2 && Date.now() < keep2.until && this.classList && this.classList.contains('fs-row') && this.closest && this.closest('#food-add-dialog')) {
     return origScrollTo.call(this, { left: keep2.left, top: 0, behavior: 'auto' });
   }
+  if (keep3 && Date.now() < keep3.until && this.closest && this.closest('#food-add-dialog')) {
+    const i = scrollers().indexOf(this);
+    if (i >= 0 && keep3.vals[i] != null) return origScrollTo.call(this, { left: keep3.vals[i], top: 0, behavior: 'auto' });
+  }
   return origScrollTo.apply(this, arguments);
+};
+const origSIV = Element.prototype.scrollIntoView;
+Element.prototype.scrollIntoView = function () {
+  if (keep3 && Date.now() < keep3.until && this.closest && this.closest('#food-add-dialog .fam-cats, #food-add-dialog .fs-compact')) return;
+  return origSIV.apply(this, arguments);
 };
 /* Ряд кухонь («Любая кухня» …) скрыт, пока выбрано «Все»; появляется после выбора категории первого уровня */
 function gateSecond() {
@@ -315,7 +355,7 @@ function catalogTweaks() {
   cnt.style.display = '';
 }
 let rafT = 0;
-const schedT = () => { if (rafT) return; rafT = requestAnimationFrame(() => { rafT = 0; try { keepBar(); keepSub(); decorateTitle(); hideOldGroups(); iconAll(); gateSecond(); catalogTweaks(); } catch (e) {} }); };
+const schedT = () => { if (rafT) return; rafT = requestAnimationFrame(() => { rafT = 0; try { keepBar(); keepSub(); keepAll(); decorateTitle(); hideOldGroups(); iconAll(); gateSecond(); catalogTweaks(); } catch (e) {} }); };
 new MutationObserver(schedT).observe(document.body, { childList: true, subtree: true });
 
 function closeMenu() { document.querySelectorAll('#food-add-dialog .fam-mealmenu').forEach(x => x.remove()); }
