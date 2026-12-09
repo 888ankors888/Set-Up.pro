@@ -1,0 +1,28 @@
+name: Set cuisines
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  set:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Set cuisines
+        run: |
+          mkdir -p tools/out
+          node tools/set_cx.js > tools/out/set_cx_log.txt 2>&1 || echo "SET CX FAILED, exit code $?" >> tools/out/set_cx_log.txt
+      - name: Commit result
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -u
+          git add -f tools/out
+          git commit -m "Каталог: расставлена кухня у блюд" || echo "nothing to commit"
+          git push
