@@ -1,0 +1,54 @@
+Строк: 53
+design/setup-ui.js:961: const items = notches.slice().sort((a, b) => a.cx - b.cx);
+design/setup-ui.js:971: const curve = `C ${n.ls + n.a} 0, ${n.cx - BOWL_TIGHT} ${BOWL_DEPTH}, ${n.cx} ${BOWL_DEPTH} C ${n.cx + BOWL_TIGHT} ${BOWL_DEPTH}, ${n.rs - n.a} 0, ${n.rs} 0`;
+food-add-modal.js:22: const st = { meal: 'Завтрак', date: '', view: 'search', q: '', cat: 'Все', sel: null, ext: null, stream: null, timer: null,
+food-add-modal.js:38: else favs.push({ n: food.n, k: food.k, p: food.p, f: food.f, u: food.u, kd: food.kd, pc: food.pc, ai: food.ai });
+food-add-modal.js:44: function kindOf(f) { return f.dish || f.kd === 'dish' || f.kind === 'dish' || f.type === 'dish' || f.kind === 'Блюдо' ? 'Блюдо' : 'Продукт'; }
+food-add-modal.js:46: const c = f.cat || f.category || f.t;
+food-add-modal.js:400: if (it.kind === 'drink' || it.kind === 'dish') food.kd = it.kind;
+food-add-modal.js:401: if (it.piece_g > 0 && it.piece_name) food.pc = { n: String(it.piece_name), g: Number(it.piece_g) };
+food-add-modal.js:614: if (pk) { food.pk = pk.g; if (pk.liquid) food.kd = 'drink'; }
+food-add-modal.js:615: if (sv > 0) food.pc = { n: 'порция', g: sv };
+food-add-modal.js:656: if (st.cat === 'Избранное') list = favs; else if (st.cat !== 'Все') list = all.filter(f => catOf(f) === st.cat);
+food-add-modal.js:660: '<div class="fam-cats">' + cats.map(c => '<button type="button" class="fam-chip' + (c === st.cat ? ' on' : '') + '" data-act="cat" data-cat="' + E(c) + '">' + E(c) + '</button>').join('') + '</div>' +
+food-add-modal.js:734: else if (act === 'cat') { st.cat = el.dataset.cat; paint(); }
+food-alt-search.js:224: { key: 'солянк', n: 'Солянка мясная сборная', k: 75, p: 5.5, f: 5, u: 2.5, cat: 'Супы', kd: 'dish', pc: { n: 'порция', g: 300 } },
+food-alt-search.js:225: { key: 'солянк', n: 'Солянка рыбная', k: 58, p: 6, f: 2.8, u: 2, cat: 'Супы', kd: 'dish', pc: { n: 'порция', g: 300 } },
+food-alt-search.js:226: { key: 'солянк', n: 'Солянка грибная', k: 48, p: 1.8, f: 2.6, u: 4.2, cat: 'Супы', kd: 'dish', pc: { n: 'порция', g: 300 } },
+food-alt-search.js:227: { key: 'рамен', n: 'Рамен с курицей', k: 95, p: 6.5, f: 3.2, u: 10.5, cat: 'Супы', kd: 'dish', pc: { n: 'порция', g: 450 } },
+food-alt-search.js:228: { key: 'рамен', n: 'Рамен со свининой', k: 115, p: 6, f: 5.5, u: 10.5, cat: 'Супы', kd: 'dish', pc: { n: 'порция', g: 450 } },
+food-alt-search.js:229: { key: 'рамен', n: 'Рамен с говядиной', k: 105, p: 6.5, f: 4.5, u: 10.5, cat: 'Супы', kd: 'dish', pc: { n: 'порция', g: 450 } }
+food-alt-search.js:235: const have = k => arr.some(f => f && lc(f.n).includes(k) && !f.__extra);
+food-alt-search.js:240: const item = Object.assign({}, e); delete item.key; item.__extra = true;
+food-categories-ui.js:55: for (const f of arr) { const c = f && (f.cat || f.category || f.t); if (typeof c === 'string') { const k = norm(c); m[k] = (m[k] || 0) + 1; } }
+food-meal-info.js:4: а три блюда подбираются под ОСТАТОК (при остатке < 40 ккал блюда не предлагаются). Средняя порция: FD[].pc.g, иначе 250 г.
+food-meal-info.js:75: const isDish = f => f.dish || f.kd === 'dish' || f.kind === 'dish' || f.type === 'dish' || f.kind === 'Блюдо';
+food-meal-info.js:77: const g = Number(f.pc && f.pc.g) || 250, m = g / 100;
+food-meal-info.js:80: const cat = String(f.cat || f.category || '').toLowerCase();
+food-meal-plan.js:57: else { const f = findFood(n); if (!f) return false; a.push({ n: f.n, k: f.k, p: f.p, f: f.f, u: f.u, kd: f.kd, pc: f.pc, ai: f.ai }); }
+food-meal-plan.js:155: return f ? itemFrom(f, (f.pc && f.pc.g) || 100) : null;
+food-portions.js:10: pc: ['шт.', 'шт.', 'шт.'], g: ['г', 'г', 'г'], ml: ['мл', 'мл', 'мл'],
+food-portions.js:19: const u = (id, g, extra) => Object.assign({ id, f: FORMS[id] || FORMS.pc, g, step: g >= 100 || id === 'tbsp' || id === 'tsp' ? 0.5 : 1, min: 0.5, max: 50 }, extra || {});
+food-portions.js:108: if (food && food.kd === 'drink') return drink([u('glass', 200)], ['glass', 1]);
+food-portions.js:109: if (food && food.kd === 'dish') return serv(250);
+food-portions.js:117: if (!spec && food && food.pc && food.pc.g > 0) {
+food-portions.js:118: const nm = norm(food.pc.n);
+food-portions.js:120: spec = S([u(id, food.pc.g)], [id, 1]);
+food-portions.js:121: if (food.kd === 'drink') spec.drink = true;
+food-portions.js:124: const drinkSpec = !!spec.drink || (food && food.kd === 'drink');
+food-portions.js:126: if (food && (food.ai || food.ext) && food.pc && food.pc.g > 0 && !spec.drink) {
+food-portions.js:127: const nm = norm(food.pc.n), hid = /ст\.?\s*л|столов/.test(nm) ? 'tbsp' : /ч\.?\s*л|чайн/.test(nm) ? 'tsp' : /ломт/.test(nm) ? 'slice' : /кус/.test(nm) ? 'piece' : /порц/.test(nm) ? 'serv' : /горст/.test(nm) ? 'handful' : 'pc';
+food-portions.js:128: if (!units.some(x => x.id === hid)) units.push(u(hid, food.pc.g));
+food-scroll-new.js:54: a.push({ n: base.n, k: base.k, p: base.p, f: base.f, u: base.u, kd: base.kd, pc: base.pc, ai: base.ai });
+food-share.js:88: else { const f = findFood(n); if (!f) return false; a.push({ n: f.n, k: f.k, p: f.p, f: f.f, u: f.u, kd: f.kd, pc: f.pc, ai: f.ai }); }
+food-suggest.js:136: else if (mode === 'post' && x.pc >= .25) bits.push('белок после нагрузки');
+push-client.js:49: css.textContent = '#pc-banner{margin:8px 12px 0;padding:10px 12px;border-radius:16px;border:1px solid rgba(255,138,42,.5);background:rgba(255,138,42,.12);color:#ffd9b8;font:600 13px/1.35 system-ui,-apple-system,sans-serif;display:flex;gap:1…
+sport-hub.js:929: const cat = ui.cat || 'strength', g = ui.cg || 'all';
+sport-hub.js:1376: case 'catset': ui.cat = v; ui.cg = 'all'; paint(true); break;
+sport-hub.js:1436: const ss = kd === 's' ? sess : dSess(hub().workouts.find(z => z.id === kw));
+sport-hub.js:1442: if (kd === 'd') { const h0 = hub(), w0 = h0.workouts.find(z => z.id === kw);
+sport-sections.js:237: if (old && old.dataset.cat !== cat) old.remove();
+sports/sport-nonstrength-ui.js:191: const cat = box.dataset.cat, C = window.SportCatalog;
+sports/sport-nonstrength-ui.js:212: if (old && old.dataset.cat === cat) return;
+sports/sport-nonstrength-ui.js:218: box.dataset.cat = cat;
+sports/sport-nonstrength-ui.js:264: const cat = box.dataset.cat, C = window.SportCatalog;

@@ -1,0 +1,22 @@
+Строк: 21
+food-add-meals.js:13: if (!document.getElementById('food-catalog-extra-js')) { const s = document.createElement('script'); s.id = 'food-catalog-extra-js'; s.src = 'food-catalog-extra.js?v=1'; document.head.appendChild(s); }
+food-add-meals.js:14: if (!document.getElementById('food-catalog-cuisines-js')) { const s = document.createElement('script'); s.id = 'food-catalog-cuisines-js'; s.src = 'food-catalog-cuisines.js?v=1'; document.head.appendChild(s); }
+food-add-meals.js:15: if (!document.getElementById('food-catalog-uzbek-js')) { const s = document.createElement('script'); s.id = 'food-catalog-uzbek-js'; s.src = 'food-catalog-uzbek.js?v=1'; document.head.appendChild(s); }
+food-catalog-cuisines.js:4: if (window.__foodCatalogCuisines) return;
+food-catalog-cuisines.js:5: window.__foodCatalogCuisines = true;
+food-catalog-cuisines.js:439: window.FOOD_CATALOG_CUISINES = OUT;
+food-catalog-cuisines.js:447: window.FOOD_CATALOG_CUISINES_ADDED = added;
+food-catalog-extra.js:4: if (window.__foodCatalogExtra) return;
+food-catalog-extra.js:5: window.__foodCatalogExtra = true;
+food-catalog-extra.js:290: window.FOOD_CATALOG_EXTRA = OUT;
+food-catalog-extra.js:299: window.FOOD_CATALOG_EXTRA_ADDED = added;
+food-catalog-uzbek.js:4: if (window.__foodCatalogUzbek) return;
+food-catalog-uzbek.js:5: window.__foodCatalogUzbek = true;
+food-catalog-uzbek.js:145: window.FOOD_CATALOG_UZBEK = OUT;
+food-catalog-uzbek.js:153: window.FOOD_CATALOG_UZBEK_ADDED = added;
+food-recipe-ui.js:16: const files = [['food-catalog-extra.js?v=1', /const D = `([\s\S]*?)`;/], ['food-catalog-cuisines.js?v=1', /const DATA = `([\s\S]*?)`;/], ['food-catalog-uzbek.js?v=1', /const DATA = `([\s\S]*?)`;/]];
+index.html:146: <link rel="stylesheet" href="design/nav-brand.css?v=6"><script defer src="design/nav-brand.js?v=2"></script><script defer src="design/neutral-food-diary.js?v=local"></script>
+index.html:663: <script src="https://food-pro-api.onrender.com/photo-input.js?v=1"></script>
+index.html:1196: <script src="food-suggest.js?v=1"></script>
+index.html:1199: <script src="push-client.js?v=5" defer></script><script src="first-run.js?v=9"></script><script src="avatar.js?v=7"></script><script src="account.js?v=9"></script><script src="food-friends.js?v=4"></script><script src="up-chat.js?v=501" def…
+workouts.html:5: <link rel="stylesheet" href="design/nav-brand.css?v=local"><script defer src="design/nav-brand.js?v=local"></script><script defer src="design/neutral-food-diary.js?v=local"></script>
