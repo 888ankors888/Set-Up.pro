@@ -1,5 +1,5 @@
 /* Приёмы пищи (#meal-picker): скрывает «Скушали сегодня». Внутри поля: название + i, затем одна строка ориентира (ккал + Б/Ж/У),
-   оформленная так же, как строка ккал/БЖУ у записей плана и съеденного (классы .ec-mac из food-eaten-style.js), затем кнопка «Добавить еду». Высота min 160 px.
+   оформленная так же, как строка ккал/БЖУ у записей плана и съеденного (классы .ec-mac из food-eaten-style.js), затем кнопка «Добавить еду» (отступ от БЖУ — 20 px, на телефоне 18 px). Высота min 160 px.
    В записях плана (.plan-ent .pe-kcal) и съеденного (.ec-kcal) БЖУ перенесены в одну строку с ккал (только display/отступы, размеры и цвета не менялись). */
 (() => {
 'use strict';
@@ -20,14 +20,14 @@ s.textContent = [
   P + '.meal-pick-hint .mh-k{display:inline;font-size:20px;font-weight:700;line-height:1.1;color:#eef7f2}',
   P + '.meal-pick-hint .mh-s{display:inline;margin-left:4px;font-size:11px;font-weight:400;color:#98b5aa}',
   P + '.meal-pick-hint .ec-mac{display:inline-flex;margin:0 0 0 10px;vertical-align:baseline}',
-  P + '.meal-pick-action{position:relative!important;left:16px!important;bottom:auto!important;margin:8px 0 -3px!important}',
+  P + '.meal-pick-action{position:relative!important;left:16px!important;bottom:auto!important;margin:20px 0 -3px!important}',
   EC + '.ec-kcal b{display:inline!important}',
   EC + '.ec-kcal small{margin-left:4px!important}',
   EC + '.ec-kcal .ec-mac{display:inline-flex!important;margin:0 0 0 10px!important;vertical-align:baseline}',
   PL + ' b{display:inline!important}',
   PL + ' small{margin-left:4px!important}',
   PL + ' .ec-mac{display:inline-flex!important;margin:0 0 0 10px!important;vertical-align:baseline}',
-  '@media(max-width:650px){' + P + '.meal-pick-action{margin:6px 0 -6px!important}' + P + '.meal-pick-hint .mh-k{font-size:18px}}'
+  '@media(max-width:650px){' + P + '.meal-pick-action{margin:18px 0 -6px!important}' + P + '.meal-pick-hint .mh-k{font-size:18px}}'
 ].join('');
 document.head.appendChild(s);
 
