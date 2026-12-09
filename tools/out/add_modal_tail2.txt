@@ -1,0 +1,99 @@
+function catalogHtml() {
+  const all = allFoods(), q = norm(st.q.trim());
+  const counts = {}; all.forEach(f => { const c = catOf(f); counts[c] = (counts[c] || 0) + 1; });
+  const cats = ['Все', 'Избранное'].concat(Object.keys(counts).sort((a, b) => counts[b] - counts[a]));
+  let list = all;
+  if (st.cat === 'Избранное') list = favs; else if (st.cat !== 'Все') list = all.filter(f => catOf(f) === st.cat);
+  if (q) list = list.filter(f => norm(f.n).includes(q));
+  const shown = list.slice(0, 120);
+  return '<div class="fam-sub"><button type="button" class="fam-back" data-act="back">← Назад</button><span class="fam-label">' + list.length + ' позиций</span></div>' +
+    '<div class="fam-cats">' + cats.map(c => '<button type="button" class="fam-chip' + (c === st.cat ? ' on' : '') + '" data-act="cat" data-cat="' + E(c) + '">' + E(c) + '</button>').join('') + '</div>' +
+    (shown.length ? '<div class="fam-list">' + shown.map(f => row(f, { plus: true, q: st.q.trim() })).join('') + '</div>' : '<div class="fam-empty">Ничего не найдено.</div>');
+}
+
+/* ----- saving ----- */
+function commit(items, keepOpen, message) {
+  const list = items.filter(i => i.food && i.grams > 0);
+  if (!list.length) return false;
+  const time = new Date().toTimeString().slice(0, 5), r = n => Math.round(n * 10) / 10;
+  const added = list.map(({ food, grams }) => { const m = grams / 100; return { id: crypto.randomUUID(), date: st.date, time, meal: st.meal, name: food.n, g: r(grams), k: r(food.k * m), p: r(food.p * m), f: r(food.f * m), c: r(food.u * m), thumb: '' }; });
+  const next = { ...S, entries: [...S.entries, ...added] };
+  try { localStorage.setItem('nt1', JSON.stringify(next)); } catch (e) { say('Не удалось сохранить. Освободите память браузера.'); return false; }
+  S = next;
+  if (!keepOpen) { stopCamera(); dlg.close(); }
+  day = st.date; tab = 'diary';
+  try { render(); } catch (e) {}
+  say(message || (added.length > 1 ? 'Записано позиций: ' + added.length : added[0].name + ' · ' + (list[0].label ? list[0].label + ' (' + added[0].g + ' г)' : added[0].g + ' г') + ' → ' + st.meal));
+  return true;
+}
+
+/* ----- events ----- */
+function setView(v) {
+  if (st.view === 'photo' || st.view === 'barcode') stopCamera();
+  st.view = v; paint();
+}
+function onInput(e) {
+  const t = e.target;
+  if (t.id === 'fam-input') {
+    st.q = t.value;
+    if (st.view !== 'search' && st.view !== 'catalog') { stopCamera(); st.view = 'search'; }
+    paint();
+  } else if (t.id === 'fam-g' && st.sel) {
+    const q = Number(String(t.value).replace(',', '.'));
+    setQty(st.sel, Number.isFinite(q) ? q : 0); updatePortion(true);
+  } else if (t.id === 'fam-ai-text') st.ai.text = t.value;
+}
+function onClick(e) {
+  if (e.target === dlg) { dlg.close(); return; }
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.dataset.act, key = el.dataset.key;
+  if (act === 'close') dlg.close();
+  else if (act === 'clear') { st.q = ''; $('#fam-input').value = ''; if (st.view === 'portion') st.view = 'search'; paint(); $('#fam-input').focus(); }
+  else if (act === 'mode') {
+    const m = el.dataset.mode;
+    if (st.view === m) setView('search');
+    else { if (st.view === 'photo' || st.view === 'barcode') stopCamera(); st.view = m; if (m === 'barcode') st.bc.msg = ''; paint(); }
+  }
+  else if (act === 'back') { const from = st.view === 'portion' ? (st.sel && st.sel.from) || 'search' : 'search'; setView(from); }
+  else if (act === 'fav') { e.stopPropagation(); toggleFav(key); }
+  else if (act === 'quick') { e.stopPropagation(); const f = findFood(key); if (f) { const p = FP.profile(f); commit([{ food: f, grams: FP.grams(p, p.def.u, p.def.q), label: FP.label(p, p.def.u, p.def.q) }], true); } }
+  else if (act === 'pick') openPortion(key, st.view === 'portion' ? 'search' : st.view);
+  else if (act === 'gstep' && st.sel) { const x = FP.unitOf(st.sel.p, st.sel.unit); setQty(st.sel, Math.max(x.min, st.sel.qty + Number(el.dataset.d) * x.step)); updatePortion(); }
+  else if (act === 'gset' && st.sel) { setQty(st.sel, Number(el.dataset.q)); updatePortion(); }
+  else if (act === 'gunit' && st.sel) {
+    const x = FP.unitOf(st.sel.p, el.dataset.u), g = st.sel.grams;
+    st.sel.unit = x.id;
+    setQty(st.sel, x.base ? FP.round(g / x.g, 0) : Math.max(x.min, FP.round(g / x.g / x.step, 0) * x.step));
+    updatePortion();
+  }
+  else if (act === 'add' && st.sel) { const f = findFood(st.sel.name); if (f) commit([{ food: f, grams: st.sel.grams, label: FP.label(st.sel.p, st.sel.unit, st.sel.qty) }], false); }
+  else if (act === 'aifrom') { st.ai.text = st.q.trim(); st.ai.rows = []; st.ai.err = ''; st.ai.questions = []; st.ai.choices = []; setView('ai'); setTimeout(runAi, 0); }
+  else if (act === 'aiex') { st.ai.text = EXAMPLES[Number(el.dataset.i)]; const ta = $('#fam-ai-text'); if (ta) ta.value = st.ai.text; }
+  else if (act === 'airun') runAi();
+  else if (act === 'aichoice') { const c = st.ai.choices[Number(el.dataset.c)], o = c && c.options[Number(el.dataset.o)]; if (c && o) { st.ai.clar.push(c.question.replace(/\?$/, '') + ': ' + o); runAi(true); } }
+  else if (act === 'aichk') { const r = st.ai.rows[Number(el.dataset.i)]; if (r && r.name) { r.on = !r.on; const ta = $('#fam-ai-text'); if (ta) st.ai.text = ta.value; paint(); } }
+  else if (act === 'aistep') { const r = st.ai.rows[Number(el.dataset.i)]; if (r && r.p) { const st0 = r.grams < 50 ? 5 : r.grams < 300 ? 10 : 25; r.grams = Math.max(5, Math.min(5000, Math.round((r.grams + Number(el.dataset.d) * st0) / 5) * 5)); const ta = $('#fam-ai-text'); if (ta) st.ai.text = ta.value; paint(); } }
+  else if (act === 'aifavall') { const sel = st.ai.rows.filter(r => r.on && r.name && findFood(r.name)); if (sel.length) { const all = sel.every(r => isFav(r.name)); sel.forEach(r => { if (all === isFav(r.name)) toggleFav(r.name); }); const ta = $('#fam-ai-text'); if (ta) st.ai.text = ta.value; paint(); } }
+  else if (act === 'aiadd') { if (commit(st.ai.rows.filter(r => r.on && r.name).map(r => ({ food: findFood(r.name), grams: r.grams, label: Math.round(r.grams) + (r.p.drink ? ' мл' : ' г') })), false)) { st.ai.rows = []; st.ai.text = ''; } }
+  else if (act === 'snap') snap();
+  else if (act === 'gallery') { const f = $('#fam-file'); if (f) { f.onchange = () => { if (f.files && f.files[0]) sendPhoto(f.files[0]); }; f.click(); } }
+  else if (act === 'bcphoto') { const f = $('#fam-bc-file'); if (f) { f.onchange = () => { if (f.files && f.files[0]) scanBarcodeFile(f.files[0]); f.value = ''; }; f.click(); } }
+  else if (act === 'bctorch') { const tr = st.stream && st.stream.getVideoTracks()[0]; if (tr) { st.torch = !st.torch; tr.applyConstraints({ advanced: [{ torch: st.torch }] }).catch(() => {}); el.classList.toggle('on', st.torch); } }
+  else if (act === 'bcfind') lookupBarcode(($('#fam-bc-manual') || {}).value);
+  else if (act === 'cat') { st.cat = el.dataset.cat; paint(); }
+}
+
+window.foodOpenMealWindow = function (meal) {
+  if (!MEALS.includes(meal)) return;
+  ensure();
+  st.meal = meal;
+  try { st.date = (typeof tab !== 'undefined' && tab === 'diary' && day) ? day : todayStr(); } catch (e) { st.date = todayStr(); }
+  st.q = ''; st.view = 'search'; st.sel = null; st.bc = { busy: false, msg: '' };
+  $('#fam-input').value = '';
+  paint();
+  if (!dlg.open) dlg.showModal();
+  requestAnimationFrame(() => { try { $('#fam-input').focus({ preventScroll: true }); } catch (e) {} });
+};
+window.foodOpenEstimateWindow = openEstimate;
+})();
