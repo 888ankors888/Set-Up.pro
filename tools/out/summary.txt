@@ -1,10 +1,33 @@
-Не нашёл массив FD в index.html (ожидаю "const FD = [" / "let FD = [" / "var FD = [").
-Диагностика: строк с FD — 7
-ai-input.js:41:   const food=r.food==null?null:FD[r.food],valid=food&&Number.isFinite(r.grams)&&r.grams>0&&r.grams<=100000;
-ai-input.js:73:  const valid=aiRows.every(r=>r.food!=null&&FD[r.food]&&Number.isFinite(r.grams)&&r.grams>0&&r.grams<=100000);
-ai-input.js:76:  const added=aiRows.map(r=>{const f=FD[r.food],m=r.grams/100;return {id:crypto.randomUUID(),date:aiDate,time,meal:aiMeal,name:f.n,g:round(r.grams),k:round(f.k*m),p:round(f.p*m),f:round(f.f*m),c:round(f.u*m),thumb:''}});
-food-meal-info.js:4: ри остатке < 40 ккал блюда не предлагаются). Средняя порция: FD[].pc.g, иначе 250 г.
-index.html:278: const FD=`0|Куриная грудка варёная|137|29.8|1.8|0
-index.html:385: loat(v)||0;jg[i]=g;const e=$('#jr'+i);if(e)e.innerHTML=jNums(FD[i],g)}
-index.html:387: function jAdd(i){const x=FD[i],g=jg[i]==null?100:jg[i];if(!(g>0)){toast('Укажите вес');return}const m=g/100;jPut({n:x.n,g,k:x.k*m,p:x.p*m,f:x.f*m,c:x.u*m})}
-EXPORT FAILED, exit code 1
+Пример первой записи: {"c":0,"n":"Куриная грудка варёная","k":137,"p":29.8,"f":1.8,"u":0,"src":"base"}
+Всего записей: 1688 { base: 98, extra: 1248, cuisines: 279, uzbek: 63, alt: 0 }
+По kd: { '(нет)': 98, food: 138, dish: 1433, drink: 19 }
+По cat: {
+  '(нет)': 98,
+  'Продукты': 138,
+  'Горячее': 583,
+  'Салаты': 67,
+  'Боулы': 90,
+  'Завтраки': 151,
+  'Бутерброды': 60,
+  'Паста': 53,
+  'Супы': 53,
+  'Мексиканская': 5,
+  'Фастфуд': 1,
+  'Ближний Восток': 3,
+  'Азия': 9,
+  'Индийская': 4,
+  'Греческая': 1,
+  'Выпечка': 4,
+  'Эстонская': 6,
+  'Гарниры': 3,
+  'Закуски': 3,
+  'Перекусы': 4,
+  'Десерты': 4,
+  'Напитки': 19,
+  'Русская': 90,
+  'Европейская': 93,
+  'Азербайджанская': 41,
+  'Грузинская': 46,
+  'Узбекская': 59
+}
+Дубли по точному названию: 0
