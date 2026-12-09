@@ -79,6 +79,13 @@ style.textContent = `
 #food-add-dialog .fs-count{margin:0 4px 6px;font-size:12px;font-weight:600;color:#98b5aa;font-variant-numeric:tabular-nums;text-align:right}
 #food-add-dialog .fam-work{padding-left:8px!important;padding-right:8px!important}
 #food-add-dialog .fam-work .fam-cats{margin-left:-8px;margin-right:-8px;padding-left:8px;padding-right:8px}
+#food-add-dialog .fam-cats.fs-row{gap:6px;padding-top:2px;padding-bottom:8px}
+#food-add-dialog .fam-cats.fs-row .fam-chip{min-height:28px;padding:0 9px 0 8px;gap:4px;font-size:11.5px;border-radius:10px}
+#food-add-dialog .fam-cats.fs-row .fam-chip[data-ic]::before{font-size:13px}
+#food-add-dialog .fam-cats.fs-row .fam-chip[data-n]::after{min-width:17px;height:16px;padding:0 5px;font-size:9.5px;line-height:16px}
+#food-add-dialog .fam-work.fs-cat{display:flex;flex-direction:column;overflow:hidden!important}
+#food-add-dialog .fam-work.fs-cat>*{flex:none}
+#food-add-dialog .fam-work.fs-cat>.fam-list{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 `;
 document.head.appendChild(style);
 
@@ -152,27 +159,29 @@ function hideOldGroups() {
     else el.style.display = 'none';
   });
 }
-/* Каталог: убираем кнопку «Назад» (вместе со старой строкой с количеством) и показываем количество позиций справа, непосредственно над списком (под всеми рядами кнопок) */
+/* Каталог: убираем кнопку «Назад» (вместе со старой строкой с количеством) и показываем количество позиций справа, непосредственно над списком (под всеми рядами кнопок). В каталоге кнопки закреплены, прокручивается только список (класс fs-cat на .fam-work). */
 const plural = n => { const a = n % 100, b = n % 10; return (a > 10 && a < 15) ? 'позиций' : b === 1 ? 'позиция' : (b > 1 && b < 5) ? 'позиции' : 'позиций'; };
 function catalogTweaks() {
   const dlg = document.getElementById('food-add-dialog');
   if (!dlg) return;
   const bar = dlg.querySelector('.fam-cats:not(.fs-row)');
+  const work = dlg.querySelector('.fam-work');
   let cnt = dlg.querySelector('.fs-count');
-  if (!bar) { if (cnt) cnt.remove(); return; }
+  if (!bar) { if (cnt) cnt.remove(); if (work) work.classList.remove('fs-cat'); return; }
   let total = null;
   const lab = dlg.querySelector('.fam-label');
   if (lab) { const m = /(\d[\d\s]*)/.exec(lab.textContent); if (m) total = parseInt(m[1].replace(/\s/g, ''), 10); }
   dlg.querySelectorAll('.fam-back,[data-act="back"]').forEach(b => { const sub = b.closest('.fam-sub'); (sub || b).style.display = 'none'; });
   const rows = dlg.querySelectorAll('.fam-row[data-key]');
   const hid = dlg.querySelectorAll('.fam-row[data-fs-h]').length;
+  const first = rows[0];
+  const list = first ? (first.closest('.fam-list') || first.parentElement) : null;
+  if (work) work.classList.toggle('fs-cat', !!(list && list.classList.contains('fam-list') && list.parentElement === work));
   let n = total;
   if (hid > 0) n = rows.length - hid;
   if (n == null && rows.length) n = rows.length;
   if (n == null) { if (cnt) cnt.style.display = 'none'; return; }
   if (!cnt) { cnt = document.createElement('div'); cnt.className = 'fs-count'; }
-  const first = rows[0];
-  const list = first ? (first.closest('.fam-list') || first.parentElement) : null;
   if (list && list !== bar && !list.contains(bar)) {
     if (cnt.nextElementSibling !== list) list.insertAdjacentElement('beforebegin', cnt);
   } else {
