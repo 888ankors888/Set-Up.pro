@@ -263,44 +263,33 @@ const D = `Борщ с говядиной|Супы|beef60 beet50 cab50 boilp50 c
 Щи из свежей капусты|Супы|cab90 carr20 onion20 boilp50 beef40 broth200
 Куриный суп с лапшой|Супы|chb60 pasta50 carr25 onion20 boilp40 broth250
 Уха из лосося|Супы|sal80 boilp70 carr25 onion20 broth250 herb5
-Минестроне|Супы|bean50 pasta40 zuc50 carr30 cel20 tom60 broth200 oil5 parm8
 Том ям с креветками|Супы|shr80 mush50 tom40 coco60 broth200 lem10
 Мисо-суп с тофу|Супы|tofu60 nori3 broth250 soy10
 Рамен с курицей и яйцом|Супы|chb70 egg60 udon150 broth300 soy12 herb5
-Гаспачо|Супы|tom200 cuc60 pep40 oil10 garl3 bread15
 Окрошка на кефире|Супы|kef200 cuc60 rad30 boilp60 egg50 ham50 herb10
 Плов с курицей|Горячее|chb70 rice180 carr50 onion30 oil12
 Плов с бараниной|Горячее|lamb70 rice180 carr50 onion30 oil12 garl3
 Шашлык из свинины|Горячее|pork200 onion30 tom50
-Люля-кебаб из баранины|Горячее|lamb150 onion30 pita60 herb10
 Голубцы с мясом и рисом|Горячее|cab120 mb70 rice40 tsauce40 sour20
 Фаршированные перцы|Горячее|pep130 mb70 rice40 tsauce40 sour15
 Котлеты куриные паровые|Горячее|mc120 egg15 bread15 onion15
 Тефтели в томатном соусе|Горячее|mb100 rice20 tsauce100 onion20
 Бефстроганов с говядиной|Горячее|beef120 mush50 onion25 sour40
 Гуляш говяжий|Горячее|beef120 onion30 pep30 tpaste15 broth60
-Ратату́й|Горячее|zuc90 eggp90 pep60 tom90 onion25 oil10 herb5
-Лазанья болоньезе|Паста|pasta120 mb80 tsauce80 cream60 chee30
 Драники со сметаной|Горячее|boilp140 egg25 flour15 oil15 sour30
-Ризотто с грибами|Горячее|rice180 mush70 parm15 butter10 broth60
-Паэлья с морепродуктами|Горячее|rice180 shr60 mus50 squid40 pep30 oil10
 Кесадилья с курицей и сыром|Мексиканская|tort70 chb70 chee40 pep30
 Буррито с говядиной и фасолью|Мексиканская|tort90 beef80 bean50 rice50 chee20 sour15
 Тако с курицей|Мексиканская|tort60 chb70 let20 tom30 chee15
 Чили кон карне|Мексиканская|mb90 bean80 tsauce80 onion20 pep30
 Гуакамоле с хлебцами|Мексиканская|avo120 tom30 onion10 lem8 rye30
-Пицца Маргарита|Выпечка|yeast110 tsauce40 moz60 herb3
-Пицца Пепперони|Выпечка|yeast110 tsauce40 moz50 salami30
 Чизбургер|Фастфуд|bag80 mb90 chee25 let15 tom25 ketch10
 Шаурма куриная|Фастфуд|pita90 chb100 cab40 tom40 cuc30 mayo20
 Фалафель в лаваше|Ближний Восток|pita70 chick100 flour15 oil15 tahini15 tom40 cuc30
 Шакшука|Ближний Восток|egg120 tsauce120 pep50 onion30 oil8
 Табуле|Ближний Восток|bulg100 tom80 herb40 cuc40 oil10 lem10
-Греческий салат|Салаты|tom100 cuc70 pep40 onion15 oliv30 feta50 oil12
 Цезарь с курицей|Салаты|let80 chb90 parm15 bread25 mayo25 egg30
 Оливье|Салаты|boilp60 carr30 egg50 ham50 pick40 peas30 mayo40
 Винегрет|Салаты|beet80 boilp60 carr30 kraut30 pick30 oil10
-Капрезе|Салаты|moz90 tom120 pesto10 oil6
 Салат Нисуаз|Салаты|tun60 egg50 tom60 gbean40 oliv15 boilp40 oil10
 Суши-ролл Филадельфия|Азия|sushir90 sal40 cch30 nori5 cuc20
 Поке с лососем|Азия|sushir150 sal90 avo50 cuc40 soy10 ses3 nori2
@@ -316,7 +305,6 @@ const D = `Борщ с говядиной|Супы|beef60 beet50 cab50 boilp50 c
 Дал из чечевицы|Индийская|lent150 tom50 onion25 garl3 oil8
 Бирьяни с курицей|Индийская|rice180 cht90 onion25 oil10 yog30
 Сувлаки куриные|Греческая|chb140 pita60 tzat30 tom30 onion15
-Спанакопита|Греческая|spin100 feta60 puff60 egg20
 Киш с лососем и шпинатом|Выпечка|puff70 sal50 spin30 egg60 cream40
 Луковый суп с сыром|Супы|onion120 broth250 chee30 bread25 butter8
 Эстонский картофельный суп с беконом|Эстонская|boilp120 bacon20 carr25 onion20 broth200
@@ -352,7 +340,6 @@ const D = `Борщ с говядиной|Супы|beef60 beet50 cab50 boilp50 c
 Чиа-пудинг с кокосовым молоком и манго|Десерты|chia25 coco100 mang80 honey8
 Печёное яблоко с творогом и мёдом|Десерты|app180 curd60 honey10
 Чизкейк Нью-Йорк|Десерты|cch80 sour30 egg30 sugar20 flour15 butter15
-Тирамису|Десерты|masc60 egg30 sugar15 cocoa4 bread40
 Шоколадный брауни|Десерты|dchoc40 butter30 sugar40 egg40 flour25
 Смузи банановый с молоком|Напитки|ban100 milk200
 Смузи клубнично-банановый|Напитки|straw100 ban80 yog100
@@ -361,7 +348,6 @@ const D = `Борщ с говядиной|Супы|beef60 beet50 cab50 boilp50 c
 Капучино|Напитки|milk120 coffee40
 Какао на молоке|Напитки|milk230 cocoa6 sugar8
 Чай с лимоном и мёдом|Напитки|tea250 lem8 honey10
-Морс клюквенный|Напитки|cran30 water200 sugar15
 Айран|Напитки|kef200 water50`;
 D.split('\n').forEach(l => {
   const [n, c, t] = l.split('|'), r = sumRec(t);
