@@ -2,7 +2,8 @@
    По нажатию открывается окно на весь экран (отступы 5 px со всех сторон): ориентир на приём (доля 25/35/30/10% от дневных целей из анкеты, как в meal-picker.js)
    и 3 блюда, лучше всего попадающие в калории и Б/Ж/У приёма при средней порции (FD[].pc.g, иначе 250 г).
    Кнопки блюд (.mi-d) оформлены как строка запланированной еды (.plan-ent из food-meal-plan.js): пунктирная голубая рамка, название + «Подходит · N г»,
-   ккал и БЖУ в одной строке, справа круглая кнопка +. Нажатие на блюдо открывает его в каталоге для добавления. */
+   ккал и БЖУ в одной строке, справа круглая кнопка +. Нажатие на блюдо открывает его в каталоге для добавления: сначала переключается базовая единица
+   (г или мл у напитков — вместо порции/тарелки/шт.), затем в поле количества проставляются граммы из ориентира. */
 (() => {
 'use strict';
 if (window.__foodMealInfo) return;
@@ -93,6 +94,11 @@ function pick(tg, meal) {
   return [];
 }
 
+const BASE_UNIT = /^(г|гр|грамм\w*|мл|миллил\w*)\.?$/i;
+function baseUnitBtn(dlg) {
+  const cands = Array.from(dlg.querySelectorAll('.fam-chips button, .fam-chips .fam-chip, [data-act="unit"], [data-u="g"], [data-unit="g"]'));
+  return cands.find(c => BASE_UNIT.test((c.textContent || '').trim()) || c.dataset.u === 'g' || c.dataset.unit === 'g' || c.dataset.u === 'ml' || c.dataset.unit === 'ml') || null;
+}
 async function openDish(name, meal, g) {
   if (typeof window.foodOpenMealWindow !== 'function') return;
   window.foodOpenMealWindow(meal);
@@ -106,7 +112,11 @@ async function openDish(name, meal, g) {
   if (!r) return;
   r.click();
   await wait(300);
-  const gi = document.querySelector('#food-add-dialog input.fam-g');
+  const dlg = document.getElementById('food-add-dialog');
+  if (!dlg) return;
+  const ub = baseUnitBtn(dlg);
+  if (ub && !ub.classList.contains('on')) { ub.click(); await wait(220); }
+  const gi = dlg.querySelector('input.fam-g');
   if (gi && g > 0) { gi.value = String(g); gi.dispatchEvent(new Event('input', { bubbles: true })); gi.dispatchEvent(new Event('change', { bubbles: true })); }
 }
 
