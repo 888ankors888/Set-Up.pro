@@ -76,7 +76,7 @@ style.textContent = `
 #food-add-dialog .fam-mealmenu button{min-height:30px;padding:0 12px;border-radius:999px;background:#112d25!important;border:1px solid rgba(178,232,207,.16)!important;color:#98b5aa;font-size:12px;font-weight:600}
 #food-add-dialog .fam-mealmenu button.is-now{background:rgba(198,248,92,.12)!important;border-color:#c6f85c!important;color:#c6f85c}
 #food-add-dialog .fam-mealmenu button.is-active{background:#c6f85c!important;border-color:#c6f85c!important;color:#000!important;font-weight:800}
-#food-add-dialog .fs-count{margin:0 2px 8px;font-size:12px;font-weight:600;color:#98b5aa;font-variant-numeric:tabular-nums}
+#food-add-dialog .fs-count{margin:0 4px 6px;font-size:12px;font-weight:600;color:#98b5aa;font-variant-numeric:tabular-nums;text-align:right}
 #food-add-dialog .fam-work{padding-left:8px!important;padding-right:8px!important}
 #food-add-dialog .fam-work .fam-cats{margin-left:-8px;margin-right:-8px;padding-left:8px;padding-right:8px}
 `;
@@ -152,7 +152,7 @@ function hideOldGroups() {
     else el.style.display = 'none';
   });
 }
-/* Каталог: убираем кнопку «Назад» (вместе со старой строкой с количеством) и показываем количество позиций под кнопками групп, над списком */
+/* Каталог: убираем кнопку «Назад» (вместе со старой строкой с количеством) и показываем количество позиций справа, непосредственно над списком (под всеми рядами кнопок) */
 const plural = n => { const a = n % 100, b = n % 10; return (a > 10 && a < 15) ? 'позиций' : b === 1 ? 'позиция' : (b > 1 && b < 5) ? 'позиции' : 'позиций'; };
 function catalogTweaks() {
   const dlg = document.getElementById('food-add-dialog');
@@ -171,8 +171,14 @@ function catalogTweaks() {
   if (n == null && rows.length) n = rows.length;
   if (n == null) { if (cnt) cnt.style.display = 'none'; return; }
   if (!cnt) { cnt = document.createElement('div'); cnt.className = 'fs-count'; }
-  const anchor = bar.nextElementSibling && bar.nextElementSibling.classList.contains('fs-row') ? bar.nextElementSibling : bar;
-  if (cnt.previousElementSibling !== anchor) anchor.insertAdjacentElement('afterend', cnt);
+  const first = rows[0];
+  const list = first ? (first.closest('.fam-list') || first.parentElement) : null;
+  if (list && list !== bar && !list.contains(bar)) {
+    if (cnt.nextElementSibling !== list) list.insertAdjacentElement('beforebegin', cnt);
+  } else {
+    const anchor = bar.nextElementSibling && bar.nextElementSibling.classList.contains('fs-row') ? bar.nextElementSibling : bar;
+    if (cnt.previousElementSibling !== anchor) anchor.insertAdjacentElement('afterend', cnt);
+  }
   const txt = n + ' ' + plural(n);
   if (cnt.textContent !== txt) cnt.textContent = txt;
   cnt.style.display = '';
