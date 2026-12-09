@@ -1,0 +1,35 @@
+name: Remove old catalog files
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  remove:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check and remove
+        run: |
+          mkdir -p tools/out
+          LOG=tools/out/remove_old_log.txt
+          OK=1
+          RC=$(node -e "const d=require('./catalog.json');console.log(d.items.filter(x=>x.rc).length)")
+          echo "Records with recipe in catalog.json: $RC" > $LOG
+          [ "$RC" -ge 400 ] || { echo "FAIL: too few recipes" >> $LOG; OK=0; }
+          REFS=$(grep -rnE "food-catalog-(extra|cuisines|uzbek)" . --include=*.js --include=*.html --exclude-dir=.git --exclude-dir=tools --exclude=food-catalog-extra.js --exclude=food-catalog-cuisines.js --exclude=food-catalog-uzbek.js || true)
+          if [ -n "$REFS" ]; then echo "FAIL: references remain:" >> $LOG; echo "$REFS" >> $LOG; OK=0; fi
+          if [ "$OK" = "1" ]; then
+            git rm -q food-catalog-extra.js food-catalog-cuisines.js food-catalog-uzbek.js tools/build_catalog.js tools/move_recipes.js
+            echo "OK: files removed" >> $LOG
+          fi
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -f tools/out
+          git commit -m "Catalog: old recipe files removed" || echo "nothing to commit"
+          git push

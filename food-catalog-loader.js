@@ -1,18 +1,9 @@
-/* Загрузчик единого каталога: читает catalog.json и добавляет записи в FD (название, КБЖУ на 100 г, тип cat, кухня cx, группа grp, порция pc). Если файл не загрузился, подключает три прежних файла каталога. */
+/* Загрузчик единого каталога: читает catalog.json и добавляет записи в FD (название, КБЖУ на 100 г, тип cat, кухня cx, группа grp, порция pc). catalog.json — единственный источник каталога. */
 (() => {
 'use strict';
 if (window.__foodCatalogLoader) return;
 window.__foodCatalogLoader = true;
 const norm = s => String(s == null ? '' : s).toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
-const OLD = [['food-catalog-extra-js', 'food-catalog-extra.js?v=1'], ['food-catalog-cuisines-js', 'food-catalog-cuisines.js?v=1'], ['food-catalog-uzbek-js', 'food-catalog-uzbek.js?v=1']];
-function legacy() {
-  OLD.forEach(([id, src]) => {
-    if (document.getElementById(id)) return;
-    const s = document.createElement('script');
-    s.id = id; s.src = src;
-    document.head.appendChild(s);
-  });
-}
 function getFD() { try { return typeof FD !== 'undefined' && Array.isArray(FD) ? FD : null; } catch (e) { return null; } }
 function apply(data, arr) {
   const cats = Object.assign({}, data.cats, { snack: 'Закуски' });
@@ -48,10 +39,10 @@ fetch('catalog.json?v=1', { cache: 'no-cache' })
     const run = () => {
       const arr = getFD();
       if (arr) { apply(data, arr); return; }
-      if (++tries > 40) { legacy(); return; }
+      if (++tries > 40) { try { console.warn('catalog: FD не найден'); } catch (e) {} return; }
       setTimeout(run, 250);
     };
     run();
   })
-  .catch(() => legacy());
+  .catch(e => { try { console.warn('catalog.json не загружен', e); } catch (x) {} });
 })();
