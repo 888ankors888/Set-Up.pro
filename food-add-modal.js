@@ -648,16 +648,31 @@ async function lookupBarcode(raw) {
 }
 
 /* ----- catalog ----- */
+const CX_IC = { russian: '🥟', european: '🍕', azeri: '🥘', georgian: '🫓', uzbek: '🍚', mexican: '🌮', asian: '🍣', indian: '🍛', middleeast: '🧆', greek: '🫒', estonian: '🥔', american: '🍔' };
+const GR_IC = { meat: '🥩', fish: '🐟', dairy: '🥛', grains: '🌾', bakery: '🍞', veg: '🥕', fruit: '🍌', nuts_oils: '🥜', sweets: '🍬', sauce: '🥫' };
+function filterRow(act, items, sel, icons) {
+  return '<div class="fam-cats">' + items.map(([k, label, n]) => '<button type="button" class="fam-chip' + (k === sel ? ' on' : '') + '" data-act="' + act + '" data-v="' + E(k) + '"' + (k && icons[k] ? ' data-ic="' + icons[k] + '"' : '') + (n ? ' data-n="' + n + '"' : '') + '>' + E(label) + '</button>').join('') + '</div>';
+}
 function catalogHtml() {
-  const all = allFoods(), q = norm(st.q.trim());
+  const all = allFoods(), q = norm(st.q.trim()), meta = window.FoodCatalogMeta || { grps: {}, cuisines: {} };
   const counts = {}; all.forEach(f => { const c = catOf(f); counts[c] = (counts[c] || 0) + 1; });
   const cats = ['Все', 'Избранное'].concat(Object.keys(counts).sort((a, b) => counts[b] - counts[a]));
-  let list = all;
-  if (st.cat === 'Избранное') list = favs; else if (st.cat !== 'Все') list = all.filter(f => catOf(f) === st.cat);
+  const byCat = st.cat === 'Избранное' ? favs : st.cat === 'Все' ? all : all.filter(f => catOf(f) === st.cat);
+  const useCx = st.cat !== 'Избранное', useGrp = st.cat === 'Продукты';
+  const cxN = {}, grN = {};
+  byCat.forEach(f => { if (useCx && f.cx) cxN[f.cx] = (cxN[f.cx] || 0) + 1; if (useGrp && f.grp) grN[f.grp] = (grN[f.grp] || 0) + 1; });
+  if (st.cx && !cxN[st.cx]) st.cx = '';
+  if (st.grp && !grN[st.grp]) st.grp = '';
+  let list = byCat;
+  if (st.cx) list = list.filter(f => f.cx === st.cx);
+  if (st.grp) list = list.filter(f => f.grp === st.grp);
   if (q) list = list.filter(f => norm(f.n).includes(q));
   const shown = list.slice(0, 120);
+  const cxKeys = Object.keys(cxN).sort((a, b) => cxN[b] - cxN[a]), grKeys = Object.keys(grN).sort((a, b) => grN[b] - grN[a]);
   return '<div class="fam-sub"><button type="button" class="fam-back" data-act="back">← Назад</button><span class="fam-label">' + list.length + ' позиций</span></div>' +
     '<div class="fam-cats">' + cats.map(c => '<button type="button" class="fam-chip' + (c === st.cat ? ' on' : '') + '" data-act="cat" data-cat="' + E(c) + '">' + E(c) + '</button>').join('') + '</div>' +
+    (cxKeys.length ? filterRow('cx', [['', 'Любая кухня', 0]].concat(cxKeys.map(k => [k, meta.cuisines[k] || k, cxN[k]])), st.cx || '', CX_IC) : '') +
+    (grKeys.length ? filterRow('grp', [['', 'Все группы', 0]].concat(grKeys.map(k => [k, meta.grps[k] || k, grN[k]])), st.grp || '', GR_IC) : '') +
     (shown.length ? '<div class="fam-list">' + shown.map(f => row(f, { plus: true, q: st.q.trim() })).join('') + '</div>' : '<div class="fam-empty">Ничего не найдено.</div>');
 }
 
@@ -731,7 +746,9 @@ function onClick(e) {
   else if (act === 'bcphoto') { const f = $('#fam-bc-file'); if (f) { f.onchange = () => { if (f.files && f.files[0]) scanBarcodeFile(f.files[0]); f.value = ''; }; f.click(); } }
   else if (act === 'bctorch') { const tr = st.stream && st.stream.getVideoTracks()[0]; if (tr) { st.torch = !st.torch; tr.applyConstraints({ advanced: [{ torch: st.torch }] }).catch(() => {}); el.classList.toggle('on', st.torch); } }
   else if (act === 'bcfind') lookupBarcode(($('#fam-bc-manual') || {}).value);
-  else if (act === 'cat') { st.cat = el.dataset.cat; paint(); }
+  else if (act === 'cat') { st.cat = el.dataset.cat; st.grp = ''; paint(); }
+  else if (act === 'cx') { st.cx = el.dataset.v || ''; paint(); }
+  else if (act === 'grp') { st.grp = el.dataset.v || ''; paint(); }
 }
 
 window.foodOpenMealWindow = function (meal) {
@@ -745,5 +762,6 @@ window.foodOpenMealWindow = function (meal) {
   if (!dlg.open) dlg.showModal();
   requestAnimationFrame(() => { try { $('#fam-input').focus({ preventScroll: true }); } catch (e) {} });
 };
+document.addEventListener('food-catalog-ready', () => { try { if (dlg && dlg.isConnected && dlg.open && st.view === 'catalog') paint(); } catch (e) {} });
 window.foodOpenEstimateWindow = openEstimate;
 })();
