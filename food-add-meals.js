@@ -83,6 +83,10 @@ style.textContent = `
 #food-add-dialog .fam-cats.fs-row .fam-chip{min-height:28px;padding:0 9px 0 8px;gap:4px;font-size:11.5px;border-radius:10px}
 #food-add-dialog .fam-cats.fs-row .fam-chip[data-ic]::before{font-size:13px}
 #food-add-dialog .fam-cats.fs-row .fam-chip[data-n]::after{min-width:17px;height:16px;padding:0 5px;font-size:9.5px;line-height:16px}
+#food-add-dialog .fam-cats .fam-chip.fs-ico{font-size:0!important;gap:0!important;padding:0 10px!important;min-width:36px;justify-content:center}
+#food-add-dialog .fam-cats .fam-chip.fs-ico::before{font-size:16px!important}
+#food-add-dialog .fam-cats .fam-chip.fs-ico::after{display:none!important}
+#food-add-dialog .fam-cats.fs-row .fam-chip.fs-ico{min-width:32px;padding:0 8px!important}
 #food-add-dialog .fam-work.fs-cat{display:flex;flex-direction:column;overflow:hidden!important}
 #food-add-dialog .fam-work.fs-cat>*{flex:none}
 #food-add-dialog .fam-work.fs-cat>.fam-list{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
@@ -159,6 +163,20 @@ function hideOldGroups() {
     else el.style.display = 'none';
   });
 }
+/* Кнопки «Все» (первая строка) и «Все группы» (вторая) — только иконкой */
+function iconAll() {
+  const dlg = document.getElementById('food-add-dialog');
+  if (!dlg) return;
+  dlg.querySelectorAll('.fam-cats .fam-chip').forEach(ch => {
+    const isAll = ch.classList.contains('fs-all') || (!ch.closest('.fs-row') && ownText(ch) === 'Все');
+    if (!isAll) return;
+    if (!ch.classList.contains('fs-ico')) {
+      ch.classList.add('fs-ico');
+      ch.setAttribute('aria-label', ch.classList.contains('fs-all') ? 'Все группы' : 'Все');
+      ch.title = ch.getAttribute('aria-label');
+    }
+  });
+}
 /* Каталог: убираем кнопку «Назад» (вместе со старой строкой с количеством) и показываем количество позиций справа, непосредственно над списком (под всеми рядами кнопок). В каталоге кнопки закреплены, прокручивается только список (класс fs-cat на .fam-work). */
 const plural = n => { const a = n % 100, b = n % 10; return (a > 10 && a < 15) ? 'позиций' : b === 1 ? 'позиция' : (b > 1 && b < 5) ? 'позиции' : 'позиций'; };
 function catalogTweaks() {
@@ -193,7 +211,7 @@ function catalogTweaks() {
   cnt.style.display = '';
 }
 let rafT = 0;
-const schedT = () => { if (rafT) return; rafT = requestAnimationFrame(() => { rafT = 0; try { decorateTitle(); hideOldGroups(); catalogTweaks(); } catch (e) {} }); };
+const schedT = () => { if (rafT) return; rafT = requestAnimationFrame(() => { rafT = 0; try { decorateTitle(); hideOldGroups(); iconAll(); catalogTweaks(); } catch (e) {} }); };
 new MutationObserver(schedT).observe(document.body, { childList: true, subtree: true });
 
 function closeMenu() { document.querySelectorAll('#food-add-dialog .fam-mealmenu').forEach(x => x.remove()); }
