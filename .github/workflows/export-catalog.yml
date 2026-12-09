@@ -1,0 +1,27 @@
+name: Export catalog
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run export
+        run: node tools/export_catalog.js | tee tools/out_summary.txt
+      - name: Commit result
+        run: |
+          mkdir -p tools/out
+          mv tools/out_summary.txt tools/out/summary.txt
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add tools/out/old_fd.json tools/out/summary.txt
+          git commit -m "Каталог: выгрузка old_fd.json" || echo "nothing to commit"
+          git push
