@@ -76,6 +76,7 @@ style.textContent = `
 #food-add-dialog .fam-mealmenu button{min-height:30px;padding:0 12px;border-radius:999px;background:#112d25!important;border:1px solid rgba(178,232,207,.16)!important;color:#98b5aa;font-size:12px;font-weight:600}
 #food-add-dialog .fam-mealmenu button.is-now{background:rgba(198,248,92,.12)!important;border-color:#c6f85c!important;color:#c6f85c}
 #food-add-dialog .fam-mealmenu button.is-active{background:#c6f85c!important;border-color:#c6f85c!important;color:#000!important;font-weight:800}
+#food-add-dialog .fs-count{margin:0 2px 8px;font-size:12px;font-weight:600;color:#98b5aa;font-variant-numeric:tabular-nums}
 `;
 document.head.appendChild(style);
 
@@ -149,8 +150,33 @@ function hideOldGroups() {
     else el.style.display = 'none';
   });
 }
+/* Каталог: убираем кнопку «Назад» (вместе со старой строкой с количеством) и показываем количество позиций под кнопками групп, над списком */
+const plural = n => { const a = n % 100, b = n % 10; return (a > 10 && a < 15) ? 'позиций' : b === 1 ? 'позиция' : (b > 1 && b < 5) ? 'позиции' : 'позиций'; };
+function catalogTweaks() {
+  const dlg = document.getElementById('food-add-dialog');
+  if (!dlg) return;
+  const bar = dlg.querySelector('.fam-cats:not(.fs-row)');
+  let cnt = dlg.querySelector('.fs-count');
+  if (!bar) { if (cnt) cnt.remove(); return; }
+  let total = null;
+  const lab = dlg.querySelector('.fam-label');
+  if (lab) { const m = /(\d[\d\s]*)/.exec(lab.textContent); if (m) total = parseInt(m[1].replace(/\s/g, ''), 10); }
+  dlg.querySelectorAll('.fam-back,[data-act="back"]').forEach(b => { const sub = b.closest('.fam-sub'); (sub || b).style.display = 'none'; });
+  const rows = dlg.querySelectorAll('.fam-row[data-key]');
+  const hid = dlg.querySelectorAll('.fam-row[data-fs-h]').length;
+  let n = total;
+  if (hid > 0) n = rows.length - hid;
+  if (n == null && rows.length) n = rows.length;
+  if (n == null) { if (cnt) cnt.style.display = 'none'; return; }
+  if (!cnt) { cnt = document.createElement('div'); cnt.className = 'fs-count'; }
+  const anchor = bar.nextElementSibling && bar.nextElementSibling.classList.contains('fs-row') ? bar.nextElementSibling : bar;
+  if (cnt.previousElementSibling !== anchor) anchor.insertAdjacentElement('afterend', cnt);
+  const txt = n + ' ' + plural(n);
+  if (cnt.textContent !== txt) cnt.textContent = txt;
+  cnt.style.display = '';
+}
 let rafT = 0;
-const schedT = () => { if (rafT) return; rafT = requestAnimationFrame(() => { rafT = 0; try { decorateTitle(); hideOldGroups(); } catch (e) {} }); };
+const schedT = () => { if (rafT) return; rafT = requestAnimationFrame(() => { rafT = 0; try { decorateTitle(); hideOldGroups(); catalogTweaks(); } catch (e) {} }); };
 new MutationObserver(schedT).observe(document.body, { childList: true, subtree: true });
 
 function closeMenu() { document.querySelectorAll('#food-add-dialog .fam-mealmenu').forEach(x => x.remove()); }
