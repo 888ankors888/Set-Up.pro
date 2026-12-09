@@ -13,8 +13,7 @@ const norm = s => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/\s
 function loadDb() {
   if (DB) return Promise.resolve(DB);
   if (loading) return loading;
-  const files = [['food-catalog-extra.js?v=1', /const D = `([\s\S]*?)`;/], ['food-catalog-cuisines.js?v=1', /const DATA = `([\s\S]*?)`;/], ['food-catalog-uzbek.js?v=1', /const DATA = `([\s\S]*?)`;/]];
-  loading = Promise.all(files.map(([u, re]) => fetch(u).then(r => r.text()).then(t => parseDsl(t, re)).catch(() => ({})))).then(arr => { DB = Object.assign({}, ...arr); return DB; });
+  loading = fetch('catalog.json?v=1', { cache: 'no-cache' }).then(r => r.json()).then(d => { const o = {}; (d.items || []).forEach(it => { if (it.rc) o[norm(it.n)] = it.rc; }); DB = o; return DB; }).catch(() => { DB = {}; return DB; });
   return loading;
 }
 function ingredients(name, tokens) {

@@ -15,8 +15,8 @@ if (!document.getElementById('food-categories-ui-js')) { const s = document.crea
 if (!document.getElementById('food-marquee-js')) { const s = document.createElement('script'); s.id = 'food-marquee-js'; s.src = 'food-marquee.js?v=1'; document.head.appendChild(s); }
 /* Рецепт: грузим food-recipe-ui.js с экспортом window.__frOpenRecipe (нужен плану питания для окна рецепта из дневника). При любой ошибке — обычная загрузка. */
 if (!document.getElementById('food-recipe-ui-js')) {
-  const put = (code) => { if (document.getElementById('food-recipe-ui-js')) return; const s = document.createElement('script'); s.id = 'food-recipe-ui-js'; if (code != null) s.textContent = code; else s.src = 'food-recipe-ui.js?v=1'; document.head.appendChild(s); };
-  fetch('food-recipe-ui.js?v=1').then(r => { if (!r.ok) throw new Error('http'); return r.text(); }).then(t => { const i = t.lastIndexOf('})();'); put(i > 0 ? t.slice(0, i) + 'window.__frOpenRecipe = openRecipe;\n' + t.slice(i) : t); }).catch(() => put(null));
+  const put = (code) => { if (document.getElementById('food-recipe-ui-js')) return; const s = document.createElement('script'); s.id = 'food-recipe-ui-js'; if (code != null) s.textContent = code; else s.src = 'food-recipe-ui.js?v=2'; document.head.appendChild(s); };
+  fetch('food-recipe-ui.js?v=2').then(r => { if (!r.ok) throw new Error('http'); return r.text(); }).then(t => { const i = t.lastIndexOf('})();'); put(i > 0 ? t.slice(0, i) + 'window.__frOpenRecipe = openRecipe;\n' + t.slice(i) : t); }).catch(() => put(null));
 }
 if (!document.getElementById('food-ui-polish-js')) { const s = document.createElement('script'); s.id = 'food-ui-polish-js'; s.src = 'food-ui-polish.js?v=3'; document.head.appendChild(s); }
 if (!document.getElementById('food-delivery-js')) { const s = document.createElement('script'); s.id = 'food-delivery-js'; s.src = 'food-delivery.js?v=1'; document.head.appendChild(s); }
