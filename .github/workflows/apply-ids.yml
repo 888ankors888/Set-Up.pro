@@ -1,0 +1,27 @@
+name: Apply id migration
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ids:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run id migration
+        run: |
+          mkdir -p tools/out
+          node tools/apply_ids.js > tools/out/ids_log.txt 2>&1 || echo "IDS FAILED, exit code $?" >> tools/out/ids_log.txt
+      - name: Commit result
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -f tools/out index.html ai-input.js
+          git commit -m "Каталог: переход на id" || echo "nothing to commit"
+          git push
