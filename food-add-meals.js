@@ -50,28 +50,40 @@ const base = window.foodOpenMealWindow;
 if (typeof base !== 'function') return;
 
 const nowMeal = () => { const h = new Date().getHours(); return h < 11 ? MEALS[0] : h < 16 ? MEALS[1] : h < 21 ? MEALS[2] : MEALS[3]; };
-let selected = MEALS[0];
+let selected = nowMeal();
 
+/* Приём пищи определяется автоматически по времени; сменить можно нажатием на слово в заголовке «Добавить · Ужин».
+   Строка кнопок приёма пищи скрыта (она остаётся в DOM как переключатель для заголовка). Кнопки способов добавления
+   (каталог, фото, штрихкод, избранное, ИИ) стоят над строкой поиска и уменьшены; строка поиска ниже по высоте. */
 const style = document.createElement('style');
 style.id = 'food-add-meals-style';
 style.textContent = `
-#food-add-dialog .fam-mealrow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 10px}
-#food-add-dialog .fam-mealrow button{min-height:40px;padding:0 4px;border-radius:12px;background:#112d25!important;border:1px solid rgba(178,232,207,.16)!important;color:#98b5aa;font-size:12.5px;font-weight:600;text-align:center;transition:background .18s,border-color .18s,color .18s,box-shadow .18s,transform .18s}
-#food-add-dialog .fam-mealrow button:hover{color:#eef7f2;border-color:rgba(198,248,92,.4)!important}
-#food-add-dialog .fam-mealrow button:active{transform:scale(.95)}
-#food-add-dialog .fam-mealrow button.is-now{background:rgba(198,248,92,.12)!important;border-color:#c6f85c!important;color:#c6f85c;font-weight:700;box-shadow:0 0 16px -5px rgba(198,248,92,.55)}
-#food-add-dialog .fam-mealrow button.is-active{background:#c6f85c!important;border-color:#c6f85c!important;color:#000!important;font-weight:800;box-shadow:0 0 18px -4px rgba(198,248,92,.6)}
+#food-add-dialog .fam-mealrow{display:none!important}
+#food-add-dialog .fam-top{display:flex;flex-direction:column}
+#food-add-dialog .fam-top .fam-dock{order:-1;margin:0 0 8px;gap:6px}
+#food-add-dialog .fam-dock .fam-ib{height:34px;min-height:34px;border-radius:12px}
+#food-add-dialog .fam-dock .fam-ib svg{width:17px;height:17px}
+#food-add-dialog .fam-dock .fam-ib.catalog{order:1}
+#food-add-dialog .fam-dock .fam-ib.photo{order:2}
+#food-add-dialog .fam-dock .fam-ib.barcode{order:3}
+#food-add-dialog .fam-dock .fam-ib.fav{order:4}
+#food-add-dialog .fam-dock .fam-ib.ai{order:5}
+#food-add-dialog .fam-dock .fam-badge-n{top:-6px;right:-4px;min-width:16px;height:16px;font-size:9.5px}
+#food-add-dialog .fam-search{height:38px;border-radius:12px;padding:0 10px 0 12px;gap:8px}
+#food-add-dialog .fam-search svg{width:16px;height:16px}
+#food-add-dialog .fam-mealpick{display:inline;padding:0 1px;margin:0;font:inherit;color:#c6f85c!important;background:none!important;border:0!important;border-bottom:1.5px dashed rgba(198,248,92,.65)!important;border-radius:0!important;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#food-add-dialog .fam-mealmenu{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#food-add-dialog .fam-mealmenu button{min-height:30px;padding:0 12px;border-radius:999px;background:#112d25!important;border:1px solid rgba(178,232,207,.16)!important;color:#98b5aa;font-size:12px;font-weight:600}
+#food-add-dialog .fam-mealmenu button.is-now{background:rgba(198,248,92,.12)!important;border-color:#c6f85c!important;color:#c6f85c}
+#food-add-dialog .fam-mealmenu button.is-active{background:#c6f85c!important;border-color:#c6f85c!important;color:#000!important;font-weight:800}
 `;
 document.head.appendChild(style);
 
 function sync(row) {
-  const now = nowMeal();
   row.querySelectorAll('button').forEach(b => {
     const m = b.dataset.meal;
     b.classList.toggle('is-active', m === selected);
-    b.classList.toggle('is-now', m === now && m !== selected);
     b.setAttribute('aria-pressed', String(m === selected));
-    b.title = m === now ? 'Подходит по времени' : '';
   });
 }
 
@@ -105,9 +117,58 @@ function decorate() {
   sync(row);
 }
 
+/* Слово с приёмом пищи в заголовке становится кнопкой */
+function decorateTitle() {
+  const dlg = document.getElementById('food-add-dialog');
+  const t = dlg && dlg.querySelector('#fam-title');
+  if (!t || t.querySelector('.fam-mealpick')) return;
+  const m = /^Добавить · (.+)$/.exec(t.textContent);
+  if (!m) return;
+  t.textContent = '';
+  t.appendChild(document.createTextNode('Добавить · '));
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'fam-mealpick';
+  b.setAttribute('aria-haspopup', 'true');
+  b.title = 'Сменить приём пищи';
+  b.textContent = m[1];
+  t.appendChild(b);
+}
+let rafT = 0;
+const schedT = () => { if (rafT) return; rafT = requestAnimationFrame(() => { rafT = 0; try { decorateTitle(); } catch (e) {} }); };
+new MutationObserver(schedT).observe(document.body, { childList: true, subtree: true });
+
+function closeMenu() { document.querySelectorAll('#food-add-dialog .fam-mealmenu').forEach(x => x.remove()); }
+document.addEventListener('click', e => {
+  const dlg = document.getElementById('food-add-dialog');
+  if (!dlg || !e.target.closest) return;
+  const pick = e.target.closest('.fam-mealpick');
+  const opt = e.target.closest('.fam-mealmenu button[data-meal]');
+  if (opt) {
+    e.preventDefault();
+    const row = dlg.querySelector('.fam-mealrow') || (decorate(), dlg.querySelector('.fam-mealrow'));
+    const b = row && row.querySelector('button[data-meal="' + opt.dataset.meal + '"]');
+    closeMenu();
+    if (b) b.click();
+    return;
+  }
+  if (pick) {
+    e.preventDefault();
+    if (dlg.querySelector('.fam-mealmenu')) { closeMenu(); return; }
+    const menu = document.createElement('div');
+    menu.className = 'fam-mealmenu';
+    const now = nowMeal();
+    menu.innerHTML = MEALS.map(m => '<button type="button" data-meal="' + m + '" class="' + (m === selected ? 'is-active' : (m === now ? 'is-now' : '')) + '">' + m + '</button>').join('');
+    pick.closest('#fam-title').parentNode.appendChild(menu);
+    return;
+  }
+  if (dlg.querySelector('.fam-mealmenu') && !e.target.closest('.fam-mealmenu')) closeMenu();
+});
+
 window.foodOpenMealWindow = function (meal) {
-  if (MEALS.includes(meal)) selected = meal;
-  base(meal);
+  selected = MEALS.includes(meal) ? meal : nowMeal();
+  base(selected);
   decorate();
+  schedT();
 };
 })();
