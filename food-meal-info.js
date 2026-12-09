@@ -1,9 +1,9 @@
 /* Иконка i справа от названия приёма пищи (#meal-picker .meal-pick-title; разметку строит meal-picker.js; высота и расположение полей — food-meals-clean.js).
-   По нажатию открывается окно на весь экран (отступы 5 px со всех сторон): ориентир на приём (доля 25/35/30/10% от дневных целей из анкеты, как в meal-picker.js)
-   и 3 блюда, лучше всего попадающие в калории и Б/Ж/У приёма при средней порции (FD[].pc.g, иначе 250 г).
-   Кнопки блюд (.mi-d) оформлены как строка запланированной еды (.plan-ent из food-meal-plan.js): пунктирная голубая рамка, название + «Подходит · N г»,
-   ккал и БЖУ в одной строке, справа круглая кнопка +. Нажатие на блюдо открывает его в каталоге для добавления: сначала переключается базовая единица
-   (г или мл у напитков — вместо порции/тарелки/шт.), затем в поле количества проставляются граммы из ориентира. */
+   По нажатию открывается окно на весь экран (отступы 5 px со всех сторон): ориентир на приём (доля 25/35/30/10% от дневных целей из анкеты, как в meal-picker.js).
+   Если за этот приём уже что-то съедено (window.__mealEaten из food-meals-clean.js), в плитках показывается остаток (перебор — со знаком + красным), строкой ниже — норма и съеденное,
+   а три блюда подбираются под ОСТАТОК (при остатке < 40 ккал блюда не предлагаются). Средняя порция: FD[].pc.g, иначе 250 г.
+   Кнопки блюд (.mi-d) оформлены как строка запланированной еды (.plan-ent из food-meal-plan.js). Нажатие на блюдо открывает его в каталоге:
+   сначала переключается базовая единица (г или мл), затем в поле количества проставляются граммы. */
 (() => {
 'use strict';
 if (window.__foodMealInfo) return;
@@ -31,6 +31,7 @@ css.textContent = [
   '#mp-info .mi-tg div{padding:10px 4px;border-radius:14px;background:rgba(255,255,255,.05);text-align:center}',
   '#mp-info .mi-tg b{display:block;font-size:19px;font-weight:700;line-height:1.2}',
   '#mp-info .mi-tg small{display:block;color:#98b5aa;font-size:11.5px}',
+  '#mp-info .mi-tg .over b{color:#ff6b7a!important}',
   '#mp-info .mi-sub{margin:8px 2px 0;color:#98b5aa;font-size:12.5px}',
   '#mp-info .mi-lab{margin:16px 2px 8px;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#7f9d92}',
   '#mp-info .mi-d{display:grid;grid-template-columns:minmax(0,1fr) auto 38px;gap:10px;align-items:center;width:100%;min-width:0;margin:0 0 8px;padding:12px;border-radius:16px;border:1px dashed rgba(127,208,255,.55);background:rgba(127,208,255,.07);color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}',
@@ -140,12 +141,23 @@ function openInfo(idx) {
   if (!K || !(K > 0)) {
     body = '<div class="mi-sub">Заполните анкету в «Мои цели», чтобы увидеть ориентир и подбор блюд.</div>';
   } else {
-    const tg = { k: K * share, p: (Number(t.p) || 0) * share, f: (Number(t.f) || 0) * share, c: (Number(t.c) || 0) * share };
-    const list = pick(tg, meal);
-    body = '<div class="mi-tg"><div><b>' + r0(tg.k) + '</b><small>ккал</small></div><div><b style="color:#56ccf2">' + r0(tg.p) + '</b><small>Б, г</small></div><div><b style="color:#f2c94c">' + r0(tg.f) + '</b><small>Ж, г</small></div><div><b style="color:#bb6bd9">' + r0(tg.c) + '</b><small>У, г</small></div></div>' +
-      '<div class="mi-sub">Это ' + Math.round(share * 100) + '% дневного ориентира из анкеты.</div>' +
-      '<div class="mi-lab">Подходящие блюда · средняя порция</div>' +
-      (list.length ? list.map(x => '<button type="button" class="mi-d" data-n="' + E(x.f.n) + '" data-m="' + meal + '" data-g="' + r0(x.g) + '"><span class="mi-m"><b>' + E(x.f.n) + '</b><small><span class="mi-st">Подходит</span> · ' + r0(x.g) + ' г</small></span><span class="mi-k"><b>' + r0(x.k) + '</b><small>ккал</small><span class="ec-mac"><i class="p">Б ' + r1(x.p) + '</i><i class="f">Ж ' + r1(x.fa) + '</i><i class="c">У ' + r1(x.c) + '</i></span></span><span class="mi-go" aria-hidden="true">+</span></button>').join('') : '<div class="mi-sub">Подходящих блюд в каталоге не нашлось.</div>') +
+    const full = { k: K * share, p: (Number(t.p) || 0) * share, f: (Number(t.f) || 0) * share, c: (Number(t.c) || 0) * share };
+    const ea = window.__mealEaten ? window.__mealEaten(meal) : { k: 0, p: 0, f: 0, c: 0 };
+    const had = ea.k > 0 || ea.p > 0 || ea.f > 0 || ea.c > 0;
+    const rem = { k: full.k - ea.k, p: full.p - ea.p, f: full.f - ea.f, c: full.c - ea.c };
+    const tile = (v, col, lab) => v >= -0.5 ? '<div><b style="color:' + col + '">' + r0(v) + '</b><small>' + lab + '</small></div>' : '<div class="over"><b>+' + r0(-v) + '</b><small>' + lab + ' · перебор</small></div>';
+    const tiles = tile(rem.k, '#eef7f2', 'ккал') + tile(rem.p, '#56ccf2', 'Б, г') + tile(rem.f, '#f2c94c', 'Ж, г') + tile(rem.c, '#bb6bd9', 'У, г');
+    const pct = Math.round(share * 100);
+    const sub = had
+      ? 'Осталось с учётом съеденного. Норма приёма (' + pct + '% дня): ' + r0(full.k) + ' ккал · Б ' + r0(full.p) + ' · Ж ' + r0(full.f) + ' · У ' + r0(full.c) + '. Съедено: ' + r0(ea.k) + ' ккал · Б ' + r1(ea.p) + ' · Ж ' + r1(ea.f) + ' · У ' + r1(ea.c) + '. Знак «+» — перебор.'
+      : 'Это ' + pct + '% дневного ориентира из анкеты.';
+    const need = had ? { k: Math.max(0, rem.k), p: Math.max(0, rem.p), f: Math.max(0, rem.f), c: Math.max(0, rem.c) } : full;
+    const enough = had && need.k < 40;
+    const list = enough ? [] : pick(need, meal);
+    body = '<div class="mi-tg">' + tiles + '</div><div class="mi-sub">' + sub + '</div>' +
+      '<div class="mi-lab">' + (had ? 'Подходящие блюда · чтобы добрать остаток' : 'Подходящие блюда · средняя порция') + '</div>' +
+      (enough ? '<div class="mi-sub">' + (rem.k < -0.5 ? 'Норма этого приёма превышена, добавлять блюда не нужно.' : 'Норма этого приёма выполнена.') + '</div>' : '') +
+      (list.length ? list.map(x => '<button type="button" class="mi-d" data-n="' + E(x.f.n) + '" data-m="' + meal + '" data-g="' + r0(x.g) + '"><span class="mi-m"><b>' + E(x.f.n) + '</b><small><span class="mi-st">Подходит</span> · ' + r0(x.g) + ' г</small></span><span class="mi-k"><b>' + r0(x.k) + '</b><small>ккал</small><span class="ec-mac"><i class="p">Б ' + r1(x.p) + '</i><i class="f">Ж ' + r1(x.fa) + '</i><i class="c">У ' + r1(x.c) + '</i></span></span><span class="mi-go" aria-hidden="true">+</span></button>').join('') : (enough ? '' : '<div class="mi-sub">Подходящих блюд в каталоге не нашлось.</div>')) +
       '<div class="mi-note">Условное распределение дневного ориентира, не обязательная норма и не медицинская рекомендация. КБЖУ блюд ориентировочные. Учитывайте ограничения из анкеты.</div>';
   }
   d.innerHTML = '<div class="mi-hd"><h3>Ориентир · ' + meal + '</h3><button type="button" class="mi-x" aria-label="Закрыть">✕</button></div><div class="mi-bd">' + body + '</div>';
