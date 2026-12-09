@@ -1,0 +1,41 @@
+name: Fix cooked dishes
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fix
+        run: |
+          mkdir -p tools/out
+          cat > /tmp/fix.js <<'EOF'
+          const fs = require('fs');
+          const d = JSON.parse(fs.readFileSync('catalog.json', 'utf8'));
+          const log = [];
+          const by = id => d.items.find(i => i.id === id);
+          const n1 = by('fd-4f42598c');
+          if (n1) { n1.rc = 'rnood150'; log.push('Лапша: rnood150'); }
+          const b = by('fd-ed1cedcf');
+          if (b) { b.kd = 'dish'; b.cat = 'side'; delete b.grp; b.rc = 'beet150'; log.push('Свёкла -> блюдо'); }
+          const del = new Set(['fd-202e27b0', 'fd-5324c6d7', 'fd-7f2526fc']);
+          d.items.filter(i => del.has(i.id)).forEach(i => log.push('Удалено: ' + i.id + ' ' + i.n));
+          d.items = d.items.filter(i => !del.has(i.id));
+          d.count = d.items.length;
+          fs.writeFileSync('catalog.json', JSON.stringify(d));
+          log.push('Записей: ' + d.count);
+          fs.writeFileSync('tools/out/fix_log.txt', log.join('\n') + '\n');
+          EOF
+          node /tmp/fix.js
+          sed -i 's#/запечённ/\.test(n)#/запеченн/.test(n)#; s#/тушён|тушёная/\.test(n)#/тушен/.test(n)#; s#/отварн/\.test(n)#/отварн|варен/.test(n)#' food-recipe-ui.js
+          echo "recipe-ui zapechen: $(grep -cF '/запеченн/.test(n)' food-recipe-ui.js)" >> tools/out/fix_log.txt
+          echo "recipe-ui tushen: $(grep -cF '/тушен/.test(n)' food-recipe-ui.js)" >> tools/out/fix_log.txt
+          echo "recipe-ui varen: $(grep -cF '/отварн|варен/.test(n)' food-recipe-ui.js)" >> tools/out/fix_log.txt
+      - name: Commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add catalog.json food-recipe-ui.js tools/out/fix_log.txt
+          git commit -m "Исправлены варёные блюда: лапша, свёкла, дубли, шаги рецептов" || true
+          git push
