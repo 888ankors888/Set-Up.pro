@@ -134,8 +134,23 @@ function decorateTitle() {
   b.textContent = m[1];
   t.appendChild(b);
 }
+/* Старый второй уровень групп в «Продукты» («Все группы», «Мясо и птица» и т.д.) дублирует новую строку из food-categories-ui.js (.fs-row) — скрываем его */
+const OLDG = ['Все группы', 'Мясо и птица', 'Рыба и морепродукты', 'Яйца и молочное', 'Крупы и гарниры', 'Хлеб и выпечка', 'Фрукты и ягоды', 'Орехи и масла', 'Соусы и приправы'];
+const ownText = el => Array.from(el.childNodes).filter(n => n.nodeType === 3).map(n => n.nodeValue).join('').trim();
+function hideOldGroups() {
+  const dlg = document.getElementById('food-add-dialog');
+  if (!dlg) return;
+  const bar = dlg.querySelector('.fam-cats:not(.fs-row)');
+  dlg.querySelectorAll('button,[role="button"],.fam-chip,[data-act]').forEach(el => {
+    if (el.closest('.fs-row') || el.closest('.fam-mealmenu') || el.closest('.fam-dock')) return;
+    if (!OLDG.includes(ownText(el))) return;
+    const c = el.parentElement;
+    if (c && c !== bar && !c.contains(bar) && !c.closest('.fs-row') && c.id !== 'food-add-dialog') c.style.display = 'none';
+    else el.style.display = 'none';
+  });
+}
 let rafT = 0;
-const schedT = () => { if (rafT) return; rafT = requestAnimationFrame(() => { rafT = 0; try { decorateTitle(); } catch (e) {} }); };
+const schedT = () => { if (rafT) return; rafT = requestAnimationFrame(() => { rafT = 0; try { decorateTitle(); hideOldGroups(); } catch (e) {} }); };
 new MutationObserver(schedT).observe(document.body, { childList: true, subtree: true });
 
 function closeMenu() { document.querySelectorAll('#food-add-dialog .fam-mealmenu').forEach(x => x.remove()); }
