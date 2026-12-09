@@ -1,0 +1,2 @@
+Не нашёл массив FD в index.html (ожидаю "const FD = [" / "let FD = [" / "var FD = [").
+EXPORT FAILED, exit code 1
