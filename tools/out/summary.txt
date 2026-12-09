@@ -1,2 +1,10 @@
 Не нашёл массив FD в index.html (ожидаю "const FD = [" / "let FD = [" / "var FD = [").
+Диагностика: строк с FD — 7
+ai-input.js:41:   const food=r.food==null?null:FD[r.food],valid=food&&Number.isFinite(r.grams)&&r.grams>0&&r.grams<=100000;
+ai-input.js:73:  const valid=aiRows.every(r=>r.food!=null&&FD[r.food]&&Number.isFinite(r.grams)&&r.grams>0&&r.grams<=100000);
+ai-input.js:76:  const added=aiRows.map(r=>{const f=FD[r.food],m=r.grams/100;return {id:crypto.randomUUID(),date:aiDate,time,meal:aiMeal,name:f.n,g:round(r.grams),k:round(f.k*m),p:round(f.p*m),f:round(f.f*m),c:round(f.u*m),thumb:''}});
+food-meal-info.js:4: ри остатке < 40 ккал блюда не предлагаются). Средняя порция: FD[].pc.g, иначе 250 г.
+index.html:278: const FD=`0|Куриная грудка варёная|137|29.8|1.8|0
+index.html:385: loat(v)||0;jg[i]=g;const e=$('#jr'+i);if(e)e.innerHTML=jNums(FD[i],g)}
+index.html:387: function jAdd(i){const x=FD[i],g=jg[i]==null?100:jg[i];if(!(g>0)){toast('Укажите вес');return}const m=g/100;jPut({n:x.n,g,k:x.k*m,p:x.p*m,f:x.f*m,c:x.u*m})}
 EXPORT FAILED, exit code 1
