@@ -1,0 +1,3 @@
+Ошибки компиляции inline-скриптов index.html: было 0, стало 0
+OK. Записей: 632, id уникальны
+Записано: index.html, ai-input.js, tools/out/fd_ids.json

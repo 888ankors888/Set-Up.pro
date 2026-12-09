@@ -17,7 +17,7 @@ function aiOpen(settings=false){
 function aiCandidates(row){
  const norm=t=>String(t||'').toLowerCase().replace(/ё/g,'е');
  const words=norm(row.name+' '+(row.preparation||'')).split(/[^а-яa-z0-9]+/).filter(w=>w.length>2);
- return FD.map((food,i)=>({food,i,score:words.reduce((v,w)=>v+(norm(food.n).includes(w.slice(0,Math.min(w.length,5)))?1:0),0)})).sort((a,b)=>b.score-a.score||a.food.n.localeCompare(b.food.n,'ru'));
+ return fdEnsureIds().map(food=>({food,i:food.id,score:words.reduce((v,w)=>v+(norm(food.n).includes(w.slice(0,Math.min(w.length,5)))?1:0),0)})).sort((a,b)=>b.score-a.score||a.food.n.localeCompare(b.food.n,'ru'));
 }
 function aiDraw(){
  const d=aiDialog();
@@ -33,12 +33,12 @@ function aiDraw(){
  aiTotals();
 }
 function aiRowHtml(r,i){
- return `<section class="card" style="padding:14px"><div class="topline"><b>${esc(r.name)}</b><button class="x" aria-label="Удалить продукт" onclick="aiRows.splice(${i},1);aiDraw()">×</button></div><p class="subtle">Распознано: ${r.quantity!=null?esc(r.quantity)+' '+esc(r.unit||'шт.')+'; ':''}${r.weight_g!=null?esc(r.weight_g)+' г; ':''}${esc(r.preparation||'приготовление не указано')}</p><label for="ai-food-${i}">Соответствующий продукт из каталога</label><select id="ai-food-${i}" onchange="aiRows[${i}].food=this.value===''?null:Number(this.value);aiTotals()"><option value="">Выберите продукт — автоматически не подставляется</option>${aiCandidates(r).map(x=>`<option value="${x.i}" ${r.food===x.i?'selected':''}>${esc(x.food.n)} · ${x.food.k} ккал/100 г</option>`).join('')}</select><label for="ai-weight-${i}">Вес съедобной части, г ${r.quantity!=null?'(общий вес всей порции)':''}</label><input id="ai-weight-${i}" type="number" min="0.1" max="100000" step="0.1" value="${r.grams??''}" placeholder="Взвесьте без скорлупы, костей и упаковки" oninput="aiRows[${i}].grams=this.value===''?null:Number(this.value);aiTotals()"><div class="subtle" id="ai-numbers-${i}" style="margin-top:8px"></div></section>`;
+ return `<section class="card" style="padding:14px"><div class="topline"><b>${esc(r.name)}</b><button class="x" aria-label="Удалить продукт" onclick="aiRows.splice(${i},1);aiDraw()">×</button></div><p class="subtle">Распознано: ${r.quantity!=null?esc(r.quantity)+' '+esc(r.unit||'шт.')+'; ':''}${r.weight_g!=null?esc(r.weight_g)+' г; ':''}${esc(r.preparation||'приготовление не указано')}</p><label for="ai-food-${i}">Соответствующий продукт из каталога</label><select id="ai-food-${i}" onchange="aiRows[${i}].food=this.value===''?null:this.value;aiTotals()"><option value="">Выберите продукт — автоматически не подставляется</option>${aiCandidates(r).map(x=>`<option value="${x.i}" ${r.food===x.i?'selected':''}>${esc(x.food.n)} · ${x.food.k} ккал/100 г</option>`).join('')}</select><label for="ai-weight-${i}">Вес съедобной части, г ${r.quantity!=null?'(общий вес всей порции)':''}</label><input id="ai-weight-${i}" type="number" min="0.1" max="100000" step="0.1" value="${r.grams??''}" placeholder="Взвесьте без скорлупы, костей и упаковки" oninput="aiRows[${i}].grams=this.value===''?null:Number(this.value);aiTotals()"><div class="subtle" id="ai-numbers-${i}" style="margin-top:8px"></div></section>`;
 }
 function aiTotals(){
  let total={g:0,k:0,p:0,f:0,c:0},ready=aiRows.length>0;
  aiRows.forEach((r,i)=>{
-  const food=r.food==null?null:FD[r.food],valid=food&&Number.isFinite(r.grams)&&r.grams>0&&r.grams<=100000;
+  const food=r.food==null?null:fdById(r.food),valid=food&&Number.isFinite(r.grams)&&r.grams>0&&r.grams<=100000;
   if(!valid)ready=false;
   const line=document.getElementById('ai-numbers-'+i);
   if(!valid){if(line)line.textContent='Выберите продукт и укажите вес. КБЖУ пока не рассчитаны.';return}
@@ -70,10 +70,10 @@ async function aiParse(){
 function aiSave(){
  if(!aiRows.length)return;
  if(!document.getElementById('ai-confirm')?.checked){toast('Подтвердите проверку продуктов и веса');return}
- const valid=aiRows.every(r=>r.food!=null&&FD[r.food]&&Number.isFinite(r.grams)&&r.grams>0&&r.grams<=100000);
+ const valid=aiRows.every(r=>r.food!=null&&fdById(r.food)&&Number.isFinite(r.grams)&&r.grams>0&&r.grams<=100000);
  if(!valid||!/^\d{4}-\d{2}-\d{2}$/.test(aiDate)||aiDate>today()||!['Завтрак','Обед','Ужин','Перекус'].includes(aiMeal)){toast('Проверьте дату, продукты и вес');return}
  const time=new Date().toTimeString().slice(0,5),round=n=>Math.round(n*10)/10;
- const added=aiRows.map(r=>{const f=FD[r.food],m=r.grams/100;return {id:crypto.randomUUID(),date:aiDate,time,meal:aiMeal,name:f.n,g:round(r.grams),k:round(f.k*m),p:round(f.p*m),f:round(f.f*m),c:round(f.u*m),thumb:''}});
+ const added=aiRows.map(r=>{const f=fdById(r.food),m=r.grams/100;return {id:crypto.randomUUID(),date:aiDate,time,meal:aiMeal,name:f.n,g:round(r.grams),k:round(f.k*m),p:round(f.p*m),f:round(f.f*m),c:round(f.u*m),thumb:''}});
  const next={...S,entries:[...S.entries,...added]};
  try{localStorage.setItem('nt1',JSON.stringify(next))}catch(error){toast('Не удалось сохранить. Освободите память браузера; записи не добавлены.');return}
  S=next;const savedDate=aiDate;aiRows=[];aiQuestions=[];aiDraft='';aiError='';document.getElementById('ai-dialog').close();day=savedDate;tab='diary';render();toast('Продукты записаны в дневник');

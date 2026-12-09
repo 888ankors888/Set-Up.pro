@@ -373,18 +373,22 @@ const FD=`0|Куриная грудка варёная|137|29.8|1.8|0
 10|Чай без сахара|0|0|0|0
 10|Вино красное сухое|68|0.1|0|0.2
 10|Пиво|43|0.5|0|3.5`.split('\n').map(s=>{const a=s.split('|');return{c:+a[0],n:a[1],k:+a[2],p:+a[3],f:+a[4],u:+a[5]}});
+const fdKey=s=>String(s).toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
+function fdHash(s){let h=2166136261;for(const ch of s){h^=ch.codePointAt(0);h=Math.imul(h,16777619)}return(h>>>0).toString(16).padStart(8,'0')}
+function fdEnsureIds(){const used=new Set();for(const x of FD)if(x.id)used.add(x.id);for(const x of FD){if(x.id)continue;const b='fd-'+fdHash(fdKey(x.n));let id=b,k=2;while(used.has(id))id=b+'-'+k++;x.id=id;used.add(id)}return FD}
+function fdById(id){return fdEnsureIds().find(x=>x.id===id)||null}
 let jq='',jc=-1,jhp=false,jlk=false,js='n',jg={},jp=null;
 function jRows(){
   const q=jq.trim().toLowerCase();
-  const l=FD.map((x,i)=>({...x,i})).filter(x=>(jc<0||x.c===jc)&&(!q||x.n.toLowerCase().includes(q))&&(!jhp||x.p>=15)&&(!jlk||x.k<=100));
+  const l=fdEnsureIds().map(x=>({...x,i:x.id})).filter(x=>(jc<0||x.c===jc)&&(!q||x.n.toLowerCase().includes(q))&&(!jhp||x.p>=15)&&(!jlk||x.k<=100));
   l.sort(js==='n'?(a,b)=>a.n.localeCompare(b.n,'ru'):js==='k'?(a,b)=>a.k-b.k:(a,b)=>b.p-a.p);
   return l;
 }
 function jNums(x,g){const m=g/100;return `<div><b>${r0(x.k*m)}</b><span>ккал</span></div><div><b>${(x.p*m).toFixed(1)}</b><span>белки, г</span></div><div><b>${(x.f*m).toFixed(1)}</b><span>жиры, г</span></div><div><b>${(x.u*m).toFixed(1)}</b><span>углеводы, г</span></div>`}
-function jRow(x){const g=jg[x.i]==null?100:jg[x.i];return `<div class="card" style="padding:12px"><div class="row" style="align-items:center"><div style="flex:2"><b>${esc(x.n)}</b><br><small class="mu">${FC[x.c]} · на 100 г: ${x.k} ккал, Б ${x.p}, Ж ${x.f}, У ${x.u}</small></div><div style="flex:1"><label style="margin:0 0 2px">Вес, г</label><input type="number" min="1" value="${g}" oninput="jSet(${x.i},this.value)"></div></div><div class="m3" style="grid-template-columns:repeat(4,1fr)" id="jr${x.i}">${jNums(x,g)}</div><button class="btn s" style="margin-top:10px;padding:9px" onclick="jAdd(${x.i})">В дневник</button></div>`}
-function jSet(i,v){const g=parseFloat(v)||0;jg[i]=g;const e=$('#jr'+i);if(e)e.innerHTML=jNums(FD[i],g)}
+function jRow(x){const g=jg[x.i]==null?100:jg[x.i];return `<div class="card" style="padding:12px"><div class="row" style="align-items:center"><div style="flex:2"><b>${esc(x.n)}</b><br><small class="mu">${FC[x.c]} · на 100 г: ${x.k} ккал, Б ${x.p}, Ж ${x.f}, У ${x.u}</small></div><div style="flex:1"><label style="margin:0 0 2px">Вес, г</label><input type="number" min="1" value="${g}" oninput="jSet('${x.i}',this.value)"></div></div><div class="m3" style="grid-template-columns:repeat(4,1fr)" id="jr${x.i}">${jNums(x,g)}</div><button class="btn s" style="margin-top:10px;padding:9px" onclick="jAdd('${x.i}')">В дневник</button></div>`}
+function jSet(i,v){const g=parseFloat(v)||0;jg[i]=g;const e=$('#jr'+i);if(e)e.innerHTML=jNums(fdById(i),g)}
 function jPut(o){const entry={id:Date.now()+''+(uid++),date:today(),time:new Date().toTimeString().slice(0,5),meal:mealNow(),name:o.n,g:r0(o.g),k:r0(o.k),p:Math.round(o.p*10)/10,f:Math.round(o.f*10)/10,c:Math.round(o.c*10)/10,thumb:''};try{S=foodNutritionRepo().append([entry]).state}catch(e){toast('Не удалось сохранить; запись не добавлена');return}toast('Записано в дневник')}
-function jAdd(i){const x=FD[i],g=jg[i]==null?100:jg[i];if(!(g>0)){toast('Укажите вес');return}const m=g/100;jPut({n:x.n,g,k:x.k*m,p:x.p*m,f:x.f*m,c:x.u*m})}
+function jAdd(i){const x=fdById(i),g=jg[i]==null?100:jg[i];if(!(g>0)){toast('Укажите вес');return}const m=g/100;jPut({n:x.n,g,k:x.k*m,p:x.p*m,f:x.f*m,c:x.u*m})}
 function jList(){
   const l=jRows(),e=$('#jl');if(!e)return;
   let h='';
