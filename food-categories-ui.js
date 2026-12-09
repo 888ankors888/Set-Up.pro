@@ -1,4 +1,4 @@
-/* Категории каталога: одна строка со свайпом, иконки, счётчики, порядок групп и подкатегории продуктов (группа закрепляется слева после «Все», справа раскрываются синие подгруппы). */
+/* Категории каталога: одна строка со свайпом, иконки, счётчики, порядок групп; под «Продукты» — вторая строка: «Все группы» и группы, при выборе группа закрепляется слева, справа раскрываются синие подгруппы. */
 (() => {
 'use strict';
 if (window.__foodCategoriesUi) return;
@@ -196,6 +196,7 @@ css.textContent = `
 #food-add-dialog .fam-cats .fam-chip:active{transform:scale(.95)}
 #food-add-dialog .fam-cats .fam-chip.on{background:linear-gradient(160deg,#d6ff7a,#b5ec3f)!important;border-color:#c6f85c!important;color:#0a1914;box-shadow:0 0 0 2px rgba(198,248,92,.18),0 10px 22px -8px rgba(198,248,92,.65)}
 #food-add-dialog .fam-cats .fam-chip.on::after{background:rgba(10,25,20,.16);color:#0a1914}
+#food-add-dialog .fam-cats.fs-row{margin-top:-4px}
 #food-add-dialog .fam-cats .fam-chip.fs-sub{background:linear-gradient(160deg,#17507f,#0d2f4d)!important;border-color:rgba(96,176,255,.45)!important;color:#d7ecff}
 #food-add-dialog .fam-cats .fam-chip.fs-sub[data-n]::after{background:rgba(120,190,255,.18);color:#9fd2ff}
 #food-add-dialog .fam-cats .fam-chip.fs-sub.on{background:linear-gradient(160deg,#6cbcff,#2f8ae6)!important;border-color:#8fceff!important;color:#06182a;box-shadow:0 0 0 2px rgba(96,176,255,.2),0 10px 22px -8px rgba(80,160,255,.65)}
@@ -239,36 +240,40 @@ function enableMouseDrag(bar) {
   window.addEventListener('pointercancel', up);
 }
 
-/* Подкатегории продуктов: чипы в строке категорий + фильтрация строк списка */
+/* Вторая строка под категориями: «Все группы» + группы продуктов; выбранная группа закрепляется слева, справа раскрываются синие подгруппы */
 function buildSub(bar, inProd) {
-  let want = [];
-  if (inProd) {
-    const pc = prodCounts(), base = (RANK['Продукты'] || 1) * 1000;
-    if (fs.g < 0) {
-      GROUPS.forEach((g, i) => { if (pc.cg[i] > 0) want.push({ label: g[0], g: i, s: '', ic: g[1], n: pc.cg[i], order: base + 1 + i, grp: true, on: false }); });
-    } else {
-      const g = GROUPS[fs.g];
-      want.push({ label: g[0], g: fs.g, s: '', ic: g[1], n: pc.cg[fs.g] || 0, order: 1, grp: true, on: true });
-      g[2].forEach((s, j) => { const n = pc.cs[fs.g + '|' + s]; if (n > 0) want.push({ label: s, g: fs.g, s, ic: '', n, order: 2 + j, grp: false, on: fs.s === s }); });
-    }
+  let row = bar.nextElementSibling && bar.nextElementSibling.classList.contains('fs-row') ? bar.nextElementSibling : null;
+  if (!inProd) { if (row) row.remove(); return; }
+  const pc = prodCounts();
+  const want = [{ label: 'Все группы', g: -1, s: '', ic: '✨', n: 0, kind: 'all', on: fs.g < 0 }];
+  if (fs.g < 0) {
+    GROUPS.forEach((g, i) => { if (pc.cg[i] > 0) want.push({ label: g[0], g: i, s: '', ic: g[1], n: pc.cg[i], kind: 'grp', on: false }); });
+  } else {
+    const g = GROUPS[fs.g];
+    want.push({ label: g[0], g: fs.g, s: '', ic: g[1], n: pc.cg[fs.g] || 0, kind: 'grp', on: true });
+    g[2].forEach(s => { const n = pc.cs[fs.g + '|' + s]; if (n > 0) want.push({ label: s, g: fs.g, s, ic: '', n, kind: 'sub', on: fs.s === s }); });
   }
-  const sig = JSON.stringify(want.map(w => [w.label, w.n, w.on, w.order]));
-  const have = bar.querySelectorAll('.fs-chip');
-  if (bar.__fsSig === sig && have.length === want.length) return;
-  have.forEach(b => b.remove());
+  const sig = JSON.stringify(want.map(w => [w.label, w.n, w.on]));
+  if (row && row.__fsSig === sig) return;
+  if (!row) {
+    row = document.createElement('div');
+    row.className = 'fam-cats fs-row';
+    bar.insertAdjacentElement('afterend', row);
+    enableMouseDrag(row);
+  }
+  row.textContent = '';
   want.forEach(w => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'fam-chip fs-chip ' + (w.grp ? 'fs-grp' : 'fs-sub') + (w.on ? ' on' : '');
+    b.className = 'fam-chip fs-chip fs-' + (w.kind === 'sub' ? 'sub' : w.kind) + (w.on ? ' on' : '');
     b.textContent = w.label;
     b.dataset.fsG = String(w.g);
     b.dataset.fsS = w.s;
     if (w.ic) b.setAttribute('data-ic', w.ic);
     if (w.n > 0) b.setAttribute('data-n', String(w.n));
-    b.style.order = String(w.order);
-    bar.appendChild(b);
+    row.appendChild(b);
   });
-  bar.__fsSig = sig;
+  row.__fsSig = sig;
 }
 function filterRows(dlg, inProd) {
   const rows = dlg.querySelectorAll('.fam-row[data-key]');
@@ -291,10 +296,11 @@ document.addEventListener('click', e => {
   e.preventDefault();
   e.stopPropagation();
   const g = Number(b.dataset.fsG), s = b.dataset.fsS || null;
-  if (b.classList.contains('fs-grp')) { if (fs.g === g) { fs.g = -1; fs.s = null; } else { fs.g = g; fs.s = null; } }
+  if (b.classList.contains('fs-all')) { fs.g = -1; fs.s = null; }
+  else if (b.classList.contains('fs-grp')) { if (fs.g === g) { fs.g = -1; fs.s = null; } else { fs.g = g; fs.s = null; } }
   else { fs.s = fs.s === s ? null : s; }
-  const bar = b.closest('.fam-cats');
-  if (bar) bar.scrollTo({ left: 0, behavior: 'smooth' });
+  const row = b.closest('.fs-row');
+  if (row) row.scrollTo({ left: 0, behavior: 'smooth' });
   schedule();
 }, true);
 
@@ -302,13 +308,12 @@ let lastActive = '';
 function decorate() {
   const dlg = document.getElementById('food-add-dialog');
   if (!dlg) return;
-  const bar = dlg.querySelector('.fam-cats');
+  const bar = dlg.querySelector('.fam-cats:not(.fs-row)');
   if (!bar) return;
   regroup();
   const cnt = counts();
   let active = null;
   bar.querySelectorAll('.fam-chip').forEach((ch, idx) => {
-    if (ch.classList.contains('fs-chip')) return;
     const name = ch.textContent.trim();
     if (name === 'Избранное' || DROP[norm(name)]) { ch.setAttribute('data-hide', '1'); return; }
     ch.setAttribute('data-ic', ICONS[name] || '🍽️');
