@@ -52,7 +52,7 @@ const GROUPS = [
 const GI = {};
 GROUPS.forEach((g, i) => { GI[g[0]] = i; });
 const R = (g, s, p) => [GI[g], s, new RegExp('(?:^|[^а-я])(?:' + p + ')')];
-/* Правила по названию: R(группа, подгруппа, основы слов). Первое совпадение выигрывает; порядок важен (частные случаи выше общих). Не найдено — Бакалея / Прочее. */
+/* Правила по названию: R(группа, подгруппа, основы слов). Первое совпадение выигрывает; порядок важен (частные случаи выше общих). Не найдено — Бакалея / Прочее. Продукты этапа 1 (catalog-stage1.txt) имеют явную подгруппу f.sg и правилами не классифицируются. */
 const RULES = [
   /* Детское питание */
   R(G.baby, 'Смеси', 'детск[а-я]* смес|молочн[а-я]* смес|смесь детск|нутрилон|малютка'),
@@ -199,6 +199,7 @@ const RULES = [
 ];
 const CLS = new Map();
 function cls(f) {
+  if (f.sg) return f.sg;
   const key = f.n;
   let r = CLS.get(key);
   if (r) return r;
@@ -381,4 +382,45 @@ let raf = 0;
 const schedule = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; try { decorate(); } catch (e) {} }); };
 new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
 schedule();
+
+/* Этап 1 каталога продуктов: файл catalog-stage1.txt («#Категория|Подгруппа», далее «Название|ккал|Б|Ж|У» на 100 г). Новые записи добавляются в FD; у уже существующих продуктов обновляются КБЖУ и подгруппа (блюда с тем же названием не трогаем). Подгруппа хранится в f.sg = [индекс группы, название подгруппы]. */
+let stage1 = null;
+function applyStage1() {
+  if (!stage1) return;
+  const arr = foodsArr();
+  if (!arr.length) return;
+  const by = new Map();
+  arr.forEach(f => { if (f && f.n) by.set(norm(f.n), f); });
+  stage1.forEach(it => {
+    const gi = GI[it.g];
+    if (gi === undefined) return;
+    let f = by.get(norm(it.n));
+    if (f && f.kd === 'dish') return;
+    if (!f) { f = { n: it.n }; arr.push(f); by.set(norm(it.n), f); }
+    f.k = it.k; f.p = it.p; f.f = it.f; f.u = it.u;
+    f.cat = 'Продукты'; f.kd = 'food'; f.sg = [gi, it.s];
+  });
+  CLS.clear();
+  schedule();
+}
+document.addEventListener('food-catalog-ready', () => { if (stage1) setTimeout(applyStage1, 0); });
+fetch('catalog-stage1.txt?v=1', { cache: 'no-cache' })
+  .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
+  .then(t => {
+    const items = [];
+    let g = '', s = '';
+    t.split('\n').forEach(l => {
+      l = l.trim();
+      if (!l) return;
+      if (l.charAt(0) === '#') { const a = l.slice(1).split('|'); g = a[0]; s = a[1]; return; }
+      const a = l.split('|');
+      if (a.length < 5) return;
+      items.push({ n: a[0], k: +a[1], p: +a[2], f: +a[3], u: +a[4], g, s });
+    });
+    stage1 = items;
+    let tries = 0;
+    const run = () => { if (foodsArr().length) applyStage1(); else if (++tries < 60) setTimeout(run, 250); };
+    run();
+  })
+  .catch(e => { try { console.warn('catalog-stage1.txt не загружен', e); } catch (x) {} });
 })();
