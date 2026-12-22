@@ -1,4 +1,4 @@
-/* Фильтр каталога: иконка слева в строке категорий (вместо «Все») открывает окно по центру с размытым фоном. Группы и подгруппы продуктов (2-й и 3-й порядок) и кухни показываются вертикальным списком; строки групп/кухонь под основными категориями скрыты, счётчики и иконки в названиях категорий убраны, строка категорий в два ряда со свайпом. Логика фильтрации остаётся в food-categories-ui.js и food-add-modal.js: окно только нажимает их скрытые чипы. */
+/* Фильтр каталога: иконка слева в строке категорий (вместо «Все») открывает окно по центру с размытым фоном. Группы и подгруппы продуктов (2-й и 3-й порядок) и кухни показываются вертикальным списком; строки групп/кухонь под основными категориями скрыты, счётчики и иконки в названиях категорий убраны, строка категорий в два ряда со свайпом. Долгое нажатие на подгруппу (или «⋯») открывает 4-й уровень: уточняющие метки (например, у «Курица»: грудка, бедро, крылья), по названию позиций. Логика фильтрации остаётся в food-categories-ui.js и food-add-modal.js: окно только нажимает их скрытые чипы. */
 (() => {
 'use strict';
 if (window.__foodFilter) return;
@@ -8,6 +8,35 @@ const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp
 const ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M7 12h10"/><path d="M10 18h4"/></svg>';
 let counts = {};
 let dlg = null;
+
+const TAGS = {
+  'Овощи': [['Томаты и огурцы', 'помидор|томат|огур'], ['Капуста', 'капуст|брокколи'], ['Корнеплоды и картофель', 'морков|свекл|редис|редьк|репа|картоф|картош|батат'], ['Лук и чеснок', 'лук|чеснок|порей'], ['Перец, кабачки, баклажаны', 'перец|баклажан|кабач|цукини']],
+  'Фрукты': [['Цитрусовые', 'апельсин|мандарин|лимон|грейпфрут|помело|лайм'], ['Яблоки и груши', 'яблок|груш|айв'], ['Тропические', 'банан|манго|ананас|авокадо|киви|папайя|маракуй|кокос'], ['Косточковые', 'персик|абрикос|слив|вишн|черешн|нектарин']],
+  'Курица': [['Грудка', 'грудк'], ['Бедро и голень', 'бедр|голен|окорочок|окорок'], ['Крылья', 'крыл'], ['Филе', 'филе'], ['Фарш', 'фарш']],
+  'Говядина': [['Стейки', 'стейк|рибай|вырезк|антрекот'], ['Фарш', 'фарш'], ['Тушёная и варёная', 'тушен|варен|гуляш']],
+  'Свинина': [['Шея и корейка', 'шея|шейк|корейк'], ['Рёбра', 'ребр'], ['Окорок и рулька', 'окорок|рулька'], ['Фарш', 'фарш']],
+  'Индейка': [['Грудка', 'грудк'], ['Бедро и голень', 'бедр|голен'], ['Фарш', 'фарш']],
+  'Сыры': [['Твёрдые', 'твердый|пармезан|чеддер|гауд|маасдам|эдам'], ['Мягкие и рассольные', 'моцарелл|рикотт|маскарпоне|бри|камамбер|фета|брынз'], ['Плавленые и сливочные', 'плавлен|творожн|крем-сыр|филадельф|сливочн']],
+  'Творог и сырки': [['Творог', 'творог'], ['Сырки', 'сырок|сырки']],
+  'Кефир, ряженка, йогурт питьевой': [['Кефир', 'кефир'], ['Ряженка', 'ряженк'], ['Йогурт', 'йогурт'], ['Айран', 'айран']],
+  'Рыба охлаждённая': [['Лосось и форель', 'лосос|семг|форел'], ['Белая рыба', 'треск|хек|минта|судак|окунь|камбал|дорад|сибас'], ['Скумбрия и сельдь', 'скумбри|сельд|селед'], ['Тунец', 'тунец']],
+  'Креветки и морепродукты': [['Креветки', 'кревет'], ['Кальмар и осьминог', 'кальмар|осьминог'], ['Мидии и гребешки', 'мидии|мидий|гребеш|устриц']],
+  'Хлеб': [['Пшеничный', 'пшенич|белый|батон'], ['Ржаной и цельнозерновой', 'ржан|бородин|цельнозерн|зернов'], ['Багет и чиабатта', 'багет|чиабатт']],
+  'Торты и пирожные': [['Торты', 'торт'], ['Пирожные', 'пирожн|эклер|макаронс']],
+  'Крупы и бобовые': [['Гречка', 'греч'], ['Рис', 'рис'], ['Овсянка', 'овс'], ['Бобовые', 'чечевиц|нут|фасол|горох|маш'], ['Прочие крупы', 'булгур|кускус|киноа|пшен|перлов|ячнев|манк']],
+  'Макароны': [['Спагетти', 'спагетти'], ['Короткие', 'пенне|фузилли|рожки|ракушк|фарфалле'], ['Лапша', 'лапш']],
+  'Соусы, кетчуп, майонез': [['Кетчуп', 'кетчуп'], ['Майонез', 'майонез'], ['Соевые и азиатские', 'соев|терияки|шрирача|васаби'], ['Томатные', 'томатн']],
+  'Шоколад': [['Тёмный и горький', 'темн|горьк|70'], ['Молочный', 'молочн']],
+  'Печенье и вафли': [['Печенье', 'печень'], ['Вафли', 'вафл']],
+  'Вино': [['Красное', 'красн'], ['Белое', 'бел'], ['Розовое', 'розов']],
+  'Пиво и сидр': [['Пиво', 'пив'], ['Сидр', 'сидр']],
+  'Крепкий алкоголь': [['Виски и бурбон', 'виски|бурбон'], ['Водка', 'водк'], ['Ром и текила', 'ром|текил|мескал'], ['Коньяк и бренди', 'коньяк|бренди|арманьяк']]
+};
+const tagRe = {};
+const normT = x => String(x || '').toLowerCase().replace(/ё/g, 'е');
+const reOf = (sub, i) => { const k = sub + '|' + i; return tagRe[k] || (tagRe[k] = new RegExp('(?:^|[^а-я])(?:' + normT(TAGS[sub][i][1]) + ')')); };
+let tagSub = null, lastTagged = false, lpFlag = false, lpTimer = 0, lpX = 0, lpY = 0;
+const tagSel = new Set();
 
 const css = document.createElement('style');
 css.id = 'food-filter-style';
@@ -23,6 +52,15 @@ css.textContent = `
 #food-add-dialog .fam-cats .ff-btn.on{border-color:#c6f85c!important;box-shadow:0 0 0 2px rgba(198,248,92,.18)}
 #food-add-dialog .ff-n{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#c6f85c;color:#0a1914;font-size:10px;font-weight:800;line-height:18px;text-align:center;pointer-events:none}
 #food-add-dialog .ff-n[hidden]{display:none}
+#food-add-dialog .fam-list .fam-row.ff-hide{display:none!important}
+#food-filter-dialog .ff-s{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#food-filter-dialog .ff-more{flex:none;margin-left:2px;min-width:30px;height:26px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;line-height:1;background:rgba(120,190,255,.16);color:#9fd2ff}
+#food-filter-dialog .ff-s.on .ff-more{background:rgba(6,24,42,.2);color:#06182a}
+.ff-hint{margin:0 4px 8px;font-size:11.5px;color:var(--mu)}
+.ff-tags{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px 4px;padding:8px;border-radius:12px;background:rgba(6,24,42,.35);border:1px dashed rgba(96,176,255,.35)}
+#food-filter-dialog .ff-tag{min-height:30px;padding:0 10px;border-radius:999px;background:rgba(23,80,127,.3);border:1px solid rgba(96,176,255,.3);font-size:12px;font-weight:650;color:#d7ecff;display:inline-flex;align-items:center;gap:6px}
+#food-filter-dialog .ff-tag.on{background:#c6f85c;border-color:#c6f85c;color:#0a1914}
+#food-filter-dialog .ff-tag i{font-style:normal;font-size:10.5px;opacity:.7}
 #food-filter-dialog{--ink:#0a1914;--lime:#c6f85c;--tx:#eef7f2;--mu:#98b5aa;--line:rgba(178,232,207,.16);width:min(380px,calc(100vw - 28px));max-height:min(580px,82dvh);margin:auto;padding:0;overflow:hidden;color:var(--tx);border:1px solid var(--line);border-radius:26px;background:linear-gradient(180deg,#0b1f1a 0%,#081713 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 28px 70px -12px rgba(0,0,0,.88),0 0 36px -12px rgba(198,248,92,.22);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:0}
 #food-filter-dialog[open]{display:flex;flex-direction:column;animation:ffIn .26s cubic-bezier(.22,1.15,.36,1)}
 @keyframes ffIn{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
@@ -63,6 +101,26 @@ const fsRow = () => { const d = mainDlg(); return d ? d.querySelector('.fam-cats
 const fsChips = () => { const r = fsRow(); return r ? Array.from(r.querySelectorAll('.fs-chip')) : []; };
 const cxChips = act => { const d = mainDlg(); return d ? Array.from(d.querySelectorAll('.fam-in .fam-chip[data-act="' + act + '"]')) : []; };
 const frames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 40))));
+const rowsList = () => { const d = mainDlg(); return d ? Array.from(d.querySelectorAll('.fam-in .fam-list .fam-row[data-key]')) : []; };
+const selSub = () => { const c = fsChips().find(b => b.classList.contains('fs-sub') && b.classList.contains('on')); return c ? c.dataset.fsS : null; };
+function applyTags() {
+  const d = mainDlg();
+  if (!d) return;
+  if (tagSub && tagSub !== selSub()) { tagSub = null; tagSel.clear(); }
+  const rows = rowsList(), res = tagSub ? Array.from(tagSel).map(i => reOf(tagSub, i)) : [];
+  let shown = 0;
+  rows.forEach(r => {
+    const hide = res.length > 0 && !res.some(x => x.test(normT(r.dataset.key)));
+    if (r.classList.contains('ff-hide') !== hide) r.classList.toggle('ff-hide', hide);
+    if (!hide) shown++;
+  });
+  const lab = d.querySelector('.fam-in .fam-label');
+  if (lab && rows.length && (res.length || lastTagged)) {
+    const t = shown + ' позиций';
+    if (lab.textContent !== t) lab.textContent = t;
+  }
+  lastTagged = res.length > 0;
+}
 function activeCat() {
   const d = mainDlg(), on = d && d.querySelector('.fam-in > .fam-cats .fam-chip.on');
   return on ? on.textContent.trim() : '';
@@ -81,7 +139,7 @@ function cacheCounts() {
 function activeN() {
   if (fsRow()) {
     const ch = fsChips();
-    return (ch.some(b => b.classList.contains('fs-grp') && b.classList.contains('on')) ? 1 : 0) + (ch.some(b => b.classList.contains('fs-sub') && b.classList.contains('on')) ? 1 : 0);
+    return (tagSel.size ? 1 : 0) + (ch.some(b => b.classList.contains('fs-grp') && b.classList.contains('on')) ? 1 : 0) + (ch.some(b => b.classList.contains('fs-sub') && b.classList.contains('on')) ? 1 : 0);
   }
   return cxChips('cx').filter(b => b.classList.contains('on') && b.dataset.v).length + cxChips('grp').filter(b => b.classList.contains('on') && b.dataset.v).length;
 }
@@ -89,6 +147,7 @@ function mount() {
   const d = mainDlg();
   if (!d) return;
   cacheCounts();
+  applyTags();
   const bar = d.querySelector('.fam-in > .fam-cats');
   if (!bar) return;
   bar.querySelectorAll('.fam-chip').forEach(ch => {
@@ -127,6 +186,19 @@ function ensure() {
   document.body.appendChild(dlg);
   dlg.addEventListener('click', onClick);
   dlg.addEventListener('close', schedule);
+  dlg.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.ff-s')) e.preventDefault(); });
+  dlg.addEventListener('pointerdown', e => {
+    const b = e.target.closest && e.target.closest('.ff-s');
+    if (!b || e.target.closest('.ff-more')) return;
+    clearTimeout(lpTimer);
+    lpX = e.clientX; lpY = e.clientY;
+    lpTimer = setTimeout(() => { lpFlag = true; openTags(b.dataset.s); setTimeout(() => { lpFlag = false; }, 700); }, 450);
+  });
+  const lpStop = () => clearTimeout(lpTimer);
+  dlg.addEventListener('pointerup', lpStop);
+  dlg.addEventListener('pointercancel', lpStop);
+  dlg.addEventListener('pointermove', e => { if (Math.abs(e.clientX - lpX) > 8 || Math.abs(e.clientY - lpY) > 8) lpStop(); });
+  dlg.addEventListener('scroll', lpStop, true);
   return dlg;
 }
 const $ = id => document.getElementById(id);
@@ -148,7 +220,18 @@ function render() {
       if (has && !n && !open) return;
       html += '<button type="button" class="ff-g' + (open ? ' on' : '') + '" data-ff="grp" data-i="' + i + '"><span class="ff-ic">' + g[0] + '</span><span class="ff-t">' + E(g[1]) + '</span>' + (n ? '<span class="ff-c">' + n + '</span>' : '') + '<span class="ff-ch">' + (open ? '▴' : '▾') + '</span></button>';
       if (open && subs.length) {
-        html += '<div class="ff-subs">' + subs.map(b => '<button type="button" class="ff-s' + (b.classList.contains('on') ? ' on' : '') + '" data-ff="sub" data-s="' + E(b.dataset.fsS) + '"><span class="ff-box"></span><span class="ff-t">' + E(b.textContent) + '</span>' + (b.dataset.n ? '<span class="ff-c">' + E(b.dataset.n) + '</span>' : '') + '</button>').join('') + '</div>';
+        const names = rowsList().map(r => normT(r.dataset.key));
+        html += '<div class="ff-hint">\u0417\u0430\u0436\u043c\u0438\u0442\u0435 \u043f\u043e\u0434\u0433\u0440\u0443\u043f\u043f\u0443 \u0438\u043b\u0438 \u043d\u0430\u0436\u043c\u0438\u0442\u0435 \u00ab\u22ef\u00bb, \u0447\u0442\u043e\u0431\u044b \u0443\u0442\u043e\u0447\u043d\u0438\u0442\u044c</div><div class="ff-subs">' + subs.map(b => {
+          const sn = b.dataset.fsS, on = b.classList.contains('on');
+          let h = '<button type="button" class="ff-s' + (on ? ' on' : '') + '" data-ff="sub" data-s="' + E(sn) + '"><span class="ff-box"></span><span class="ff-t">' + E(b.textContent) + '</span>' + (b.dataset.n ? '<span class="ff-c">' + E(b.dataset.n) + '</span>' : '') + (TAGS[sn] ? '<span class="ff-more" data-ff="more" data-s="' + E(sn) + '">\u22ef</span>' : '') + '</button>';
+          if (on && TAGS[sn] && tagSub === sn) {
+            h += '<div class="ff-tags">' + TAGS[sn].map((t, ti) => {
+              const rx = reOf(sn, ti), n = names.filter(x => rx.test(x)).length;
+              return n || tagSel.has(ti) ? '<button type="button" class="ff-tag' + (tagSel.has(ti) ? ' on' : '') + '" data-ff="tag" data-t="' + ti + '">' + E(t[0]) + '<i>' + n + '</i></button>' : '';
+            }).join('') + '</div>';
+          }
+          return h;
+        }).join('') + '</div>';
       }
     });
   } else {
@@ -172,6 +255,18 @@ async function pickGroup(i) {
   if (t) { t.click(); await frames(); }
   render();
 }
+async function openTags(sn) {
+  if (!TAGS[sn]) return;
+  if (tagSub === sn) { tagSub = null; tagSel.clear(); applyTags(); render(); return; }
+  if (selSub() !== sn) {
+    const t = fsChips().find(b => b.classList.contains('fs-sub') && b.dataset.fsS === sn);
+    if (t) { t.click(); await frames(); }
+  }
+  tagSub = sn;
+  tagSel.clear();
+  applyTags();
+  render();
+}
 async function pickSub(s) {
   const t = fsChips().find(b => b.classList.contains('fs-sub') && b.dataset.fsS === s);
   if (t) { t.click(); await frames(); }
@@ -185,6 +280,8 @@ async function pickChip(act, v) {
   render();
 }
 async function reset() {
+  tagSub = null;
+  tagSel.clear();
   if (fsRow()) { const all = fsChips().find(b => b.classList.contains('fs-all')); if (all) all.click(); }
   ['cx', 'grp'].forEach(act => { const a = cxChips(act).find(b => !b.dataset.v); if (a) a.click(); });
   const d = mainDlg(), allCat = d && d.querySelector('.fam-in > .fam-cats .fam-chip[data-cat="\u0412\u0441\u0435"]');
@@ -193,6 +290,7 @@ async function reset() {
   render();
 }
 function onClick(e) {
+  if (lpFlag) { lpFlag = false; e.preventDefault(); return; }
   if (e.target === dlg) { dlg.close(); return; }
   const el = e.target.closest('[data-ff]');
   if (!el) return;
@@ -201,6 +299,8 @@ function onClick(e) {
   else if (a === 'reset') reset();
   else if (a === 'grp') pickGroup(Number(el.dataset.i));
   else if (a === 'sub') pickSub(el.dataset.s);
+  else if (a === 'more') openTags(el.dataset.s);
+  else if (a === 'tag') { const ti = Number(el.dataset.t); if (tagSel.has(ti)) tagSel.delete(ti); else tagSel.add(ti); applyTags(); render(); }
   else if (a === 'c-cx') pickChip('cx', el.dataset.v);
   else if (a === 'c-grp') pickChip('grp', el.dataset.v);
 }
