@@ -6,6 +6,7 @@ window.__foodCatalogLoader = true;
 const norm = s => String(s == null ? '' : s).toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
 function getFD() { try { return typeof FD !== 'undefined' && Array.isArray(FD) ? FD : null; } catch (e) { return null; } }
 const SKIP_FROZEN = new Set(['Пельмени и вареники', 'Овощи и ягоды', 'Мясо и птица', 'Рыба и морепродукты', 'Пицца и тесто', 'Лёд']);
+const REMOVE = new Set(['ягоды лесные микс']);
 function applyStage3(text, arr) {
   const groups = { 'Заморозка': 9, 'Чай, кофе, какао': 11, 'Вода и напитки': 12 };
   const by = new Map();
@@ -18,6 +19,7 @@ function applyStage3(text, arr) {
     if (l[0] === '#') { g = a[0].slice(1); s = a[1] || ''; return; }
     if (!(g in groups) || !s || !a[0] || (a.length !== 4 && a.length !== 5) || a.slice(1).some(v => !v)) return;
     if (g === 'Заморозка' && SKIP_FROZEN.has(s)) return;
+    if (REMOVE.has(norm(a[0]))) return;
     const nums = a.slice(1).map(Number);
     if (!nums.every(v => Number.isFinite(v) && v >= 0)) return;
     const [p, f, u] = nums.slice(-3);
@@ -30,12 +32,14 @@ function applyStage3(text, arr) {
   return added;
 }
 function apply(data, arr, det, stage3) {
+  for (let i = arr.length - 1; i >= 0; i--) { if (arr[i] && REMOVE.has(norm(arr[i].n))) arr.splice(i, 1); }
   const cats = Object.assign({}, data.cats, { snack: 'Закуски' });
   const sub = (det && det.map) || {};
   const byName = new Map();
   arr.forEach(f => { if (f && f.n) byName.set(norm(f.n), f); });
   let added = 0;
   data.items.forEach(it => {
+    if (REMOVE.has(norm(it.n))) return;
     const cx = sub[it.id] || it.cx;
     const have = byName.get(norm(it.n));
     if (have) {
