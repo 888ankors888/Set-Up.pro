@@ -317,20 +317,43 @@ function buildSub(bar, inProd) {
   });
   row.__fsSig = sig;
 }
+const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const n1 = v => (Math.round(v * 10) / 10).toFixed(1).replace('.0', '');
+const heartSvg = on => '<svg width="16" height="16" viewBox="0 0 24 24" fill="' + (on ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7-4.4-9.2-8.6C1.1 8.6 3.2 5 6.8 5c2.1 0 3.8 1.1 5.2 2.8C13.4 6.1 15.1 5 17.2 5c3.6 0 5.7 3.6 4 6.9-2.2 4.2-9.2 8.6-9.2 8.6Z"/></svg>';
+function favNames() {
+  try { return new Set(JSON.parse(localStorage.getItem('setup_fav_foods') || '[]').map(f => f && f.n)); } catch (e) { return new Set(); }
+}
+function rowHtml(f, plus, favs) {
+  const k = escH(f.n), on = favs.has(f.n);
+  return '<div class="fam-row" data-fs-r="1" data-act="pick" data-key="' + k + '"><div class="fam-row-main"><div class="fam-row-top"><span class="fam-name">' + k + '</span><span class="fam-tag">Продукт</span></div>' +
+    '<div class="fam-macros">' + Math.round(f.k) + ' ккал · Б ' + n1(f.p) + ' · Ж ' + n1(f.f) + ' · У ' + n1(f.u) + ' <i>/ 100 г</i></div></div>' +
+    '<button type="button" class="fam-heart' + (on ? ' on' : '') + '" data-act="fav" data-key="' + k + '" aria-label="Избранное" aria-pressed="' + on + '">' + heartSvg(on) + '</button>' +
+    (plus ? '<button type="button" class="fam-plus" data-act="quick" data-key="' + k + '" aria-label="Добавить стандартную порцию" title="Добавить стандартную порцию">+</button>' : '') + '</div>';
+}
+/* Список «Продукты»: окно каталога отрисовывает только часть записей, поэтому при выбранной группе/подгруппе строки строим сами из всей базы (счётчик на кнопке = число строк) */
 function filterRows(dlg, inProd) {
   const rows = dlg.querySelectorAll('.fam-row[data-key]');
   if (!rows.length) return;
-  let map = null;
-  if (inProd && fs.g >= 0) { map = new Map(); for (const f of foodsArr()) if (f && f.n) map.set(f.n, f); }
-  rows.forEach(r => {
-    let hide = false;
-    if (map) {
-      const f = map.get(r.dataset.key);
-      if (f) { const c = cls(f); hide = !(c[0] === fs.g && (fs.s == null || c[1] === fs.s)); }
-    }
-    if (hide) { r.style.display = 'none'; r.setAttribute('data-fs-h', '1'); }
-    else if (r.hasAttribute('data-fs-h')) { r.style.display = ''; r.removeAttribute('data-fs-h'); }
-  });
+  const first = rows[0];
+  const own = first.hasAttribute('data-fs-r');
+  if (!(inProd && (fs.g >= 0 || own))) return;
+  const list = first.closest('.fam-list') || first.parentElement;
+  if (!list) return;
+  const items = [];
+  for (const f of foodsArr()) {
+    if (!f || !f.n || f.cat !== 'Продукты') continue;
+    if (fs.g >= 0) { const c = cls(f); if (!(c[0] === fs.g && (fs.s == null || c[1] === fs.s))) continue; }
+    items.push(f);
+    if (fs.g < 0 && items.length >= 150) break;
+  }
+  const sig = fs.g + '|' + (fs.s || '') + '|' + items.length;
+  if (own && list.__fsSig === sig) return;
+  const plus = !!dlg.querySelector('.fam-row .fam-plus');
+  const favs = favNames();
+  list.innerHTML = items.map(f => rowHtml(f, plus, favs)).join('');
+  list.__fsSig = sig;
+  const lab = dlg.querySelector('.fam-label');
+  if (lab) lab.textContent = items.length + ' позиций';
 }
 document.addEventListener('click', e => {
   const b = e.target && e.target.closest ? e.target.closest('.fs-chip') : null;
