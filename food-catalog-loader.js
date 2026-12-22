@@ -1,10 +1,11 @@
-/* Загрузчик основного каталога, детализации кухонь и этапа 3 продуктов (без группы «Готовая еда»). */
+/* Загрузчик основного каталога, детализации кухонь и этапа 3 продуктов (без группы «Готовая еда» и без ряда подгрупп Заморозки). */
 (() => {
 'use strict';
 if (window.__foodCatalogLoader) return;
 window.__foodCatalogLoader = true;
 const norm = s => String(s == null ? '' : s).toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
 function getFD() { try { return typeof FD !== 'undefined' && Array.isArray(FD) ? FD : null; } catch (e) { return null; } }
+const SKIP_FROZEN = new Set(['Пельмени и вареники', 'Овощи и ягоды', 'Мясо и птица', 'Рыба и морепродукты', 'Пицца и тесто', 'Лёд']);
 function applyStage3(text, arr) {
   const groups = { 'Заморозка': 9, 'Чай, кофе, какао': 11, 'Вода и напитки': 12 };
   const by = new Map();
@@ -16,6 +17,7 @@ function applyStage3(text, arr) {
     const a = l.split('|').map(v => v.trim());
     if (l[0] === '#') { g = a[0].slice(1); s = a[1] || ''; return; }
     if (!(g in groups) || !s || !a[0] || (a.length !== 4 && a.length !== 5) || a.slice(1).some(v => !v)) return;
+    if (g === 'Заморозка' && SKIP_FROZEN.has(s)) return;
     const nums = a.slice(1).map(Number);
     if (!nums.every(v => Number.isFinite(v) && v >= 0)) return;
     const [p, f, u] = nums.slice(-3);
@@ -71,7 +73,7 @@ const loadCatalog = fetch('catalog.json?v=2', { cache: 'no-cache' })
 const loadDetail = fetch('cuisine-detail.json?v=2', { cache: 'no-cache' })
   .then(r => (r.ok ? r.json() : null))
   .catch(() => null);
-const loadStage3 = fetch('catalog-stage3.txt?v=1', { cache: 'no-cache' })
+const loadStage3 = fetch('catalog-stage3.txt?v=2', { cache: 'no-cache' })
   .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
   .catch(e => { console.warn('catalog-stage3.txt не загружен', e); return ''; });
 Promise.all([loadCatalog, loadDetail, loadStage3])
