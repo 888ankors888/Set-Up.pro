@@ -98,7 +98,7 @@ function mount() {
     if (/^\u0412\u0441\u0435(\s|$)/.test(ch.textContent.trim()) && !ch.hasAttribute('data-hide')) ch.setAttribute('data-hide', '1');
   });
   d.querySelectorAll('.fam-in .fam-chip[data-act="cx"]').forEach(ch => {
-    const t = ch.textContent, c = t.replace(/\s*\([^)]*(\u0435\u0432\u0440\u043e\u043f\u0435\u0439\u0441\u043a|\u0430\u0437\u0438\u0430\u0442\u0441\u043a)[^)]*\)\s*$/i, '');
+    const t = ch.textContent, c = t.replace(/\s*\([^)]*(\u0435\u0432\u0440\u043e\u043f|\u0430\u0437\u0438\u0430\u0442\u0441\u043a|\u0430\u0437\u0438\u044f|\u0430\u0437\u0438\u0438)[^)]*\)\s*$/i, '');
     if (c !== t) ch.textContent = c;
   });
   if (dishMode) applyDish(d);
