@@ -52,7 +52,7 @@ const GROUPS = [
 const GI = {};
 GROUPS.forEach((g, i) => { GI[g[0]] = i; });
 const R = (g, s, p) => [GI[g], s, new RegExp('(?:^|[^а-я])(?:' + p + ')')];
-/* Правила по названию: R(группа, подгруппа, основы слов). Первое совпадение выигрывает; порядок важен (частные случаи выше общих). Не найдено — Бакалея / Прочее. Продукты этапа 1 (catalog-stage1.txt) имеют явную подгруппу f.sg и правилами не классифицируются. */
+/* Правила по названию: R(группа, подгруппа, основы слов). Первое совпадение выигрывает; порядок важен (частные случаи выше общих). Не найдено — Бакалея / Прочее. Продукты этапов 1 и 2 (catalog-stage1.txt, catalog-stage2.txt) имеют явную подгруппу f.sg и правилами не классифицируются. */
 const RULES = [
   /* Детское питание */
   R(G.baby, 'Смеси', 'детск[а-я]* смес|молочн[а-я]* смес|смесь детск|нутрилон|малютка'),
@@ -406,7 +406,8 @@ const schedule = () => { if (raf) return; raf = requestAnimationFrame(() => { ra
 new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
 schedule();
 
-/* Этап 1 каталога продуктов: файл catalog-stage1.txt («#Категория|Подгруппа», далее «Название|ккал|Б|Ж|У» на 100 г). Новые записи добавляются в FD; у уже существующих продуктов обновляются КБЖУ и подгруппа (блюда с тем же названием не трогаем). Подгруппа хранится в f.sg = [индекс группы, название подгруппы]. */
+/* Каталог продуктов, этапы 1 и 2: файлы catalog-stage1.txt и catalog-stage2.txt («#Категория|Подгруппа», далее «Название|ккал|Б|Ж|У» или «Название|Б|Ж|У» — тогда ккал = 4Б+9Ж+4У; значения на 100 г). Новые записи добавляются в FD; у уже существующих продуктов обновляются КБЖУ и подгруппа (блюда с тем же названием не трогаем). Подгруппа хранится в f.sg = [индекс группы, название подгруппы]. */
+const STAGE_FILES = ['catalog-stage1.txt?v=2', 'catalog-stage2.txt?v=1'];
 let stage1 = null;
 function applyStage1() {
   if (!stage1) return;
@@ -427,23 +428,31 @@ function applyStage1() {
   schedule();
 }
 document.addEventListener('food-catalog-ready', () => { if (stage1) setTimeout(applyStage1, 0); });
-fetch('catalog-stage1.txt?v=1', { cache: 'no-cache' })
+function parseStage(t) {
+  const items = [];
+  let g = '', s = '';
+  t.split('\n').forEach(l => {
+    l = l.trim();
+    if (!l) return;
+    if (l.charAt(0) === '#') { const a = l.slice(1).split('|'); g = a[0]; s = a[1]; return; }
+    const a = l.split('|');
+    let k, p, f, u;
+    if (a.length >= 5) { k = +a[1]; p = +a[2]; f = +a[3]; u = +a[4]; }
+    else if (a.length === 4) { p = +a[1]; f = +a[2]; u = +a[3]; k = Math.round(4 * p + 9 * f + 4 * u); }
+    else return;
+    if (![k, p, f, u].every(isFinite)) return;
+    items.push({ n: a[0], k, p, f, u, g, s });
+  });
+  return items;
+}
+Promise.all(STAGE_FILES.map(u => fetch(u, { cache: 'no-cache' })
   .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
-  .then(t => {
-    const items = [];
-    let g = '', s = '';
-    t.split('\n').forEach(l => {
-      l = l.trim();
-      if (!l) return;
-      if (l.charAt(0) === '#') { const a = l.slice(1).split('|'); g = a[0]; s = a[1]; return; }
-      const a = l.split('|');
-      if (a.length < 5) return;
-      items.push({ n: a[0], k: +a[1], p: +a[2], f: +a[3], u: +a[4], g, s });
-    });
-    stage1 = items;
+  .then(parseStage)
+  .catch(e => { try { console.warn(u + ' не загружен', e); } catch (x) {} return []; })))
+  .then(parts => {
+    stage1 = [].concat.apply([], parts);
     let tries = 0;
     const run = () => { if (foodsArr().length) applyStage1(); else if (++tries < 60) setTimeout(run, 250); };
     run();
-  })
-  .catch(e => { try { console.warn('catalog-stage1.txt не загружен', e); } catch (x) {} });
+  });
 })();
