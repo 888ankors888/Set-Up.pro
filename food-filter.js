@@ -1,4 +1,4 @@
-/* Фильтр каталога: иконка справа от «N позиций» открывает окно по центру с размытым фоном. Группы и подгруппы продуктов (2-й и 3-й порядок) и кухни показываются вертикальным списком; строки групп/кухонь под основными категориями скрыты. Логика фильтрации остаётся в food-categories-ui.js и food-add-modal.js: окно только нажимает их скрытые чипы. */
+/* Фильтр каталога: иконка слева в строке категорий (вместо «Все») открывает окно по центру с размытым фоном. Группы и подгруппы продуктов (2-й и 3-й порядок) и кухни показываются вертикальным списком; строки групп/кухонь под основными категориями скрыты, счётчики в названиях категорий убраны. Логика фильтрации остаётся в food-categories-ui.js и food-add-modal.js: окно только нажимает их скрытые чипы. */
 (() => {
 'use strict';
 if (window.__foodFilter) return;
@@ -13,10 +13,10 @@ const css = document.createElement('style');
 css.id = 'food-filter-style';
 css.textContent = `
 #food-add-dialog .fam-in>.fam-cats~.fam-cats{display:none!important}
-#food-add-dialog .ff-end{display:inline-flex;align-items:center;gap:10px;flex:none}
-#food-add-dialog .ff-btn{position:relative;width:40px;height:40px;flex:none;border-radius:13px;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#143a30,#0e261f)!important;border:1px solid rgba(178,232,207,.2)!important;color:#c6f85c;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 6px 14px -8px rgba(0,0,0,.6);transition:transform .16s,border-color .16s}
-#food-add-dialog .ff-btn:active{transform:scale(.93)}
-#food-add-dialog .ff-btn.on{border-color:#c6f85c!important;box-shadow:0 0 0 2px rgba(198,248,92,.18)}
+#food-add-dialog .fam-in>.fam-cats .fam-chip::after{content:none!important;display:none!important}
+#food-add-dialog .fam-cats .ff-btn{order:-1;position:relative;flex:none;width:42px;min-height:38px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#143a30,#0e261f)!important;border:1px solid rgba(178,232,207,.2)!important;color:#c6f85c;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 6px 14px -8px rgba(0,0,0,.6);transition:transform .16s,border-color .16s}
+#food-add-dialog .fam-cats .ff-btn:active{transform:scale(.93)}
+#food-add-dialog .fam-cats .ff-btn.on{border-color:#c6f85c!important;box-shadow:0 0 0 2px rgba(198,248,92,.18)}
 #food-add-dialog .ff-n{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#c6f85c;color:#0a1914;font-size:10px;font-weight:800;line-height:18px;text-align:center;pointer-events:none}
 #food-add-dialog .ff-n[hidden]{display:none}
 #food-filter-dialog{--ink:#0a1914;--lime:#c6f85c;--tx:#eef7f2;--mu:#98b5aa;--line:rgba(178,232,207,.16);width:min(380px,calc(100vw - 28px));max-height:min(580px,82dvh);margin:auto;padding:0;overflow:hidden;color:var(--tx);border:1px solid var(--line);border-radius:26px;background:linear-gradient(180deg,#0b1f1a 0%,#081713 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 28px 70px -12px rgba(0,0,0,.88),0 0 36px -12px rgba(198,248,92,.22);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:0}
@@ -85,28 +85,26 @@ function mount() {
   const d = mainDlg();
   if (!d) return;
   cacheCounts();
-  d.querySelectorAll('.fam-in .fam-sub').forEach(sub => {
-    const lab = sub.querySelector('.fam-label');
-    if (!lab || !/позиц/i.test(lab.textContent)) return;
-    if (!sub.querySelector('.ff-btn')) {
-      const wrap = document.createElement('span');
-      wrap.className = 'ff-end';
-      lab.before(wrap);
-      wrap.appendChild(lab);
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'ff-btn';
-      b.setAttribute('aria-label', 'Фильтр');
-      b.title = 'Фильтр';
-      b.innerHTML = ICON + '<span class="ff-n" hidden></span>';
-      wrap.appendChild(b);
-    }
-    const btn = sub.querySelector('.ff-btn'), n = activeN(), badge = btn.querySelector('.ff-n');
-    btn.classList.toggle('on', n > 0);
-    const txt = n > 0 ? String(n) : '';
-    if (badge.textContent !== txt) badge.textContent = txt;
-    badge.hidden = n === 0;
+  const bar = d.querySelector('.fam-in > .fam-cats');
+  if (!bar) return;
+  bar.querySelectorAll('.fam-chip').forEach(ch => {
+    if (ch.textContent.trim() === '\u0412\u0441\u0435' && !ch.hasAttribute('data-hide')) ch.setAttribute('data-hide', '1');
   });
+  let btn = bar.querySelector('.ff-btn');
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ff-btn';
+    btn.setAttribute('aria-label', '\u0424\u0438\u043b\u044c\u0442\u0440');
+    btn.title = '\u0424\u0438\u043b\u044c\u0442\u0440';
+    btn.innerHTML = ICON + '<span class="ff-n" hidden></span>';
+    bar.insertBefore(btn, bar.firstChild);
+  }
+  const n = activeN(), badge = btn.querySelector('.ff-n');
+  btn.classList.toggle('on', n > 0);
+  const txt = n > 0 ? String(n) : '';
+  if (badge.textContent !== txt) badge.textContent = txt;
+  badge.hidden = n === 0;
 }
 let raf = 0;
 const schedule = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; try { mount(); } catch (e) {} }); };
@@ -185,6 +183,8 @@ async function pickChip(act, v) {
 async function reset() {
   if (fsRow()) { const all = fsChips().find(b => b.classList.contains('fs-all')); if (all) all.click(); }
   ['cx', 'grp'].forEach(act => { const a = cxChips(act).find(b => !b.dataset.v); if (a) a.click(); });
+  const d = mainDlg(), allCat = d && d.querySelector('.fam-in > .fam-cats .fam-chip[data-cat="\u0412\u0441\u0435"]');
+  if (allCat && !allCat.classList.contains('on')) allCat.click();
   await frames();
   render();
 }
