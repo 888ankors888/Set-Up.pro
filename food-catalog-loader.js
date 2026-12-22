@@ -1,4 +1,4 @@
-/* Загрузчик единого каталога: читает catalog.json и добавляет записи в FD (название, КБЖУ на 100 г, тип cat, кухня cx, группа grp, порция pc). catalog.json — единственный источник каталога: у уже существующих в FD записей тип, категория, кухня, группа и порция перезаписываются данными из catalog.json. Дополнительно cuisine-detail.json задаёт подкухню cx2 (japanese, italian и т.д.); если файла нет — каталог работает как раньше. */
+/* Загрузчик единого каталога: читает catalog.json и добавляет записи в FD (название, КБЖУ на 100 г, тип cat, кухня cx, группа grp, порция pc). catalog.json — единственный источник каталога: у уже существующих в FD записей тип, категория, кухня, группа и порция перезаписываются данными из catalog.json. Дополнительно cuisine-detail.json задаёт подкухню cx2 (japanese, italian и т.д.) и подключает food-cuisine-sub.js (фильтр подкухонь); если файла нет — каталог работает как раньше. */
 (() => {
 'use strict';
 if (window.__foodCatalogLoader) return;
@@ -34,6 +34,9 @@ function apply(data, arr, det) {
   });
   window.FoodCatalogMeta = { ver: data.ver, count: data.count, cats: data.cats, grps: data.grps || {}, cuisines: data.cuisines || {}, cuisinesSub: (det && det.cuisines_sub) || {}, cuisineParents: (det && det.parents) || {} };
   window.FOOD_CATALOG_ADDED = added;
+  if (det && !document.getElementById('food-cuisine-sub-js')) {
+    try { const s = document.createElement('script'); s.id = 'food-cuisine-sub-js'; s.src = 'food-cuisine-sub.js?v=1'; document.head.appendChild(s); } catch (e) {}
+  }
   try { document.dispatchEvent(new CustomEvent('food-catalog-ready', { detail: { added } })); } catch (e) {}
 }
 let tries = 0;
