@@ -1,4 +1,4 @@
-/* Фильтр каталога: иконка слева в строке категорий (вместо «Все») открывает окно по центру с размытым фоном. Группы и подгруппы продуктов (2-й и 3-й порядок) и кухни показываются в окне; строки групп/кухонь под основными категориями скрыты, счётчики и иконки в названиях категорий убраны, строка категорий в два ряда со свайпом. Нажатие на группу раскрывает подгруппы прямо под ней (группы — плиткой в 2 колонки, все видны сразу); долгое нажатие на подгруппу (или «⋯») открывает 4-й уровень: уточняющие метки по названию позиций. Логика фильтрации остаётся в food-categories-ui.js и food-add-modal.js: окно только нажимает их скрытые чипы. */
+/* Фильтр каталога: иконка слева в строке категорий (вместо «Все») открывает окно по центру с размытым фоном (группы плиткой в 2 колонки, нажатие раскрывает подгруппы под группой; долгое нажатие на подгруппу или «⋯» открывает метки уточнения). Строки подкатегорий продуктов и кухонь под основными категориями скрыты, пока выбрано «Все», и появляются после выбора категории (например, «Продукты»); счётчики и иконки в названиях основных категорий убраны, строка категорий в два ряда со свайпом. Логика фильтрации остаётся в food-categories-ui.js и food-add-modal.js: окно только нажимает их скрытые чипы. */
 (() => {
 'use strict';
 if (window.__foodFilter) return;
@@ -41,13 +41,13 @@ const tagSel = new Set();
 const css = document.createElement('style');
 css.id = 'food-filter-style';
 css.textContent = `
-#food-add-dialog .fam-in>.fam-cats~.fam-cats{display:none!important}
-#food-add-dialog .fam-in>.fam-cats .fam-chip::after{content:none!important;display:none!important}
-#food-add-dialog .fam-in>.fam-cats:not(.fs-row){display:grid!important;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:max-content;gap:6px!important;align-items:stretch;padding:4px 14px 8px!important}
-#food-add-dialog .fam-in>.fam-cats:not(.fs-row) .fam-chip{min-height:30px!important;padding:0 10px!important;font-size:11.5px!important;border-radius:11px!important;gap:0!important}
-#food-add-dialog .fam-in>.fam-cats:not(.fs-row) .fam-chip::before{content:none!important;display:none!important}
+#food-add-dialog[data-ff-all] .fam-in>.fam-cats~.fam-cats{display:none!important}
+#food-add-dialog .fam-in>.fam-cats.ff-bar .fam-chip::after{content:none!important;display:none!important}
+#food-add-dialog .fam-in>.fam-cats.ff-bar{display:grid!important;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:max-content;gap:6px!important;align-items:stretch;padding:4px 14px 8px!important}
+#food-add-dialog .fam-in>.fam-cats.ff-bar .fam-chip{min-height:30px!important;padding:0 10px!important;font-size:11.5px!important;border-radius:11px!important;gap:0!important}
+#food-add-dialog .fam-in>.fam-cats.ff-bar .fam-chip::before{content:none!important;display:none!important}
 #food-add-dialog .fam-cats .ff-btn{order:-1;position:relative;flex:none;width:42px;min-height:38px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#143a30,#0e261f)!important;border:1px solid rgba(178,232,207,.2)!important;color:#c6f85c;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 6px 14px -8px rgba(0,0,0,.6);transition:transform .16s,border-color .16s}
-#food-add-dialog .fam-in>.fam-cats:not(.fs-row) .ff-btn{grid-row:1/span 2;width:36px;min-height:0!important;align-self:stretch;border-radius:11px}
+#food-add-dialog .fam-in>.fam-cats.ff-bar .ff-btn{grid-row:1/span 2;width:36px;min-height:0!important;align-self:stretch;border-radius:11px}
 #food-add-dialog .fam-cats .ff-btn:active{transform:scale(.93)}
 #food-add-dialog .fam-cats .ff-btn.on{border-color:#c6f85c!important;box-shadow:0 0 0 2px rgba(198,248,92,.18)}
 #food-add-dialog .ff-n{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#c6f85c;color:#0a1914;font-size:10px;font-weight:800;line-height:18px;text-align:center;pointer-events:none}
@@ -156,6 +156,9 @@ function mount() {
   applyTags();
   const bar = d.querySelector('.fam-in > .fam-cats');
   if (!bar) return;
+  bar.classList.add('ff-bar');
+  const onChip = bar.querySelector('.fam-chip.on');
+  d.toggleAttribute('data-ff-all', !onChip || onChip.textContent.trim() === '\u0412\u0441\u0435');
   bar.querySelectorAll('.fam-chip').forEach(ch => {
     if (ch.textContent.trim() === '\u0412\u0441\u0435' && !ch.hasAttribute('data-hide')) ch.setAttribute('data-hide', '1');
   });
@@ -316,6 +319,7 @@ function open() {
   if (!dlg.open) dlg.showModal();
   render();
 }
+document.addEventListener('click', () => { setTimeout(schedule, 60); setTimeout(schedule, 300); }, true);
 document.addEventListener('click', e => {
   const b = e.target && e.target.closest ? e.target.closest('.ff-btn') : null;
   if (!b) return;
