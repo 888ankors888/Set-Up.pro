@@ -1,4 +1,4 @@
-/* Фильтр каталога: иконка слева в строке категорий (вместо «Все») открывает окно по центру с размытым фоном. Группы и подгруппы продуктов (2-й и 3-й порядок) и кухни показываются в окне; строки групп/кухонь под основными категориями скрыты, счётчики и иконки в названиях категорий убраны, строка категорий в два ряда со свайпом. Долгое нажатие на группу открывает подгруппы (группы — плиткой в 2 колонки, все видны сразу); долгое нажатие на подгруппу (или «⋯») открывает 4-й уровень: уточняющие метки по названию позиций. Логика фильтрации остаётся в food-categories-ui.js и food-add-modal.js: окно только нажимает их скрытые чипы. */
+/* Фильтр каталога: иконка слева в строке категорий (вместо «Все») открывает окно по центру с размытым фоном. Группы и подгруппы продуктов (2-й и 3-й порядок) и кухни показываются в окне; строки групп/кухонь под основными категориями скрыты, счётчики и иконки в названиях категорий убраны, строка категорий в два ряда со свайпом. Нажатие на группу раскрывает подгруппы прямо под ней (группы — плиткой в 2 колонки, все видны сразу); долгое нажатие на подгруппу (или «⋯») открывает 4-й уровень: уточняющие метки по названию позиций. Логика фильтрации остаётся в food-categories-ui.js и food-add-modal.js: окно только нажимает их скрытые чипы. */
 (() => {
 'use strict';
 if (window.__foodFilter) return;
@@ -35,7 +35,7 @@ const TAGS = {
 const tagRe = {};
 const normT = x => String(x || '').toLowerCase().replace(/ё/g, 'е');
 const reOf = (sub, i) => { const k = sub + '|' + i; return tagRe[k] || (tagRe[k] = new RegExp('(?:^|[^а-я])(?:' + normT(TAGS[sub][i][1]) + ')')); };
-let grpOpen = null, tagSub = null, lastTagged = false, lpFlag = false, lpTimer = 0, lpX = 0, lpY = 0;
+let tagSub = null, lastTagged = false, lpFlag = false, lpTimer = 0, lpX = 0, lpY = 0;
 const tagSel = new Set();
 
 const css = document.createElement('style');
@@ -60,6 +60,8 @@ css.textContent = `
 #food-filter-dialog .ff-g2{min-height:46px;display:flex;align-items:center;gap:7px;padding:0 9px;border-radius:12px;background:#112d25;border:1px solid var(--line);-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:border-color .16s,background .16s}
 #food-filter-dialog .ff-g2.on{border-color:var(--lime);background:linear-gradient(145deg,rgba(198,248,92,.16),#112d25 80%)}
 .ff-t2{flex:1;min-width:0;font-size:11.5px;font-weight:650;line-height:1.15}
+.ff-subwrap{grid-column:1/-1}
+.ff-subwrap .ff-subs{margin:0 0 4px 6px}
 .ff-hint{margin:0 4px 8px;font-size:11.5px;color:var(--mu)}
 .ff-tags{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px 4px;padding:8px;border-radius:12px;background:rgba(6,24,42,.35);border:1px dashed rgba(96,176,255,.35)}
 #food-filter-dialog .ff-tag{min-height:30px;padding:0 10px;border-radius:999px;background:rgba(23,80,127,.3);border:1px solid rgba(96,176,255,.3);font-size:12px;font-weight:650;color:#d7ecff;display:inline-flex;align-items:center;gap:6px}
@@ -190,14 +192,13 @@ function ensure() {
   document.body.appendChild(dlg);
   dlg.addEventListener('click', onClick);
   dlg.addEventListener('close', schedule);
-  dlg.addEventListener('contextmenu', e => { if (e.target.closest && (e.target.closest('.ff-s') || e.target.closest('.ff-g2'))) e.preventDefault(); });
+  dlg.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.ff-s')) e.preventDefault(); });
   dlg.addEventListener('pointerdown', e => {
-    const g = e.target.closest && e.target.closest('.ff-g2');
     const b = e.target.closest && e.target.closest('.ff-s');
-    if ((!b && !g) || e.target.closest('.ff-more')) return;
+    if (!b || e.target.closest('.ff-more')) return;
     clearTimeout(lpTimer);
     lpX = e.clientX; lpY = e.clientY;
-    lpTimer = setTimeout(() => { lpFlag = true; if (g) openGroup(Number(g.dataset.i)); else openTags(b.dataset.s); setTimeout(() => { lpFlag = false; }, 700); }, 450);
+    lpTimer = setTimeout(() => { lpFlag = true; openTags(b.dataset.s); setTimeout(() => { lpFlag = false; }, 700); }, 450);
   });
   const lpStop = () => clearTimeout(lpTimer);
   dlg.addEventListener('pointerup', lpStop);
@@ -219,29 +220,27 @@ function render() {
     const sel = selChip ? Number(selChip.dataset.fsG) : -1;
     const subs = ch.filter(b => b.classList.contains('fs-sub'));
     const has = Object.keys(counts).length > 0;
-    html += '<div class="ff-sec">\u0413\u0440\u0443\u043f\u043f\u0430 \u043f\u0440\u043e\u0434\u0443\u043a\u0442\u043e\u0432</div><div class="ff-gg">';
+    const names = rowsList().map(r => normT(r.dataset.key));
+    const panel = () => '<div class="ff-subwrap"><div class="ff-subs">' + subs.map(b => {
+      const sn = b.dataset.fsS, on = b.classList.contains('on');
+      let h = '<button type="button" class="ff-s' + (on ? ' on' : '') + '" data-ff="sub" data-s="' + E(sn) + '"><span class="ff-box"></span><span class="ff-t">' + E(b.textContent) + '</span>' + (b.dataset.n ? '<span class="ff-c">' + E(b.dataset.n) + '</span>' : '') + (TAGS[sn] ? '<span class="ff-more" data-ff="more" data-s="' + E(sn) + '">⋯</span>' : '') + '</button>';
+      if (on && TAGS[sn] && tagSub === sn) {
+        h += '<div class="ff-tags">' + TAGS[sn].map((t, ti) => {
+          const rx = reOf(sn, ti), n = names.filter(x => rx.test(x)).length;
+          return n || tagSel.has(ti) ? '<button type="button" class="ff-tag' + (tagSel.has(ti) ? ' on' : '') + '" data-ff="tag" data-t="' + ti + '">' + E(t[0]) + '<i>' + n + '</i></button>' : '';
+        }).join('') + '</div>';
+      }
+      return h;
+    }).join('') + '</div><div class="ff-hint">Зажмите подгруппу или нажмите «⋯», чтобы уточнить</div></div>';
+    html += '<div class="ff-sec">Группа продуктов</div><div class="ff-gg">';
     GR.forEach((g, i) => {
       const n = counts[i], open = i === sel;
       if (has && !n && !open) return;
       html += '<button type="button" class="ff-g2' + (open ? ' on' : '') + '" data-ff="grp" data-i="' + i + '"><span class="ff-ic">' + g[0] + '</span><span class="ff-t2">' + E(g[1]) + '</span>' + (n ? '<span class="ff-c">' + n + '</span>' : '') + '</button>';
+      if (open && subs.length) html += panel();
     });
     html += '</div>';
-    if (sel >= 0 && grpOpen === sel && subs.length) {
-      const names = rowsList().map(r => normT(r.dataset.key));
-      html += '<div class="ff-sec">\u041f\u043e\u0434\u0433\u0440\u0443\u043f\u043f\u044b \u00b7 ' + E(GR[sel][1]) + '</div><div class="ff-subs">' + subs.map(b => {
-        const sn = b.dataset.fsS, on = b.classList.contains('on');
-        let h = '<button type="button" class="ff-s' + (on ? ' on' : '') + '" data-ff="sub" data-s="' + E(sn) + '"><span class="ff-box"></span><span class="ff-t">' + E(b.textContent) + '</span>' + (b.dataset.n ? '<span class="ff-c">' + E(b.dataset.n) + '</span>' : '') + (TAGS[sn] ? '<span class="ff-more" data-ff="more" data-s="' + E(sn) + '">\u22ef</span>' : '') + '</button>';
-        if (on && TAGS[sn] && tagSub === sn) {
-          h += '<div class="ff-tags">' + TAGS[sn].map((t, ti) => {
-            const rx = reOf(sn, ti), n = names.filter(x => rx.test(x)).length;
-            return n || tagSel.has(ti) ? '<button type="button" class="ff-tag' + (tagSel.has(ti) ? ' on' : '') + '" data-ff="tag" data-t="' + ti + '">' + E(t[0]) + '<i>' + n + '</i></button>' : '';
-          }).join('') + '</div>';
-        }
-        return h;
-      }).join('') + '</div><div class="ff-hint">\u0417\u0430\u0436\u043c\u0438\u0442\u0435 \u043f\u043e\u0434\u0433\u0440\u0443\u043f\u043f\u0443 \u0438\u043b\u0438 \u043d\u0430\u0436\u043c\u0438\u0442\u0435 \u00ab\u22ef\u00bb, \u0447\u0442\u043e\u0431\u044b \u0443\u0442\u043e\u0447\u043d\u0438\u0442\u044c</div>';
-    } else {
-      html += '<div class="ff-hint">\u0417\u0430\u0436\u043c\u0438\u0442\u0435 \u0433\u0440\u0443\u043f\u043f\u0443, \u0447\u0442\u043e\u0431\u044b \u043e\u0442\u043a\u0440\u044b\u0442\u044c \u043f\u043e\u0434\u0433\u0440\u0443\u043f\u043f\u044b</div>';
-    }
+    if (sel < 0) html += '<div class="ff-hint">Нажмите группу, чтобы открыть подгруппы</div>';
   } else {
     [['cx', 'Кухня'], ['grp', 'Группа']].forEach(([act, title]) => {
       const list = cxChips(act).filter(b => b.dataset.v);
@@ -255,20 +254,7 @@ function render() {
   $('ff-show').textContent = 'Показать' + (total() ? ' ' + total() : '');
 }
 
-const selGrp = () => { const c = fsChips().find(b => b.classList.contains('fs-grp') && b.classList.contains('on')); return c ? Number(c.dataset.fsG) : -1; };
-async function openGroup(i) {
-  const cur = selGrp();
-  if (cur !== i) {
-    const c = fsChips().find(b => b.classList.contains('fs-grp') && b.classList.contains('on'));
-    if (c) { c.click(); await frames(); }
-    const t = fsChips().find(b => b.classList.contains('fs-grp') && Number(b.dataset.fsG) === i);
-    if (t) { t.click(); await frames(); }
-    grpOpen = i;
-  } else grpOpen = grpOpen === i ? null : i;
-  render();
-}
 async function pickGroup(i) {
-  grpOpen = null;
   const cur = fsChips().find(b => b.classList.contains('fs-grp') && b.classList.contains('on'));
   if (cur && Number(cur.dataset.fsG) === i) { cur.click(); await frames(); render(); return; }
   if (cur) { cur.click(); await frames(); }
@@ -301,7 +287,6 @@ async function pickChip(act, v) {
   render();
 }
 async function reset() {
-  grpOpen = null;
   tagSub = null;
   tagSel.clear();
   if (fsRow()) { const all = fsChips().find(b => b.classList.contains('fs-all')); if (all) all.click(); }
