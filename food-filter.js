@@ -1,4 +1,4 @@
-/* Фильтр каталога: иконка слева в строке категорий (вместо «Все») открывает окно по центру с размытым фоном (группы плиткой в 2 колонки, нажатие раскрывает подгруппы под группой; долгое нажатие на подгруппу или «⋯» открывает метки уточнения). Строки подкатегорий продуктов и кухонь под основными категориями скрыты, пока выбрано «Все», и появляются после выбора категории (например, «Продукты»); счётчики и иконки в названиях основных категорий убраны, строка категорий в два ряда со свайпом. Логика фильтрации остаётся в food-categories-ui.js и food-add-modal.js: окно только нажимает их скрытые чипы. */
+/* Фильтр каталога: иконка слева в строке категорий (вместо «Все») открывает окно по центру с размытым фоном (группы плиткой в 2 колонки, нажатие раскрывает подгруппы под группой; долгое нажатие на подгруппу или «⋯» открывает метки уточнения). Строки подкатегорий продуктов и кухонь под основными категориями скрыты, пока выбрано «Все», и появляются после выбора категории (например, «Продукты») без иконок и счётчиков, в два ряда со свайпом, без кнопки «Все»; счётчики и иконки в названиях основных категорий убраны, строка категорий в два ряда со свайпом. Логика фильтрации остаётся в food-categories-ui.js и food-add-modal.js: окно только нажимает их скрытые чипы. */
 (() => {
 'use strict';
 if (window.__foodFilter) return;
@@ -42,10 +42,10 @@ const css = document.createElement('style');
 css.id = 'food-filter-style';
 css.textContent = `
 #food-add-dialog[data-ff-all] .fam-in>.fam-cats~.fam-cats{display:none!important}
-#food-add-dialog .fam-in>.fam-cats.ff-bar .fam-chip::after{content:none!important;display:none!important}
-#food-add-dialog .fam-in>.fam-cats.ff-bar{display:grid!important;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:max-content;gap:6px!important;align-items:stretch;padding:4px 14px 8px!important}
-#food-add-dialog .fam-in>.fam-cats.ff-bar .fam-chip{min-height:30px!important;padding:0 10px!important;font-size:11.5px!important;border-radius:11px!important;gap:0!important}
-#food-add-dialog .fam-in>.fam-cats.ff-bar .fam-chip::before{content:none!important;display:none!important}
+#food-add-dialog .fam-in>.fam-cats .fam-chip::after{content:none!important;display:none!important}
+#food-add-dialog .fam-in>.fam-cats{display:grid!important;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:max-content;gap:6px!important;align-items:stretch;padding:4px 14px 8px!important}
+#food-add-dialog .fam-in>.fam-cats .fam-chip{min-height:30px!important;padding:0 10px!important;font-size:11.5px!important;border-radius:11px!important;gap:0!important}
+#food-add-dialog .fam-in>.fam-cats .fam-chip::before{content:none!important;display:none!important}
 #food-add-dialog .fam-cats .ff-btn{order:-1;position:relative;flex:none;width:42px;min-height:38px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#143a30,#0e261f)!important;border:1px solid rgba(178,232,207,.2)!important;color:#c6f85c;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 6px 14px -8px rgba(0,0,0,.6);transition:transform .16s,border-color .16s}
 #food-add-dialog .fam-in>.fam-cats.ff-bar .ff-btn{grid-row:1/span 2;width:36px;min-height:0!important;align-self:stretch;border-radius:11px}
 #food-add-dialog .fam-cats .ff-btn:active{transform:scale(.93)}
@@ -161,6 +161,9 @@ function mount() {
   d.toggleAttribute('data-ff-all', !onChip || onChip.textContent.trim() === '\u0412\u0441\u0435');
   bar.querySelectorAll('.fam-chip').forEach(ch => {
     if (ch.textContent.trim() === '\u0412\u0441\u0435' && !ch.hasAttribute('data-hide')) ch.setAttribute('data-hide', '1');
+  });
+  d.querySelectorAll('.fam-in>.fam-cats:not(.ff-bar) .fam-chip').forEach(ch => {
+    if (/^\u0412\u0441\u0435(\s|$)/.test(ch.textContent.trim()) && !ch.hasAttribute('data-hide')) ch.setAttribute('data-hide', '1');
   });
   let btn = bar.querySelector('.ff-btn');
   if (!btn) {
