@@ -1,4 +1,4 @@
-/* Каталог «Добавить приём пищи»: строки категорий в два ряда без иконок и счётчиков; строки подкатегорий продуктов и кухонь скрыты при выборе «Все» и появляются после выбора категории (отдельный дизайн — полупрозрачные синие кнопки, без иконок, счётчиков и кнопки «Все»); при «Продукты» нижний дублирующий ряд старых групп скрыт; кнопка-категория «Блюда» (под «Продукты») показывает все блюда всех кухонь. Логика фильтрации остаётся в food-categories-ui.js и food-add-modal.js. */
+/* Каталог «Добавить приём пищи»: строки категорий в два ряда без иконок и счётчиков; строки подкатегорий продуктов и кухонь скрыты при выборе «Все» и появляются после выбора категории (отдельный дизайн — полупрозрачные синие кнопки, без иконок, счётчиков и кнопки «Все»); при «Продукты» нижний дублирующий ряд старых групп скрыт; кнопка-категория «Блюда» (под «Продукты») показывает все блюда, снизу раскрывается строка кухонь и стран; третий уровень продуктов (подгруппы) оформлен оранжевыми пунктирными кнопками со стрелкой. Логика фильтрации остаётся в food-categories-ui.js и food-add-modal.js. */
 (() => {
 'use strict';
 if (window.__foodFilter) return;
@@ -23,6 +23,10 @@ css.textContent = `
 #food-add-dialog .fam-in>.fam-cats:not(.ff-bar){padding-top:2px!important}
 #food-add-dialog .fam-in>.fam-cats:not(.ff-bar) .fam-chip{min-height:28px!important;padding:0 11px!important;font-size:11px!important;font-weight:600!important;border-radius:8px!important;background:rgba(96,176,255,.1)!important;border:1px solid rgba(96,176,255,.4)!important;color:#cfe6ff!important;box-shadow:none!important;letter-spacing:0!important}
 #food-add-dialog .fam-in>.fam-cats:not(.ff-bar) .fam-chip.on{background:linear-gradient(160deg,#6cbcff,#2f8ae6)!important;border-color:#8fceff!important;color:#06182a!important;font-weight:800!important;box-shadow:0 6px 16px -8px rgba(80,160,255,.8)!important}
+#food-add-dialog .fam-in>.fam-cats:not(.ff-bar) .fam-chip.fs-grp.on+.fs-sub{margin-left:10px!important}
+#food-add-dialog .fam-in>.fam-cats:not(.ff-bar) .fam-chip.fs-sub{min-height:26px!important;padding:0 11px 0 9px!important;font-size:10.5px!important;font-weight:600!important;border-radius:999px!important;background:rgba(255,184,77,.1)!important;border:1px dashed rgba(255,184,77,.6)!important;color:#ffdca3!important}
+#food-add-dialog .fam-in>.fam-cats:not(.ff-bar) .fam-chip.fs-sub::before{content:"\\21B3"!important;display:inline!important;margin-right:5px;opacity:.75;font-size:11px}
+#food-add-dialog .fam-in>.fam-cats:not(.ff-bar) .fam-chip.fs-sub.on{background:linear-gradient(160deg,#ffd37a,#ff9f3a)!important;border:1px solid #ffd9a0!important;color:#3a1d00!important;font-weight:800!important;box-shadow:0 6px 16px -8px rgba(255,160,60,.85)!important}
 @media(hover:hover){#food-add-dialog .fam-in>.fam-cats:not(.ff-bar) .fam-chip:hover{background:rgba(96,176,255,.2)!important;border-color:#8fceff!important;color:#fff!important}}
 `;
 document.head.appendChild(css);
@@ -43,13 +47,16 @@ function applyDish(d) {
   if (!list) return;
   const inp = d.querySelector('#fam-input');
   const q = norm(inp ? inp.value : '');
+  const cxOn = d.querySelector('.fam-in .fam-chip[data-act="cx"].on');
+  const cx = cxOn && cxOn.dataset.v ? cxOn.dataset.v : '';
   const items = [];
   for (const f of foodsArr()) {
     if (!isDish(f) || !f.n) continue;
     if (q && norm(f.n).indexOf(q) < 0) continue;
+    if (cx && f.cx !== cx) continue;
     items.push(f);
   }
-  const sig = q + '|' + items.length;
+  const sig = q + '|' + cx + '|' + items.length;
   if (list.hasAttribute('data-ff-dishlist') && list.__ffDish === sig) return;
   const favs = favNames();
   list.innerHTML = items.slice(0, 1000).map(f => dishRow(f, favs)).join('');
@@ -82,10 +89,11 @@ function mount() {
     if (!realOn || realOn.textContent.trim() !== ALL) dishMode = false;
   }
   dc.classList.toggle('on', dishMode);
-  d.toggleAttribute('data-ff-all', dishMode || !realOn || realOn.textContent.trim() === ALL);
+  d.toggleAttribute('data-ff-all', !dishMode && (!realOn || realOn.textContent.trim() === ALL));
   const hasFs = !!d.querySelector('.fam-in>.fam-cats.fs-row');
   d.querySelectorAll('.fam-in>.fam-cats:not(.ff-bar):not(.fs-row)').forEach(r => {
-    if (hasFs) { if (!r.hasAttribute('data-ff-dup')) r.setAttribute('data-ff-dup', '1'); } else if (r.hasAttribute('data-ff-dup')) r.removeAttribute('data-ff-dup');
+    const dup = hasFs || (dishMode && !!r.querySelector('.fam-chip[data-act="grp"]'));
+    if (dup) { if (!r.hasAttribute('data-ff-dup')) r.setAttribute('data-ff-dup', '1'); } else if (r.hasAttribute('data-ff-dup')) r.removeAttribute('data-ff-dup');
   });
   d.querySelectorAll('.fam-in>.fam-cats:not(.ff-bar) .fam-chip').forEach(ch => {
     if (/^\u0412\u0441\u0435(\s|$)/.test(ch.textContent.trim()) && !ch.hasAttribute('data-hide')) ch.setAttribute('data-hide', '1');
