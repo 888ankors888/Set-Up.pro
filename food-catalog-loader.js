@@ -1,4 +1,4 @@
-/* Загрузчик основного каталога, детализации кухонь и этапа 3 продуктов (только Заморозка: полуфабрикаты, мороженое, тесто). Группы «Готовая еда», «Чай, кофе, какао», «Вода и напитки» и «Здоровое питание» из продуктов убраны. */
+/* Загрузчик основного каталога, детализации кухонь и этапов 3–4 продуктов (Заморозка: полуфабрикаты, мороженое, тесто; Здоровое питание). Группы «Готовая еда», «Чай, кофе, какао» и «Вода и напитки» из продуктов убраны. */
 (() => {
 'use strict';
 if (window.__foodCatalogLoader) return;
@@ -21,7 +21,7 @@ function isHidden(f) {
   return HIDE_PARTS.some(r => r.test(nm));
 }
 function applyStage3(text, arr) {
-  const groups = { 'Заморозка': 9 };
+  const groups = { 'Заморозка': 9, 'Здоровое питание': 14 };
   const by = new Map();
   arr.forEach(f => { if (f && f.n) by.set(norm(f.n), f); });
   let g = '', s = '', added = 0;
@@ -102,12 +102,14 @@ const loadCatalog = fetch('catalog.json?v=2', { cache: 'no-cache' })
 const loadDetail = fetch('cuisine-detail.json?v=2', { cache: 'no-cache' })
   .then(r => (r.ok ? r.json() : null))
   .catch(() => null);
-const loadStage3 = fetch('catalog-stage3.txt?v=3', { cache: 'no-cache' })
+const loadText = f => fetch(f, { cache: 'no-cache' })
   .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
-  .catch(e => { console.warn('catalog-stage3.txt не загружен', e); return ''; });
-Promise.all([loadCatalog, loadDetail, loadStage3])
+  .catch(e => { console.warn(f + ' не загружен', e); return ''; });
+const loadStage3 = loadText('catalog-stage3.txt?v=3');
+const loadStage4 = loadText('catalog-stage4.txt?v=1');
+Promise.all([loadCatalog, loadDetail, loadStage3, loadStage4])
   .then(res => {
-    const data = res[0], det = res[1], stage3 = res[2];
+    const data = res[0], det = res[1], stage3 = res[2] + '\n' + res[3];
     if (!data || !Array.isArray(data.items) || !data.items.length) throw new Error('format');
     const run = () => {
       const arr = getFD();
