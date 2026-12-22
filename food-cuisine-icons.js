@@ -1,4 +1,4 @@
-/* Иконки для чипов кухонь стран (японская, итальянская и т.д.) в окне каталога. Только добавляет атрибут data-ic к кнопкам кухонь; остальной интерфейс не меняет. */
+/* Иконки для чипов кухонь стран (японская, итальянская и т.д.) в окне каталога. Только добавляет атрибут data-ic к кнопкам кухонь; остальной интерфейс не меняет. Также подключает food-filter.js (окно фильтра каталога). */
 (() => {
 'use strict';
 if (window.__foodCuisineIcons) return;
@@ -16,4 +16,7 @@ let raf = 0;
 const schedule = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; try { decorate(); } catch (e) {} }); };
 new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
 schedule();
+if (!document.getElementById('food-filter-js')) {
+  try { const s = document.createElement('script'); s.id = 'food-filter-js'; s.src = 'food-filter.js?v=1'; document.head.appendChild(s); } catch (e) {}
+}
 })();
