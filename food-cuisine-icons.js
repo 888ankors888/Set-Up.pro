@@ -17,6 +17,6 @@ const schedule = () => { if (raf) return; raf = requestAnimationFrame(() => { ra
 new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
 schedule();
 if (!document.getElementById('food-filter-js')) {
-  try { const s = document.createElement('script'); s.id = 'food-filter-js'; s.src = 'food-filter.js?v=7'; document.head.appendChild(s); } catch (e) {}
+  try { const s = document.createElement('script'); s.id = 'food-filter-js'; s.src = 'food-filter.js?v=8'; document.head.appendChild(s); } catch (e) {}
 }
 })();

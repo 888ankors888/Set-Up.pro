@@ -42,6 +42,7 @@ const css = document.createElement('style');
 css.id = 'food-filter-style';
 css.textContent = `
 #food-add-dialog[data-ff-all] .fam-in>.fam-cats~.fam-cats{display:none!important}
+#food-add-dialog .fam-in>.fam-cats[data-ff-dup]{display:none!important}
 #food-add-dialog .fam-in>.fam-cats .fam-chip::after{content:none!important;display:none!important}
 #food-add-dialog .fam-in>.fam-cats{display:grid!important;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:max-content;gap:6px!important;align-items:stretch;padding:4px 14px 8px!important}
 #food-add-dialog .fam-in>.fam-cats .fam-chip{min-height:30px!important;padding:0 10px!important;font-size:11.5px!important;border-radius:11px!important;gap:0!important}
@@ -161,6 +162,10 @@ function mount() {
   d.toggleAttribute('data-ff-all', !onChip || onChip.textContent.trim() === '\u0412\u0441\u0435');
   bar.querySelectorAll('.fam-chip').forEach(ch => {
     if (ch.textContent.trim() === '\u0412\u0441\u0435' && !ch.hasAttribute('data-hide')) ch.setAttribute('data-hide', '1');
+  });
+  const hasFs = !!d.querySelector('.fam-in>.fam-cats.fs-row');
+  d.querySelectorAll('.fam-in>.fam-cats:not(.ff-bar):not(.fs-row)').forEach(r => {
+    if (hasFs) { if (!r.hasAttribute('data-ff-dup')) r.setAttribute('data-ff-dup', '1'); } else if (r.hasAttribute('data-ff-dup')) r.removeAttribute('data-ff-dup');
   });
   d.querySelectorAll('.fam-in>.fam-cats:not(.ff-bar) .fam-chip').forEach(ch => {
     if (/^\u0412\u0441\u0435(\s|$)/.test(ch.textContent.trim()) && !ch.hasAttribute('data-hide')) ch.setAttribute('data-hide', '1');
