@@ -1,4 +1,4 @@
-/* Загрузчик основного каталога, детализации кухонь и этапа 3 продуктов. */
+/* Загрузчик основного каталога, детализации кухонь и этапа 3 продуктов (без группы «Готовая еда»). */
 (() => {
 'use strict';
 if (window.__foodCatalogLoader) return;
@@ -6,7 +6,7 @@ window.__foodCatalogLoader = true;
 const norm = s => String(s == null ? '' : s).toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
 function getFD() { try { return typeof FD !== 'undefined' && Array.isArray(FD) ? FD : null; } catch (e) { return null; } }
 function applyStage3(text, arr) {
-  const groups = { 'Заморозка': 9, 'Готовая еда': 10, 'Чай, кофе, какао': 11, 'Вода и напитки': 12 };
+  const groups = { 'Заморозка': 9, 'Чай, кофе, какао': 11, 'Вода и напитки': 12 };
   const by = new Map();
   arr.forEach(f => { if (f && f.n) by.set(norm(f.n), f); });
   let g = '', s = '', added = 0;
