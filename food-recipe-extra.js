@@ -1,4 +1,4 @@
-/* Точные рецепты из catalog/*.json: состав в граммах, шаги и время. Перехватывает кнопку «Рецепт» у блюд, для которых в window.FOOD_RECIPES есть данные; остальные блюда обрабатывает food-recipe-ui.js. */
+/* Точные рецепты из catalog/*.json: состав в граммах, шаги и время. Перехватывает кнопку «Рецепт» у блюд, для которых в window.FOOD_RECIPES есть данные; остальные блюда обрабатывает food-recipe-ui.js. Кнопки имеют те же data-fr, что и в food-recipe-ui.js, чтобы получить SVG-иконки из food-ui-polish.js. */
 (() => {
 'use strict';
 if (window.__foodRecipeExtra) return;
@@ -40,18 +40,18 @@ function openRecipe(name, meal, r) {
   const ing = Array.isArray(r.ing) ? r.ing : [];
   const st = Array.isArray(r.st) ? r.st : [];
   rd.innerHTML =
-    '<div class="fr-head"><div><div class="fr-eye">Рецепт</div><h2>' + E(name) + '</h2></div><button type="button" class="fr-x" data-vr="close" aria-label="Закрыть">✕</button></div>' +
+    '<div class="fr-head"><div><div class="fr-eye">Рецепт</div><h2>' + E(name) + '</h2></div><button type="button" class="fr-x" data-fr="close" aria-label="Закрыть">✕</button></div>' +
     '<div class="fr-body"><div class="fr-meta">' + (r.tm ? '<span>⏱ ~' + r.tm + ' мин</span>' : '') + (r.g ? '<span>🍽 порция ' + r.g + ' г</span>' : '') + (kcal ? '<span>🔥 ' + E(kcal) + '</span>' : '') + (macros ? '<span>' + E(macros) + '</span>' : '') + '</div>' +
     '<div class="fr-h">Ингредиенты (на 1 порцию)</div>' +
     (ing.length ? '<ul class="fr-ing">' + ing.map(a => '<li><span>' + E(a[0]) + '</span><em>' + a[1] + ' г</em><a href="' + lavka(a[0]) + '" target="_blank" rel="noopener" title="Найти в Яндекс Лавке">🛒</a></li>').join('') + '</ul>' : '<div class="fr-note">Состав не задан.</div>') +
     '<div class="fr-h">Приготовление</div><ol class="fr-steps">' + st.map(s => '<li>' + E(s) + '</li>').join('') + '</ol>' +
     '<div class="fr-note">Количество продуктов и время указаны ориентировочно. КБЖУ рассчитаны по составу и не являются лабораторными данными.</div></div>' +
     '<div class="fr-foot">' +
-    '<button type="button" class="fr-btn pri wide" data-vr="add">Добавить в ' + E(meal || nowMeal()) + '</button>' +
-    '<button type="button" class="fr-btn' + (fav ? ' on' : '') + '" data-vr="fav">' + (fav ? '♥ В избранном' : '♡ В избранное') + '</button>' +
-    '<button type="button" class="fr-btn" data-vr="buy">🛒 Продукты в Лавке</button>' +
-    '<button type="button" class="fr-btn" data-vr="yt">▶ Видео на YouTube</button>' +
-    '<button type="button" class="fr-btn" data-vr="eda">🛵 Заказать блюдо</button></div>';
+    '<button type="button" class="fr-btn pri wide" data-fr="add">Добавить в ' + E(meal || nowMeal()) + '</button>' +
+    '<button type="button" class="fr-btn' + (fav ? ' on' : '') + '" data-fr="fav2">' + (fav ? '♥ В избранном' : '♡ В избранное') + '</button>' +
+    '<button type="button" class="fr-btn" data-fr="buy">🛒 Продукты в Лавке</button>' +
+    '<button type="button" class="fr-btn" data-fr="yt">▶ Видео на YouTube</button>' +
+    '<button type="button" class="fr-btn" data-fr="eda2">🛵 Заказать блюдо</button></div>';
   rd.__name = name;
   rd.__ing = ing;
   try { rd.showModal(); } catch (er) { rd.show(); }
@@ -59,39 +59,39 @@ function openRecipe(name, meal, r) {
 window.addEventListener('click', e => {
   const t = e.target;
   if (!t || !t.closest) return;
-  const rb = t.closest('[data-fr="recipe"]');
-  if (rb) {
-    const d = dlgEl();
-    const nm = d && d.querySelector('.fam-pname');
-    const R = window.FOOD_RECIPES;
-    const r = nm && R && R[norm(nm.textContent)];
-    if (!r) return;
+  const b = t.closest('[data-fr]');
+  if (!b) return;
+  if (rd && rd.isConnected && rd.contains(b)) {
     e.preventDefault();
-    e.stopImmediatePropagation();
-    const c = cardInfo();
-    openRecipe(nm.textContent.trim(), c ? c.meal : '', r);
+    e.stopPropagation();
+    const act = b.dataset.fr, name = rd.__name;
+    if (act === 'close') rd.close();
+    else if (act === 'add') { rd.close(); const c = cardInfo(); if (c) c.p.click(); }
+    else if (act === 'fav2') {
+      const fb = dlgEl() && dlgEl().querySelector('.fr-row [data-fr="fav"], .fr-actions [data-fr="fav"]');
+      if (fb) fb.click();
+      setTimeout(() => { const on = isFav(name); b.classList.toggle('on', on); b.textContent = on ? '♥ В избранном' : '♡ В избранное'; }, 80);
+    }
+    else if (act === 'buy') {
+      const text = 'Продукты для «' + name + '»:\n' + rd.__ing.map(a => '• ' + a[0] + ' — ' + a[1] + ' г').join('\n');
+      try { if (navigator.clipboard) navigator.clipboard.writeText(text); } catch (er) {}
+      say('Список скопирован. Открываю Яндекс Лавку');
+      const main = rd.__ing.slice().sort((a, c) => c[1] - a[1])[0];
+      window.open(lavka(main ? main[0] : name), '_blank', 'noopener');
+    }
+    else if (act === 'yt') window.open(yt(name), '_blank', 'noopener');
+    else if (act === 'eda2') window.open(eda(name), '_blank', 'noopener');
     return;
   }
-  const b = t.closest('[data-vr]');
-  if (!b || !rd || !rd.contains(b)) return;
+  if (b.dataset.fr !== 'recipe') return;
+  const d = dlgEl();
+  const nm = d && d.querySelector('.fam-pname');
+  const R = window.FOOD_RECIPES;
+  const r = nm && R && R[norm(nm.textContent)];
+  if (!r) return;
   e.preventDefault();
-  e.stopPropagation();
-  const act = b.dataset.vr, name = rd.__name;
-  if (act === 'close') rd.close();
-  else if (act === 'add') { rd.close(); const c = cardInfo(); if (c) c.p.click(); }
-  else if (act === 'fav') {
-    const fb = dlgEl() && dlgEl().querySelector('.fr-actions [data-fr="fav"]');
-    if (fb) fb.click();
-    setTimeout(() => { const on = isFav(name); b.classList.toggle('on', on); b.textContent = on ? '♥ В избранном' : '♡ В избранное'; }, 80);
-  }
-  else if (act === 'buy') {
-    const text = 'Продукты для «' + name + '»:\n' + rd.__ing.map(a => '• ' + a[0] + ' — ' + a[1] + ' г').join('\n');
-    try { if (navigator.clipboard) navigator.clipboard.writeText(text); } catch (er) {}
-    say('Список скопирован. Открываю Яндекс Лавку');
-    const main = rd.__ing.slice().sort((a, c) => c[1] - a[1])[0];
-    window.open(lavka(main ? main[0] : name), '_blank', 'noopener');
-  }
-  else if (act === 'yt') window.open(yt(name), '_blank', 'noopener');
-  else if (act === 'eda') window.open(eda(name), '_blank', 'noopener');
+  e.stopImmediatePropagation();
+  const c = cardInfo();
+  openRecipe(nm.textContent.trim(), c ? c.meal : '', r);
 }, true);
 })();
