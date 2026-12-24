@@ -3,6 +3,19 @@
 'use strict';
 if (window.__foodCatalogLoader) return;
 window.__foodCatalogLoader = true;
+window.FOOD_RECIPES = window.FOOD_RECIPES || {};
+window.FOOD_RECIPES_PENDING = true;
+window.FOOD_RECIPES_READY = false;
+function recipesDone(ok) {
+  window.FOOD_RECIPES_READY = !!ok;
+  window.FOOD_RECIPES_PENDING = false;
+  try { document.dispatchEvent(new CustomEvent('food-recipes-ready', { detail: { ok: !!ok } })); } catch (e) {}
+}
+function loadRecipeUi() {
+  if (document.getElementById('food-recipe-extra-js')) return;
+  try { const s = document.createElement('script'); s.id = 'food-recipe-extra-js'; s.src = 'food-recipe-extra.js?v=2'; document.head.appendChild(s); } catch (e) {}
+}
+loadRecipeUi();
 const norm = s => String(s == null ? '' : s).toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
 function getFD() { try { return typeof FD !== 'undefined' && Array.isArray(FD) ? FD : null; } catch (e) { return null; } }
 const SKIP_FROZEN = new Set(['Пельмени и вареники', 'Овощи и ягоды', 'Мясо и птица', 'Рыба и морепродукты', 'Лёд']);
@@ -105,9 +118,7 @@ function apply(data, arr, det, stage3) {
   if (det && !document.getElementById('food-cuisine-icons-js')) {
     try { const s = document.createElement('script'); s.id = 'food-cuisine-icons-js'; s.src = 'food-cuisine-icons.js?v=1'; document.head.appendChild(s); } catch (e) {}
   }
-  if (window.FOOD_RECIPES && !document.getElementById('food-recipe-extra-js')) {
-    try { const s = document.createElement('script'); s.id = 'food-recipe-extra-js'; s.src = 'food-recipe-extra.js?v=1'; document.head.appendChild(s); } catch (e) {}
-  }
+  loadRecipeUi();
   try { document.dispatchEvent(new CustomEvent('food-catalog-ready', { detail: { added, stage3Added, hidden } })); } catch (e) {}
 }
 let renameQueued = false;
@@ -137,7 +148,7 @@ const loadExtra = fetch('catalog/index.json', { cache: 'no-cache' })
     STD = (m && m.std) || {};
     const files = m && Array.isArray(m.files) && m.files.length ? m.files : ['vietnamese.json', 'vietnamese-2.json'];
     const v = (m && m.v) || 1;
-    return Promise.all(files.map(f => fetch('catalog/' + f + '?v=' + v, { cache: 'no-cache' })
+    return Promise.all(files.map(f => fetch('catalog/' + f + '?v=' + v)
       .then(r => (r.ok ? r.json() : null))
       .catch(() => null)));
   });
@@ -147,6 +158,18 @@ function scaleItem(it) {
   const k = std / it.pc.g;
   if (Array.isArray(it.ing)) it.ing = it.ing.map(a => { const v = a[1] * k; return [a[0], v >= 10 ? Math.round(v) : Math.max(0.5, Math.round(v * 2) / 2)]; });
   it.pc = Object.assign({}, it.pc, { g: std });
+}
+function registerRecipes(parts) {
+  const recipes = window.FOOD_RECIPES = window.FOOD_RECIPES || {};
+  (parts || []).forEach(p => {
+    if (!p || !Array.isArray(p.items)) return;
+    p.items.forEach(it => {
+      if (!it || !it.id || !it.n) return;
+      scaleItem(it);
+      recipes[norm(it.n)] = { ing: it.ing, st: it.st, tm: it.tm, g: it.pc && it.pc.g };
+    });
+  });
+  recipesDone(true);
 }
 function mergeExtra(data, parts) {
   data.items.forEach(it => {
@@ -169,7 +192,8 @@ function mergeExtra(data, parts) {
   });
   data.count = (data.count || 0) + n;
 }
-Promise.all([loadCatalog, loadDetail, loadStage3, loadStage4, loadExtra])
+loadExtra.then(registerRecipes).catch(() => recipesDone(false));
+Promise.all([loadCatalog.catch(e => { try { console.warn('catalog.json не загружен', e); } catch (x) {} return null; }), loadDetail, loadStage3, loadStage4, loadExtra])
   .then(res => {
     const data = res[0], det = res[1], stage3 = res[2] + '\n' + res[3];
     if (!data || !Array.isArray(data.items) || !data.items.length) throw new Error('format');

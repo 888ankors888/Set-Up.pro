@@ -56,6 +56,16 @@ function openRecipe(name, meal, r) {
   rd.__ing = ing;
   try { rd.showModal(); } catch (er) { rd.show(); }
 }
+let waiting = false;
+function waitRecipes() {
+  return new Promise(res => {
+    if (window.FOOD_RECIPES_READY || !window.FOOD_RECIPES_PENDING) { res(); return; }
+    let done = false, tm = 0;
+    const fin = () => { if (done) return; done = true; clearTimeout(tm); document.removeEventListener('food-recipes-ready', fin); res(); };
+    tm = setTimeout(() => { window.FOOD_RECIPES_PENDING = false; fin(); }, 8000);
+    document.addEventListener('food-recipes-ready', fin);
+  });
+}
 window.addEventListener('click', e => {
   const t = e.target;
   if (!t || !t.closest) return;
@@ -84,6 +94,20 @@ window.addEventListener('click', e => {
     return;
   }
   if (b.dataset.fr !== 'recipe') return;
+  if (window.FOOD_RECIPES_PENDING && !window.FOOD_RECIPES_READY) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (waiting) return;
+    waiting = true;
+    say('Загружаю рецепт…');
+    waitRecipes().then(() => {
+      waiting = false;
+      const d2 = dlgEl();
+      const b2 = d2 && d2.querySelector('[data-fr="recipe"]');
+      if (b2) b2.click();
+    });
+    return;
+  }
   const d = dlgEl();
   const nm = d && d.querySelector('.fam-pname');
   const R = window.FOOD_RECIPES;
