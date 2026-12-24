@@ -1,4 +1,4 @@
-/* Загрузчик основного каталога, детализации кухонь и этапов 3–4 продуктов (Заморозка: полуфабрикаты, мороженое, тесто; Здоровое питание) и алкоголя в напитках. Группы «Готовая еда», «Чай, кофе, какао» и «Вода и напитки» из продуктов убраны. Список REMOVE — удалённые позиции и схожие дубли. */
+/* Загрузчик основного каталога, детализации кухонь и этапов 3–4 продуктов (Заморозка: полуфабрикаты, мороженое, тесто; Здоровое питание) и алкоголя в напитках. Группы «Готовая еда», «Чай, кофе, какао» и «Вода и напитки» из продуктов убраны. Список REMOVE — удалённые позиции и схожие дубли. Дополнительно: блюда кухонь из catalog/*.json с точными рецептами (window.FOOD_RECIPES). */
 (() => {
 'use strict';
 if (window.__foodCatalogLoader) return;
@@ -105,6 +105,9 @@ function apply(data, arr, det, stage3) {
   if (det && !document.getElementById('food-cuisine-icons-js')) {
     try { const s = document.createElement('script'); s.id = 'food-cuisine-icons-js'; s.src = 'food-cuisine-icons.js?v=1'; document.head.appendChild(s); } catch (e) {}
   }
+  if (window.FOOD_RECIPES && !document.getElementById('food-recipe-extra-js')) {
+    try { const s = document.createElement('script'); s.id = 'food-recipe-extra-js'; s.src = 'food-recipe-extra.js?v=1'; document.head.appendChild(s); } catch (e) {}
+  }
   try { document.dispatchEvent(new CustomEvent('food-catalog-ready', { detail: { added, stage3Added, hidden } })); } catch (e) {}
 }
 let renameQueued = false;
@@ -126,10 +129,31 @@ const loadText = f => fetch(f, { cache: 'no-cache' })
   .catch(e => { console.warn(f + ' не загружен', e); return ''; });
 const loadStage3 = loadText('catalog-stage3.txt?v=3');
 const loadStage4 = loadText('catalog-stage4.txt?v=1');
-Promise.all([loadCatalog, loadDetail, loadStage3, loadStage4])
+const EXTRA_FILES = ['catalog/vietnamese.json?v=1', 'catalog/vietnamese-2.json?v=1'];
+const loadExtra = Promise.all(EXTRA_FILES.map(f => fetch(f, { cache: 'no-cache' })
+  .then(r => (r.ok ? r.json() : null))
+  .catch(() => null)));
+function mergeExtra(data, parts) {
+  const recipes = window.FOOD_RECIPES = window.FOOD_RECIPES || {};
+  const have = new Set(data.items.map(i => i.id));
+  let n = 0;
+  (parts || []).forEach(p => {
+    if (!p || !Array.isArray(p.items)) return;
+    p.items.forEach(it => {
+      if (!it || !it.id || !it.n || have.has(it.id)) return;
+      have.add(it.id);
+      data.items.push({ id: it.id, n: it.n, k: it.k, p: it.p, f: it.f, u: it.u, cat: it.cat, kd: it.kd || 'dish', cx: it.cx, pc: it.pc });
+      recipes[norm(it.n)] = { ing: it.ing, st: it.st, tm: it.tm, g: it.pc && it.pc.g };
+      n++;
+    });
+  });
+  data.count = (data.count || 0) + n;
+}
+Promise.all([loadCatalog, loadDetail, loadStage3, loadStage4, loadExtra])
   .then(res => {
     const data = res[0], det = res[1], stage3 = res[2] + '\n' + res[3];
     if (!data || !Array.isArray(data.items) || !data.items.length) throw new Error('format');
+    mergeExtra(data, res[4]);
     const run = () => {
       const arr = getFD();
       if (arr) { apply(data, arr, det, stage3); return; }
