@@ -57,12 +57,27 @@ function openRecipe(name, meal, r) {
   try { rd.showModal(); } catch (er) { rd.show(); }
 }
 let waiting = false;
+function busy(b, on) {
+  try { if (!b) return; b.style.opacity = on ? '.55' : ''; b.style.pointerEvents = on ? 'none' : ''; b.setAttribute('aria-busy', on ? 'true' : 'false'); } catch (e) {}
+}
+let down = null;
+window.addEventListener('pointerdown', e => {
+  const t = e.target && e.target.closest ? e.target.closest('[data-fr="recipe"]') : null;
+  down = t ? { b: t, x: e.clientX, y: e.clientY, at: Date.now() } : null;
+}, true);
+window.addEventListener('pointerup', e => {
+  const d0 = down; down = null;
+  if (!d0 || d0.b.isConnected || Date.now() - d0.at > 1500) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const nb = el && el.closest ? el.closest('[data-fr="recipe"]') : null;
+  if (nb && nb !== d0.b) setTimeout(() => nb.click(), 0);
+}, true);
 function waitRecipes() {
   return new Promise(res => {
     if (window.FOOD_RECIPES_READY || !window.FOOD_RECIPES_PENDING) { res(); return; }
     let done = false, tm = 0;
     const fin = () => { if (done) return; done = true; clearTimeout(tm); document.removeEventListener('food-recipes-ready', fin); res(); };
-    tm = setTimeout(() => { window.FOOD_RECIPES_PENDING = false; fin(); }, 8000);
+    tm = setTimeout(() => { fin(); }, 2500);
     document.addEventListener('food-recipes-ready', fin);
   });
 }
@@ -100,8 +115,11 @@ window.addEventListener('click', e => {
     if (waiting) return;
     waiting = true;
     say('Загружаю рецепт…');
+    busy(b, true);
     waitRecipes().then(() => {
       waiting = false;
+      busy(b, false);
+      window.FOOD_RECIPES_PENDING = false;
       const d2 = dlgEl();
       const b2 = d2 && d2.querySelector('[data-fr="recipe"]');
       if (b2) b2.click();
