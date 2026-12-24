@@ -1,4 +1,4 @@
-/* Загрузчик основного каталога, детализации кухонь и этапов 3–4 продуктов (Заморозка: полуфабрикаты, мороженое, тесто; Здоровое питание) и алкоголя в напитках. Группы «Готовая еда», «Чай, кофе, какао» и «Вода и напитки» из продуктов убраны. Список REMOVE — удалённые позиции и схожие дубли. Дополнительно: блюда кухонь из catalog/*.json с точными рецептами (window.FOOD_RECIPES). */
+/* Загрузчик основного каталога, детализации кухонь и этапов 3–4 продуктов (Заморозка: полуфабрикаты, мороженое, тесто; Здоровое питание) и алкоголя в напитках. Группы «Готовая еда», «Чай, кофе, какао» и «Вода и напитки» из продуктов убраны. Список REMOVE — удалённые позиции и схожие дубли. Дополнительно: блюда кухонь из catalog/*.json (список файлов в catalog/index.json) с точными рецептами (window.FOOD_RECIPES). */
 (() => {
 'use strict';
 if (window.__foodCatalogLoader) return;
@@ -129,10 +129,16 @@ const loadText = f => fetch(f, { cache: 'no-cache' })
   .catch(e => { console.warn(f + ' не загружен', e); return ''; });
 const loadStage3 = loadText('catalog-stage3.txt?v=3');
 const loadStage4 = loadText('catalog-stage4.txt?v=1');
-const EXTRA_FILES = ['catalog/vietnamese.json?v=1', 'catalog/vietnamese-2.json?v=1'];
-const loadExtra = Promise.all(EXTRA_FILES.map(f => fetch(f, { cache: 'no-cache' })
+const loadExtra = fetch('catalog/index.json', { cache: 'no-cache' })
   .then(r => (r.ok ? r.json() : null))
-  .catch(() => null)));
+  .catch(() => null)
+  .then(m => {
+    const files = m && Array.isArray(m.files) && m.files.length ? m.files : ['vietnamese.json', 'vietnamese-2.json'];
+    const v = (m && m.v) || 1;
+    return Promise.all(files.map(f => fetch('catalog/' + f + '?v=' + v, { cache: 'no-cache' })
+      .then(r => (r.ok ? r.json() : null))
+      .catch(() => null)));
+  });
 function mergeExtra(data, parts) {
   const recipes = window.FOOD_RECIPES = window.FOOD_RECIPES || {};
   const have = new Set(data.items.map(i => i.id));
