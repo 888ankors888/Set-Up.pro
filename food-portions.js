@@ -24,6 +24,8 @@
   const S = (units, def, extra) => Object.assign({ units, def }, extra || {});
   const serv = (g, def) => S([u('serv', g)], ['serv', def || 1]);
   const drink = (units, def, d) => S(units.concat([ML(d)]), def, { drink: true });
+  const SOUP_G = 250;
+  const soup = () => S([u('plate', SOUP_G)], ['plate', 1]);
 
   /* Порядок важен: первое совпадение побеждает. */
   const RULES = [
@@ -39,7 +41,7 @@
     [B('вода|воды|минералк'), () => drink([u('glass', 200), u('bottle', 500)], ['glass', 1])],
     [B('молоко|кефир|ряженка|айран|простокваш|варенец|кумыс'), () => drink([u('glass', 200)], ['glass', 1], 1.03)],
 
-    [B('бульон|борщ|щи($|[^а-я])|суп|солянк|харчо|рассольник|уха($|[^а-я])|окрошк'), () => S([u('plate', 300)], ['plate', 1])],
+    [B('бульон|борщ|щи($|[^а-я])|суп|солянк|харчо|рассольник|уха($|[^а-я])|окрошк'), soup],
 
     [B('масло слив|слив(очное|очного) масл'), () => S([u('lump', 10), u('tsp', 5), u('tbsp', 17)], ['lump', 1])],
     [B('масло($|[^а-я])|маргарин'), () => S([u('tsp', 4.6), u('tbsp', 14)], ['tbsp', 1])],
@@ -113,7 +115,8 @@
   function profile(food) {
     const name = norm(food && food.n);
     let spec = null;
-    for (const [re, mk] of RULES) { if (re.test(name)) { spec = mk(); break; } }
+    if (food && food.kd === 'dish' && norm(food.cat) === 'супы') spec = soup();
+    if (!spec) { for (const [re, mk] of RULES) { if (re.test(name)) { spec = mk(); break; } } }
     if (!spec && food && food.pc && food.pc.g > 0) {
       const nm = norm(food.pc.n);
       const id = /ст\.?\s*л|столов/.test(nm) ? 'tbsp' : /ч\.?\s*л|чайн/.test(nm) ? 'tsp' : /стакан/.test(nm) ? 'glass' : /чашк/.test(nm) ? 'cup' : /ломт/.test(nm) ? 'slice' : /кус/.test(nm) ? 'piece' : /порц/.test(nm) ? 'serv' : 'pc';
@@ -166,7 +169,7 @@
     [/^порц/, ['serv', 'plate', 'pot']], [/^тарелк/, ['plate', 'serv']], [/^горст/, ['handful']], [/^(долк|долек)/, ['seg']], [/^шарик/, ['scoop']],
     [/^плитк/, ['bar']], [/^лист/, ['leaf']], [/^ролл/, ['roll']], [/^баночк/, ['pot', 'can']]
   ];
-  const GENERIC = { tbsp: 15, tsp: 5, glass: 200, cup: 200, mug: 300, can: 330, bottle: 500, wine: 150, shot: 50, slice: 25, piece: 100, serv: 200, plate: 300, handful: 50 };
+  const GENERIC = { tbsp: 15, tsp: 5, glass: 200, cup: 200, mug: 300, can: 330, bottle: 500, wine: 150, shot: 50, slice: 25, piece: 100, serv: 200, plate: 250, handful: 50 };
 
   /* Из ответа разбора текста (вес, количество, единица) в меру профиля. */
   function fromParsed(p, item) {
