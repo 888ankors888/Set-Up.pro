@@ -65,7 +65,7 @@ body #food-add-dialog .fr-row .fr-btn.ic::before{width:23px;height:23px}
 `;
 document.head.appendChild(css);
 
-/* Иконка рецепта в строках списка блюд: слева от избранного. По нажатию открывает карточку блюда и нажимает «Рецепт». */
+/* Строки списка: иконка рецепта слева от избранного (только у блюд) и подпись справа: у блюд — кухня, у продуктов — подкатегория. */
 const rrCss = document.createElement('style');
 rrCss.id = 'food-row-recipe-style';
 rrCss.textContent = `
@@ -74,25 +74,58 @@ rrCss.textContent = `
 #food-add-dialog .fam-rr:hover{background:rgba(198,248,92,.2)!important;border-color:rgba(198,248,92,.6)!important}
 #food-add-dialog .fam-rr:active{transform:scale(.93)}
 #food-add-dialog .fam-rr[aria-busy=true]{opacity:.5;pointer-events:none}
+#food-add-dialog .fam-rx{flex:none;max-width:84px;font-size:10.5px;line-height:1.2;font-weight:600;color:#98b5aa;text-align:right;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
 `;
 document.head.appendChild(rrCss);
 const rrNorm = s => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+const CX_FALLBACK = { asian: 'Азиатская', european: 'Европейская', american: 'Американская', greek: 'Греческая' };
+let fdMap = null, fdLen = -1;
+function fdFind(name) {
+  let arr = null;
+  try { arr = typeof FD !== 'undefined' && Array.isArray(FD) ? FD : null; } catch (e) { arr = null; }
+  if (!arr) return null;
+  if (!fdMap || fdLen !== arr.length) { fdMap = new Map(); arr.forEach(f => { if (f && f.n && !fdMap.has(f.n)) fdMap.set(f.n, f); }); fdLen = arr.length; }
+  return fdMap.get(name) || null;
+}
+function rxLabel(f, isDish) {
+  if (!f) return '';
+  const M = window.FoodCatalogMeta || {};
+  if (isDish) {
+    if (!f.cx) return '';
+    const raw = (M.cuisines && M.cuisines[f.cx]) || CX_FALLBACK[f.cx] || '';
+    return String(raw).replace(/\s*\(.*\)\s*$/, '').trim();
+  }
+  if (Array.isArray(f.sg) && f.sg[1]) return String(f.sg[1]);
+  if (f.grp && M.grps && M.grps[f.grp]) return String(M.grps[f.grp]);
+  if (f.cat && f.cat !== 'Продукты') return String(f.cat);
+  return '';
+}
 function decorateRows() {
   const d = document.getElementById('food-add-dialog');
   if (!d) return;
   d.querySelectorAll('.fam-row').forEach(r => {
+    const isDish = !!r.querySelector('.fam-tag.dish');
     const has = r.querySelector('.fam-rr');
-    if (!r.querySelector('.fam-tag.dish')) { if (has) has.remove(); return; }
-    if (has) return;
-    const heart = r.querySelector('.fam-heart');
-    if (!heart) return;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'fam-rr';
-    b.dataset.rr = r.dataset.key || '';
-    b.setAttribute('aria-label', 'Рецепт');
-    b.title = 'Рецепт';
-    heart.before(b);
+    if (!isDish) { if (has) has.remove(); }
+    else if (!has) {
+      const heart = r.querySelector('.fam-heart');
+      if (heart) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'fam-rr';
+        b.dataset.rr = r.dataset.key || '';
+        b.setAttribute('aria-label', 'Рецепт');
+        b.title = 'Рецепт';
+        heart.before(b);
+      }
+    }
+    const main = r.querySelector('.fam-row-main');
+    if (!main) return;
+    const text = rxLabel(fdFind(r.dataset.key || ''), isDish);
+    let rx = r.querySelector('.fam-rx');
+    if (!text) { if (rx) rx.remove(); return; }
+    if (!rx) { rx = document.createElement('span'); rx.className = 'fam-rx'; main.after(rx); }
+    if (rx.textContent !== text) { rx.textContent = text; rx.title = text; }
   });
 }
 document.addEventListener('click', e => {
