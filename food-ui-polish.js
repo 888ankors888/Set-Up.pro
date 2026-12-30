@@ -65,6 +65,59 @@ body #food-add-dialog .fr-row .fr-btn.ic::before{width:23px;height:23px}
 `;
 document.head.appendChild(css);
 
+/* Иконка рецепта в строках списка блюд: слева от избранного. По нажатию открывает карточку блюда и нажимает «Рецепт». */
+const rrCss = document.createElement('style');
+rrCss.id = 'food-row-recipe-style';
+rrCss.textContent = `
+#food-add-dialog .fam-rr{width:34px;height:34px;flex:none;padding:0;border-radius:11px;display:flex;align-items:center;justify-content:center;background:rgba(198,248,92,.1)!important;border:1px solid rgba(198,248,92,.32)!important;color:#c6f85c;transition:all .18s;-webkit-tap-highlight-color:transparent}
+#food-add-dialog .fam-rr::before{content:'';width:18px;height:18px;background:currentColor;-webkit-mask:${I.book} center/contain no-repeat;mask:${I.book} center/contain no-repeat}
+#food-add-dialog .fam-rr:hover{background:rgba(198,248,92,.2)!important;border-color:rgba(198,248,92,.6)!important}
+#food-add-dialog .fam-rr:active{transform:scale(.93)}
+#food-add-dialog .fam-rr[aria-busy=true]{opacity:.5;pointer-events:none}
+`;
+document.head.appendChild(rrCss);
+const rrNorm = s => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+function decorateRows() {
+  const d = document.getElementById('food-add-dialog');
+  if (!d) return;
+  d.querySelectorAll('.fam-row').forEach(r => {
+    const has = r.querySelector('.fam-rr');
+    if (!r.querySelector('.fam-tag.dish')) { if (has) has.remove(); return; }
+    if (has) return;
+    const heart = r.querySelector('.fam-heart');
+    if (!heart) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'fam-rr';
+    b.dataset.rr = r.dataset.key || '';
+    b.setAttribute('aria-label', 'Рецепт');
+    b.title = 'Рецепт';
+    heart.before(b);
+  });
+}
+document.addEventListener('click', e => {
+  const t = e.target;
+  const b = t && t.closest ? t.closest('.fam-rr') : null;
+  if (!b) return;
+  e.preventDefault();
+  e.stopPropagation();
+  e.stopImmediatePropagation();
+  const row = b.closest('.fam-row');
+  const name = b.dataset.rr;
+  if (!row || !name) return;
+  b.setAttribute('aria-busy', 'true');
+  (row.querySelector('.fam-row-main') || row).click();
+  let tries = 0;
+  const iv = setInterval(() => {
+    tries++;
+    const d = document.getElementById('food-add-dialog');
+    const nm = d && d.querySelector('.fam-pname');
+    const rb = d && d.querySelector('[data-fr="recipe"]');
+    if (nm && rb && rrNorm(nm.textContent) === rrNorm(name)) { clearInterval(iv); b.removeAttribute('aria-busy'); rb.click(); }
+    else if (tries > 30) { clearInterval(iv); b.removeAttribute('aria-busy'); }
+  }, 80);
+}, true);
+
 const TITLES = { fav: 'В избранное', recipe: 'Рецепт', eda: 'Заказать' };
 const ORDER = { recipe: 0, fav: 1, eda: 2 };
 function restructure() {
@@ -98,7 +151,7 @@ function restructure() {
   }
 }
 let raf = 0;
-const schedule = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; try { restructure(); } catch (e) {} }); };
+const schedule = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; try { restructure(); } catch (e) {} try { decorateRows(); } catch (e) {} }); };
 new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
 schedule();
 })();
