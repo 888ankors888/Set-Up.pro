@@ -65,7 +65,7 @@ body #food-add-dialog .fr-row .fr-btn.ic::before{width:23px;height:23px}
 `;
 document.head.appendChild(css);
 
-/* Строки списка: иконка рецепта слева от избранного (только у блюд) и подпись справа: у блюд — кухня, у продуктов — подкатегория. */
+/* Строки списка: иконка рецепта слева от избранного (только у блюд); метка «Блюдо» заменена названием кухни, «Продукт» — подкатегорией; нажатие на метку открывает эту категорию в каталоге. */
 const rrCss = document.createElement('style');
 rrCss.id = 'food-row-recipe-style';
 rrCss.textContent = `
@@ -74,11 +74,27 @@ rrCss.textContent = `
 #food-add-dialog .fam-rr:hover{background:rgba(198,248,92,.2)!important;border-color:rgba(198,248,92,.6)!important}
 #food-add-dialog .fam-rr:active{transform:scale(.93)}
 #food-add-dialog .fam-rr[aria-busy=true]{opacity:.5;pointer-events:none}
-#food-add-dialog .fam-rx{flex:none;max-width:84px;font-size:10.5px;line-height:1.2;font-weight:600;color:#98b5aa;text-align:right;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+#food-add-dialog .fam-row .fam-tag[data-nav]{cursor:pointer;flex:0 1 auto;min-width:0;max-width:52%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 8px;transition:transform .15s,border-color .15s,background .15s;-webkit-tap-highlight-color:transparent}
+#food-add-dialog .fam-row .fam-tag[data-nav]:active{transform:scale(.94)}
+#food-add-dialog .fam-row .fam-tag[data-nav][aria-busy=true]{opacity:.5;pointer-events:none}
+@media(hover:hover){#food-add-dialog .fam-row .fam-tag[data-nav]:hover{border-color:currentColor}}
 `;
 document.head.appendChild(rrCss);
 const rrNorm = s => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
 const CX_FALLBACK = { asian: 'Азиатская', european: 'Европейская', american: 'Американская', greek: 'Греческая' };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const dq = s => { const d = document.getElementById('food-add-dialog'); return d ? d.querySelector(s) : null; };
+const dqa = s => { const d = document.getElementById('food-add-dialog'); return d ? Array.from(d.querySelectorAll(s)) : []; };
+async function waitFor(fn, ms) {
+  const t0 = Date.now();
+  for (;;) {
+    let v = null;
+    try { v = fn(); } catch (e) { v = null; }
+    if (v) return v;
+    if (Date.now() - t0 > (ms || 1800)) return null;
+    await sleep(40);
+  }
+}
 let fdMap = null, fdLen = -1;
 function fdFind(name) {
   let arr = null;
@@ -87,22 +103,46 @@ function fdFind(name) {
   if (!fdMap || fdLen !== arr.length) { fdMap = new Map(); arr.forEach(f => { if (f && f.n && !fdMap.has(f.n)) fdMap.set(f.n, f); }); fdLen = arr.length; }
   return fdMap.get(name) || null;
 }
-function rxLabel(f, isDish) {
-  if (!f) return '';
+/* Классификатор подгрупп продуктов берём из food-categories-ui.js (те же правила, что у кнопок групп), без дублирования кода. */
+let clsFn = null, clsGroups = null, clsTried = false;
+function loadCls() {
+  if (clsTried) return;
+  clsTried = true;
+  fetch('food-categories-ui.js', { cache: 'force-cache' }).then(r => (r.ok ? r.text() : '')).then(t => {
+    const a = t.indexOf('const norm = s =>'), b = t.indexOf('const fs = { g: -1');
+    if (a < 0 || b < 0 || b < a) return;
+    const o = new Function(t.slice(a, b) + '\nreturn { cls: cls, GROUPS: GROUPS };')();
+    clsFn = o.cls; clsGroups = o.GROUPS;
+    schedule();
+  }).catch(() => {});
+}
+function navInfo(f, isDish) {
   const M = window.FoodCatalogMeta || {};
   if (isDish) {
-    if (!f.cx) return '';
-    const raw = (M.cuisines && M.cuisines[f.cx]) || CX_FALLBACK[f.cx] || '';
-    return String(raw).replace(/\s*\(.*\)\s*$/, '').trim();
+    if (f && f.cx) {
+      const raw = (M.cuisines && M.cuisines[f.cx]) || CX_FALLBACK[f.cx] || '';
+      const t = String(raw).replace(/\s*\(.*\)\s*$/, '').trim();
+      if (t) return { t, k: 'cx', cx: f.cx };
+    }
+    return { t: 'Блюдо', k: 'cx', cx: '' };
   }
-  if (Array.isArray(f.sg) && f.sg[1]) return String(f.sg[1]);
-  if (f.grp && M.grps && M.grps[f.grp]) return String(M.grps[f.grp]);
-  if (f.cat && f.cat !== 'Продукты') return String(f.cat);
-  return '';
+  if (f && f.cat && f.cat !== 'Продукты') return { t: String(f.cat), k: 'cat', cat: String(f.cat) };
+  if (f && clsFn) {
+    try {
+      const c = clsFn(f), gr = clsGroups && clsGroups[c[0]];
+      if (c[0] >= 0 && gr) {
+        if (c[1] && c[1] !== 'Прочее') return { t: String(c[1]), k: 'sub', g: c[0], s: String(c[1]) };
+        return { t: String(gr[0]), k: 'sub', g: c[0], s: '' };
+      }
+    } catch (e) {}
+  }
+  if (f && Array.isArray(f.sg) && f.sg[1]) return { t: String(f.sg[1]), k: 'sub', g: f.sg[0], s: String(f.sg[1]) };
+  return { t: 'Продукт', k: 'sub', g: -1, s: '' };
 }
 function decorateRows() {
   const d = document.getElementById('food-add-dialog');
   if (!d) return;
+  if (!clsTried) loadCls();
   d.querySelectorAll('.fam-row').forEach(r => {
     const isDish = !!r.querySelector('.fam-tag.dish');
     const has = r.querySelector('.fam-rr');
@@ -119,17 +159,76 @@ function decorateRows() {
         heart.before(b);
       }
     }
-    const main = r.querySelector('.fam-row-main');
-    if (!main) return;
-    const text = rxLabel(fdFind(r.dataset.key || ''), isDish);
-    let rx = r.querySelector('.fam-rx');
-    if (!text) { if (rx) rx.remove(); return; }
-    if (!rx) { rx = document.createElement('span'); rx.className = 'fam-rx'; main.after(rx); }
-    if (rx.textContent !== text) { rx.textContent = text; rx.title = text; }
+    const old = r.querySelector('.fam-rx');
+    if (old) old.remove();
+    const tag = r.querySelector('.fam-row-top .fam-tag');
+    if (!tag) return;
+    const nv = navInfo(fdFind(r.dataset.key || ''), isDish);
+    if (tag.textContent !== nv.t) tag.textContent = nv.t;
+    tag.title = nv.t;
+    tag.setAttribute('role', 'button');
+    tag.dataset.nav = nv.k;
+    tag.dataset.cx = nv.cx || '';
+    tag.dataset.cat = nv.cat || '';
+    tag.dataset.g = nv.g == null ? '' : String(nv.g);
+    tag.dataset.s = nv.s || '';
   });
+}
+async function toCatalog() {
+  const inp = dq('#fam-input');
+  if (inp && inp.value) { inp.value = ''; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+  const ib = dq('.fam-ib[data-mode="catalog"]');
+  if (!ib) return false;
+  if (!ib.classList.contains('on')) ib.click();
+  return !!(await waitFor(() => dq('.fam-in>.fam-cats.ff-bar') || dq('.fam-in .fam-cats')));
+}
+async function clickCat(name) {
+  const chip = await waitFor(() => dqa('.fam-chip[data-act="cat"]').find(c => c.dataset.cat === name));
+  if (!chip) return false;
+  if (!chip.classList.contains('on')) chip.click();
+  return true;
+}
+async function goTag(ds) {
+  if (!(await toCatalog())) return;
+  if (ds.nav === 'cx') {
+    const dc = await waitFor(() => dq('.fam-in>.fam-cats.ff-bar .fam-chip[data-ff-dish]'));
+    if (!dc) return;
+    if (!dc.classList.contains('on')) dc.click();
+    if (!ds.cx) return;
+    const ch = await waitFor(() => dqa('.fam-in .fam-chip[data-act="cx"]').find(c => c.dataset.v === ds.cx));
+    if (ch && !ch.classList.contains('on')) ch.click();
+    return;
+  }
+  if (ds.nav === 'cat') { await clickCat(ds.cat); return; }
+  if (!(await clickCat('Продукты'))) return;
+  const g = ds.g === '' ? -1 : Number(ds.g);
+  if (!(g >= 0)) return;
+  await waitFor(() => dq('.fs-row .fs-chip'));
+  const all = dq('.fs-row .fs-chip.fs-all');
+  if (all && !all.classList.contains('on')) {
+    all.click();
+    await waitFor(() => { const a = dq('.fs-row .fs-chip.fs-all'); return a && a.classList.contains('on'); });
+  }
+  const gc = await waitFor(() => dqa('.fs-row .fs-chip.fs-grp').find(c => c.dataset.fsG === String(g)));
+  if (!gc) return;
+  gc.click();
+  if (!ds.s) return;
+  const sc = await waitFor(() => dqa('.fs-row .fs-chip.fs-sub').find(c => c.dataset.fsS === ds.s));
+  if (sc && !sc.classList.contains('on')) sc.click();
 }
 document.addEventListener('click', e => {
   const t = e.target;
+  const tg = t && t.closest ? t.closest('#food-add-dialog .fam-row .fam-tag[data-nav]') : null;
+  if (tg) {
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+    if (tg.getAttribute('aria-busy') === 'true') return;
+    tg.setAttribute('aria-busy', 'true');
+    const ds = { nav: tg.dataset.nav, cx: tg.dataset.cx, cat: tg.dataset.cat, g: tg.dataset.g, s: tg.dataset.s };
+    goTag(ds).catch(() => {}).then(() => { try { tg.removeAttribute('aria-busy'); } catch (er) {} });
+    return;
+  }
   const b = t && t.closest ? t.closest('.fam-rr') : null;
   if (!b) return;
   e.preventDefault();
